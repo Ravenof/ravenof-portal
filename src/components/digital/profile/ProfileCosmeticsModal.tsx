@@ -39,7 +39,7 @@ type Tab = 'avatar' | 'card_back' | 'avatar_frame' | 'deck_avatars'
 /** Kaip gaunamas užrakintas daiktas (be atsitiktinių spėjimų — žinomi šaltiniai). */
 function lockHintKey(c: Cosmetic): { key: string; params?: Record<string, string | number> } {
   // (849) lygių kelio kosmetika; seni *_card_back ID nuo 816 yra parduotuvės prekės
-  const lvl: Record<string, number> = { cb_prestizas: 50 }
+  const lvl: Record<string, number> = { cb_prestizas: 50, av_taktike: 10 }
   if (lvl[c.id]) return { key: 'profile.cosmetics.lockLevel', params: { level: lvl[c.id] } }
   if (c.priceGold > 0) return { key: 'profile.cosmetics.lockShopRubies' }
   return { key: 'profile.cosmetics.lockRewards' }

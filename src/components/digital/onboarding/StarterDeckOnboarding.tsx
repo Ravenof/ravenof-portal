@@ -35,6 +35,8 @@ const GOLD = '#D4A33B'
 const BOX_GAP = 30
 const AVATAR_FRAME = `${RAVENOF_ASSET}/combat/avatars/frame-avatar-player.png`
 const MAX_PICKABLE_AVATARS = 2
+// (850) baziniai avatarai, iš kurių naujokas renkasi pradžioje (vyras ir moteris)
+const STARTER_AVATARS = ['av_samdinys', 'av_zvalge']
 
 function typeRank(t: string | null, champion: boolean): number {
   if (champion) return -1
@@ -253,7 +255,12 @@ export function StarterDeckOnboarding() {
   const list = useMemo(() => (Array.isArray(starters) ? starters : []), [starters])
   const avatarOwned = useCallback((c: Cosmetic) => (cos?.owned ?? []).includes(c.id) || !!c.ownedByDefault, [cos])
   // Tik ATRAKINTI avatarai (iki 2) — užrakintų naujokui nerodom.
-  const pickable = useMemo<Cosmetic[]>(() => (cos?.items ?? []).filter((c) => c.kind === 'avatar' && avatarOwned(c)).slice(0, MAX_PICKABLE_AVATARS), [cos, avatarOwned])
+  const pickable = useMemo<Cosmetic[]>(() => {
+    const owned = (cos?.items ?? []).filter((c) => c.kind === 'avatar' && avatarOwned(c))
+    // (850) jei abu baziniai yra – rodom būtent juos; kitaip (migracija dar nepaleista) – kaip anksčiau
+    const starters = STARTER_AVATARS.map((id) => owned.find((c) => c.id === id)).filter((c): c is Cosmetic => !!c)
+    return (starters.length === STARTER_AVATARS.length ? starters : owned).slice(0, MAX_PICKABLE_AVATARS)
+  }, [cos, avatarOwned])
   useEffect(() => { if (avSel == null && pickable.length) setAvSel(pickable[0].id) }, [pickable, avSel])
 
   const onDeck = step === 'deck'

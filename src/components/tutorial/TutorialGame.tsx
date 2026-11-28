@@ -7381,6 +7381,7 @@ doAction({ t: 'endTurn', actor: 'you' })
                       // v2 atlygių formatas ({type:'silver'|'essence'|'rubies', amount}, {type:'card_back'})
                       if (it.type === 'silver' || it.type === 'essence' || it.type === 'rubies') { agg[it.type] += Number(it.amount) || 0; continue }
                       if (it.type === 'card_back') { agg.items.push(t('battle.game.cardBack')); continue }
+                      if (it.type === 'player_avatar') { agg.items.push(t('rewards.label.avatar')); continue }
                       if (it.type === 'currency') { const a = Number(it.amount) || 0; if (it.currency === 'silver') agg.silver += a; else if (it.currency === 'essence') agg.essence += a; else if (it.currency === 'rubies') agg.rubies += a }
                       else if (it.type === 'item') { if (it.item_type === 'pack') agg.packs += Number(it.quantity) || 0; else if (it.item_type === 'card_back') agg.items.push(t('battle.game.cardBack')) }
                     }

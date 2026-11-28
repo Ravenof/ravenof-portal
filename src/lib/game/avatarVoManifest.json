@@ -400,6 +400,46 @@
     "victory": 5
    }
   },
+  "samdinys": {
+   "lt": {
+    "attack": 5,
+    "bigHit": 5,
+    "defeat": 5,
+    "emoteHello": 5,
+    "emoteOops": 5,
+    "emoteThanks": 5,
+    "emoteThreat": 5,
+    "emoteWellPlayed": 5,
+    "fightStart": 5,
+    "hit": 5,
+    "idle": 5,
+    "kill": 5,
+    "lowHp": 5,
+    "selected": 5,
+    "spellCast": 5,
+    "timer": 5,
+    "victory": 5
+   },
+   "en": {
+    "attack": 5,
+    "bigHit": 5,
+    "defeat": 5,
+    "emoteHello": 5,
+    "emoteOops": 5,
+    "emoteThanks": 5,
+    "emoteThreat": 5,
+    "emoteWellPlayed": 5,
+    "fightStart": 5,
+    "hit": 5,
+    "idle": 5,
+    "kill": 5,
+    "lowHp": 5,
+    "selected": 5,
+    "spellCast": 5,
+    "timer": 5,
+    "victory": 5
+   }
+  },
   "seseliu-kisenvagis": {
    "lt": {
     "attack": 5,
@@ -481,6 +521,46 @@
    }
   },
   "sutarciu-ragana": {
+   "lt": {
+    "attack": 5,
+    "bigHit": 5,
+    "defeat": 5,
+    "emoteHello": 5,
+    "emoteOops": 5,
+    "emoteThanks": 5,
+    "emoteThreat": 5,
+    "emoteWellPlayed": 5,
+    "fightStart": 5,
+    "hit": 5,
+    "idle": 5,
+    "kill": 5,
+    "lowHp": 5,
+    "selected": 5,
+    "spellCast": 5,
+    "timer": 5,
+    "victory": 5
+   },
+   "en": {
+    "attack": 5,
+    "bigHit": 5,
+    "defeat": 5,
+    "emoteHello": 5,
+    "emoteOops": 5,
+    "emoteThanks": 5,
+    "emoteThreat": 5,
+    "emoteWellPlayed": 5,
+    "fightStart": 5,
+    "hit": 5,
+    "idle": 5,
+    "kill": 5,
+    "lowHp": 5,
+    "selected": 5,
+    "spellCast": 5,
+    "timer": 5,
+    "victory": 5
+   }
+  },
+  "taktike": {
    "lt": {
     "attack": 5,
     "bigHit": 5,
@@ -681,6 +761,46 @@
    }
   },
   "zariju-kalvis": {
+   "lt": {
+    "attack": 5,
+    "bigHit": 5,
+    "defeat": 5,
+    "emoteHello": 5,
+    "emoteOops": 5,
+    "emoteThanks": 5,
+    "emoteThreat": 5,
+    "emoteWellPlayed": 5,
+    "fightStart": 5,
+    "hit": 5,
+    "idle": 5,
+    "kill": 5,
+    "lowHp": 5,
+    "selected": 5,
+    "spellCast": 5,
+    "timer": 5,
+    "victory": 5
+   },
+   "en": {
+    "attack": 5,
+    "bigHit": 5,
+    "defeat": 5,
+    "emoteHello": 5,
+    "emoteOops": 5,
+    "emoteThanks": 5,
+    "emoteThreat": 5,
+    "emoteWellPlayed": 5,
+    "fightStart": 5,
+    "hit": 5,
+    "idle": 5,
+    "kill": 5,
+    "lowHp": 5,
+    "selected": 5,
+    "spellCast": 5,
+    "timer": 5,
+    "victory": 5
+   }
+  },
+  "zvalge": {
    "lt": {
     "attack": 5,
     "bigHit": 5,
@@ -1765,6 +1885,120 @@
     [
      "stygu-mage",
      "dlg-arenos-cempionas-2-2.mp3"
+    ]
+   ]
+  },
+  {
+   "a": "samdinys",
+   "b": "taktike",
+   "n": 1,
+   "langs": [
+    "lt",
+    "en"
+   ],
+   "lines": [
+    [
+     "taktike",
+     "dlg-samdinys-1-1.mp3"
+    ],
+    [
+     "samdinys",
+     "dlg-taktike-1-2.mp3"
+    ]
+   ]
+  },
+  {
+   "a": "samdinys",
+   "b": "taktike",
+   "n": 2,
+   "langs": [
+    "lt",
+    "en"
+   ],
+   "lines": [
+    [
+     "samdinys",
+     "dlg-taktike-2-1.mp3"
+    ],
+    [
+     "taktike",
+     "dlg-samdinys-2-2.mp3"
+    ]
+   ]
+  },
+  {
+   "a": "samdinys",
+   "b": "zvalge",
+   "n": 1,
+   "langs": [
+    "lt",
+    "en"
+   ],
+   "lines": [
+    [
+     "samdinys",
+     "dlg-zvalge-1-1.mp3"
+    ],
+    [
+     "zvalge",
+     "dlg-samdinys-1-2.mp3"
+    ]
+   ]
+  },
+  {
+   "a": "samdinys",
+   "b": "zvalge",
+   "n": 2,
+   "langs": [
+    "lt",
+    "en"
+   ],
+   "lines": [
+    [
+     "zvalge",
+     "dlg-samdinys-2-1.mp3"
+    ],
+    [
+     "samdinys",
+     "dlg-zvalge-2-2.mp3"
+    ]
+   ]
+  },
+  {
+   "a": "zvalge",
+   "b": "taktike",
+   "n": 1,
+   "langs": [
+    "lt",
+    "en"
+   ],
+   "lines": [
+    [
+     "taktike",
+     "dlg-zvalge-1-1.mp3"
+    ],
+    [
+     "zvalge",
+     "dlg-taktike-1-2.mp3"
+    ]
+   ]
+  },
+  {
+   "a": "zvalge",
+   "b": "taktike",
+   "n": 2,
+   "langs": [
+    "lt",
+    "en"
+   ],
+   "lines": [
+    [
+     "zvalge",
+     "dlg-taktike-2-1.mp3"
+    ],
+    [
+     "taktike",
+     "dlg-zvalge-2-2.mp3"
     ]
    ]
   }

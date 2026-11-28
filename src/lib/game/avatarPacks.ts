@@ -26,6 +26,10 @@ const P = (c1: string, c2: string, particle: AvParticle, entrance: AvEntrance, d
   ({ c1, c2, particle, entrance, defeat, aura, ...extra })
 
 export const AVATAR_FX: Record<string, AvatarFxProfile> = {
+  // (850) baziniai (pasirenkami pradžioje) ir 10 lygio atlygis
+  av_samdinys:              P('#ff8a3a', '#8a2a22', 'spark',   'flash',    'shatter', 'flame'),
+  av_zvalge:                P('#e6d27a', '#5d7a3a', 'leaf',    'mist',     'mist',    'flicker'),
+  av_taktike:               P('#d9a05a', '#1d3b40', 'spark',   'pillar',   'shatter', 'cracks'),
   av_nekronautas:           P('#7fd6a0', '#e9e2cf', 'bone',    'assemble', 'mist',    'drip'),
   av_korvas:                P('#9d7bff', '#8f8a9c', 'feather', 'shadow',   'birds',   'cracks'),
   av_zariju_kalvis:         P('#ff8a2a', '#ff3b2f', 'ember',   'embers',   'ash',     'flame'),
