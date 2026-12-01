@@ -96,13 +96,14 @@ console.log('\n── 6. allowRandomTarget → kanonas netaikomas (lieka atsitik
   const seen = new Set<string>()
   for (let r = 0; r < 40; r++) {
     const g = freshGame()
-    P(g, 'you').units[0] = mkUnit(mkCard({ name: 'Chaosas', uid: 'c1', attack: 1, mappings: [{ trigger: 'onAttack', effect: 'poison', target: 'enemyUnit', allowRandomTarget: true, requiresSelection: false } as EffectMapping] })) as never
+    // 851: būsenos (stun/poison/…) puolant VISADA krenta atakuotam – atsitiktinumą tikrinam su žala.
+    P(g, 'you').units[0] = mkUnit(mkCard({ name: 'Chaosas', uid: 'c1', attack: 1, mappings: [{ trigger: 'onAttack', effect: 'damage', target: 'enemyUnit', value: 1, triggersZmk: false, allowRandomTarget: true, requiresSelection: false } as EffectMapping] })) as never
     P(g, 'ai').units[0] = mkUnit(mkCard({ name: 'A', uid: 'a1', attack: 0 })) as never
     P(g, 'ai').units[1] = mkUnit(mkCard({ name: 'B', uid: 'b1', attack: 0 })) as never
     attack(g, 'you', 'c1', { kind: 'unit', side: 'ai', uid: 'a1' })
-    if (unit(g, 'ai', 'a1')?.statuses.poisoned) seen.add('a'); if (unit(g, 'ai', 'b1')?.statuses.poisoned) seen.add('b')
+    if (unit(g, 'ai', 'a1')!.hp === 7) seen.add('a'); if (unit(g, 'ai', 'b1')!.hp === 8) seen.add('b')
   }
-  check('per 40 kartų nuodai kliuvo abiem (atsitiktinumas išlaikytas)', seen.size === 2, [...seen].join(','))
+  check('per 40 kartų žala kliuvo abiem (atsitiktinumas išlaikytas)', seen.size === 2, [...seen].join(','))
 }
 
 

@@ -90,12 +90,14 @@ export type EffectType =
   | 'activateLastwishFromGraveyard'
   | 'turnCostDiscount'
   | 'refreshAttacks'
+  | 'attackDamageMod'
 
 export const EFFECT_TYPES: { value: EffectType; label: string; needsValue: boolean; group: string }[] = [
   // ── Kova ──
   { value: 'damage',              label: 'Žala',                       needsValue: true,  group: 'Kova' },
   { value: 'destroy',             label: 'Sunaikinti',                 needsValue: false, group: 'Kova' },
   { value: 'reflectToAttacker',   label: 'Atspindėti puolėją: sunaikinti puolantį padarą + jo ATK į jo žaidėją (onAttacked)', needsValue: false, group: 'Kova' },
+  { value: 'attackDamageMod',     label: 'Šios atakos žala ×N (onAttack; pvz. monetos pusėse: ×2 arba ×0,5 su puse sau)', needsValue: false, group: 'Kova' },
   // ── Gydymas ──
   { value: 'heal',                label: 'Gydymas',                    needsValue: true,  group: 'Gydymas' },
   { value: 'revive',              label: 'Prikelti',                   needsValue: false, group: 'Gydymas' },
@@ -418,6 +420,9 @@ export type EffectMapping = {
   chooseBy?: 'caster' | 'opponent'  // chooseEffect: kas renkasi – kerėtojas (default) ar priešininkas/auka (pvz. prakeiksmui)
   coinGreen?: EffectMapping[]       // coinFlip: efektai, kai iškrinta ŽALIA pusė
   coinRed?: EffectMapping[]         // coinFlip: efektai, kai iškrinta RAUDONA pusė
+  attackMult?: number               // attackDamageMod (851): šios atakos žalos daugiklis (2 = dviguba, 0.5 = pusė; apvalinama į viršų)
+  attackSplitSelf?: boolean         // attackDamageMod (851): likusią (nepadarytą) žalos dalį gauna pats puolėjas (Rizikūnas Zoics'as, raudona pusė)
+  triggerKillerName?: string        // onAnyDeath (851): tik kai padarą sunaikino SAVAS padaras šiuo vardu (Krakeno čiuptuvas: „Krakenas“)
   triggerSpellType?: SpellType      // globalus trigger (onAnyCast): tik šio tipo burtas aktyvuoja
   triggerOnSelfTarget?: boolean     // onAnyCast: TIK kai burtas taiko į ŠIĄ kortą; onAnyDamage / onAnyHeal: TIK kai žalą / gydymą gauna ŠI korta
   tutorZone?: 'deck' | 'discard' | 'both'  // tutorToHand: iš kur ieškoti (default both)

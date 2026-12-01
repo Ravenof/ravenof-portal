@@ -2582,6 +2582,15 @@ function unitNameOf(g: GameState, t?: TargetRef): string | undefined {
 
 /** Vykstančios atakos puolėjas (reakcijų kanonui: „kai gaunu žalos → žala TAM, kas puolė"). */
 let combatAttacker: { side: Side; uid: string } | null = null
+// 851: „šios atakos žala ×N“ – nustato puolėjo onAttack efektas (attackDamageMod), sunaudoja attack() iškart po onAttack ciklo.
+let pendingAttackMod: { uid: string; mult: number; split: boolean } | null = null
+function setAttackModPrim(g: GameState, s: Side, uid: string | undefined, mult: number, splitSelf: boolean, srcName: string) {
+  if (!uid || !combatAttackPending || combatAttackPending !== uid) return   // ne atakos metu – nieko
+  pendingAttackMod = { uid, mult, split: splitSelf }
+  log(g, { t: 'buff', side: s, cardName: srcName, src: { side: s, uid }, key: splitSelf ? 'battleLog.attackMod.split' : mult >= 1 ? 'battleLog.attackMod.up' : 'battleLog.attackMod.down', params: { card: srcName, mult: String(mult).replace('.', ',') } })
+}
+/** 851: puolančio padaro uid, kol vykdomi jo onAttack efektai (kad attackDamageMod galiotų tik tada). */
+let combatAttackPending: string | null = null
 /** Žudiko nuoroda reakcijoms (onAnyDeath): __killCredit padaras, jei jis dar lentoje. */
 function killerRef(g: GameState): TargetRef | undefined {
   const kc = (g as unknown as { __killCredit?: { side: Side; uid?: string } }).__killCredit
@@ -2637,6 +2646,13 @@ function fireGlobalListeners(g: GameState, trigger: 'onAnyDeath' | 'onAnyAttack'
         if (!selfUid || ctx?.hitUid !== selfUid) return false
       }
       if (m.triggerFaction && ctx?.faction !== m.triggerFaction) return false
+      // 851: „tik kai padarą sunaikino SAVAS padaras šiuo vardu“ (Krakeno čiuptuvas auga, kai žudo Krakenas, ne jis pats).
+      if (m.triggerKillerName && trigger === 'onAnyDeath') {
+        const want = m.triggerKillerName.trim().toLowerCase()
+        const killer = ctx?.srcRef
+        if (!want || !killer || killer.kind !== 'unit' || !killer.side || !sameTeam(g, killer.side, sd)) return false
+        if ((ctx?.srcName ?? '').trim().toLowerCase() !== want) return false
+      }
       if (m.triggerSummonSource && m.triggerSummonSource !== 'any' && ctx?.source && ctx.source !== m.triggerSummonSource) return false
       return true
     }
@@ -3321,6 +3337,7 @@ export const gameApi: GameApi = {
   scheduleGoldPenalty: scheduleGoldPenaltyPrim,
   scheduleGoldBonus: scheduleGoldBonusPrim,
   setZmkRemap: setZmkRemapPrim,
+  setAttackMod: setAttackModPrim,
   discardHandAndDraw: discardHandAndDrawPrim,
   refreshAttacks: refreshAttacksPrim,
   notifyStatusGained: notifyStatusGainedPrim,
@@ -4244,14 +4261,22 @@ export function attack(g: GameState, s: Side, attackerUid: string, target: Targe
   const foe: Side = ('side' in target) ? target.side : other(s)  // 2v2: gynėjas pagal taikinio seat'ą
   // onAttack mapping'ai (puolančiojo). useAttackTarget → efektas taikomas į atakuotą taikinį.
   // VYKDOMI PRIEŠ apskaičiuojant ATK, kad boost'ai (pvz. buffAttack su 'thisAttack') galiotų šiai atakai.
+  pendingAttackMod = null; combatAttackPending = u.uid
   for (const m of (u.card.mappings ?? [])) {
     if (m.trigger !== 'onAttack' || u.statuses.silenced) continue   // Nutildytas puolėjas savo onAttack efektų nevykdo (754)
     const ct = m.useAttackTarget ? toResolved(target) : undefined
     applyMapping(gameApi, g, s, m, { sourceName: u.card.name, sourceUid: u.uid, chosenTarget: ct, combatTarget: toResolved(target), depth: 1, allMappings: u.card.mappings ?? [] })
     if (g.winner) break
   }
+  combatAttackPending = null
   fireGlobalListeners(g, 'onAnyAttack', { side: s, subtype: u.card.subtype, faction: u.card.factionId, srcRef: { kind: 'unit', side: s, uid: u.uid }, srcName: u.card.name })
-  const atk = effectiveAtk(g, u)
+  // 851: šios atakos žalos daugiklis (Rizikūnas Zoics'as: žalia ×2; raudona ×0,5, o likusią dalį gauna pats).
+  // Dalijant taikiniui tenka didesnė pusė (apvalinama į viršų), puolėjui – likutis.
+  const atkBase = effectiveAtk(g, u)
+  const atkMod = pendingAttackMod && (pendingAttackMod as { uid: string }).uid === u.uid ? (pendingAttackMod as { uid: string; mult: number; split: boolean }) : null
+  pendingAttackMod = null
+  const atk = atkMod ? Math.max(0, Math.ceil(atkBase * atkMod.mult)) : atkBase
+  const atkSelfShare = atkMod?.split ? Math.max(0, atkBase - atk) : 0
   // „Tik šios atakos metu" buff'ų nuėmimas – kviečiama prie kiekvieno atakos pabaigos taško.
   const clearThisAttack = () => { combatAttacker = null; const uu = p.units.find((x) => x?.uid === u.uid); if (uu) expireThisAttackBuffs(g, s, uu) }
   combatAttacker = { side: s, uid: u.uid }
@@ -4368,6 +4393,23 @@ export function attack(g: GameState, s: Side, attackerUid: string, target: Targe
     log(g, { t: 'attack', side: s, cardName: u.card.name, key: `battleLog.attackPlayer.${SK(foe)}`, params: { card: u.card.name }, src: { side: s, uid: u.uid }, tgt: { kind: 'player', side: foe }, sound: 'attack' })
     // Apnuodytas puolėjas: nepalankumą duoda ctxBias (rollContext.poisonedSides) — bendras kelias (754)
     dealToPlayer(g, foe, atk, s)
+  }
+  // 851: „pusę žalos gauna pats“ – po smūgio (ir atgalinės žalos), be ŽMK; Magiškas skydas ją sugeria.
+  if (atkSelfShare > 0 && !g.winner) {
+    const uSelf = p.units.find((x) => x?.uid === u.uid)
+    if (uSelf && uSelf.hp > 0) {
+      if (uSelf.shield) {
+        uSelf.shield = false
+        log(g, { t: 'damage', side: s, cardName: uSelf.card.name, value: 0, statusEvt: 'destroy', statusId: 'shield', src: { side: s, uid: uSelf.uid }, key: 'battleLog.shieldNullifyNoZmk', params: { card: uSelf.card.name } })
+      } else {
+        uSelf.hp -= atkSelfShare
+        log(g, { t: 'damage', side: s, cardName: uSelf.card.name, value: atkSelfShare, severity: resolveSeverity(atkSelfShare, uSelf.maxHp, uSelf.hp <= 0), viaScene: vs(), key: 'battleLog.attackSplitSelf', params: { card: uSelf.card.name, dmg: atkSelfShare, hp: Math.max(0, uSelf.hp), maxHp: uSelf.maxHp } })
+        fireGlobalListeners(g, 'onAnyDamage', { side: s, srcRef: { kind: 'unit', side: s, uid: uSelf.uid }, srcName: uSelf.card.name, hitUid: uSelf.uid })
+        const uNow = p.units.find((x) => x?.uid === u.uid)
+        if (uNow && uNow.hp <= 0) killUnit(g, s, uNow)
+        else if (uNow) { fireHpOneTrigger(g, s, uNow); if ((uNow.card.gameplay?.passiveAura?.enrageAttack ?? 0) > 0) recomputeAuras(g) }
+      }
+    }
   }
   clearThisAttack()
   // onAfterAttack mapping'ai (puolančiojo) — PO visos atakos raidos (kovos žala,

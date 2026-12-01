@@ -26,6 +26,8 @@ export type GameApi = {
   discardHandAndDraw(g: GameState, s: Side): void
   /** Atstato atakas pusės padarams, kurie šį ėjimą jau puolė; grąžina paveiktų skaičių. */
   refreshAttacks(g: GameState, s: Side): number
+  /** (851) Šios atakos žalos daugiklis puolančiam padarui (vykdoma iš onAttack efekto, prieš smūgį). */
+  setAttackMod(g: GameState, s: Side, uid: string | undefined, mult: number, splitSelf: boolean, srcName: string): void
   killUnit(g: GameState, owner: Side, u: BoardUnit): void
   destroyArtifact(g: GameState, owner: Side, uid: string): void
   applyStatus(g: GameState, owner: Side, u: BoardUnit, st: TutStatus): void
@@ -143,8 +145,11 @@ const NO_SELECT_EFFECTS = new Set<EffectType>([
   'summonFromGraveyard', 'revive', 'chooseEffect', 'tutorToHand', 'spellDiscount', 'cardCostMod', 'buffSpellDamage',
   'coinFlip', 'loseGoldNextTurn', 'gainGoldNextTurn', 'remapZmkValue', 'discardHandAndDraw',
   'arrangeEnemyDeckTop', 'copyEffectFromGraveyard', 'castEffectFromGraveyard', 'forceCurseActivation',
-  'activateLastwishFromGraveyard', 'turnCostDiscount', 'refreshAttacks',
+  'activateLastwishFromGraveyard', 'turnCostDiscount', 'refreshAttacks', 'attackDamageMod',
 ])
+
+/** 851: būsenos, kurias „atakuodamas“ padaras uždeda TIK atakuotam taikiniui (žr. applyMapping, combatBound). */
+const COMBAT_STATUS_EFFECTS: EffectType[] = ['stun', 'poison', 'freeze', 'burn', 'silence']
 
 export function effectIntent(e: EffectType): 'harm' | 'help' {
   return HARM_EFFECTS.includes(e) ? 'harm' : 'help'
@@ -282,6 +287,7 @@ function applyMappingInner(api: GameApi, g: GameState, caster: Side, m: EffectMa
 
   // taikinių parinkimas
   let targets: ResolvedTarget[]
+  let combatSkip = false   // 851: kovos taikinys efektui netinka → efektas praleidžiamas tyliai
   // „Prikelti sunaikintą taikinį": taikinys = ką tik sunaikinta korta (ctx.chainDestroyedCards —
   // then-grandinėje po Sunaikinti arba onDestroy kill-kreditas). Lentos taikinių nerenkame:
   // anksčiau onDestroy + target enemyUnit ieškodavo KITO priešo padaro (jo dažnai nebūna →
@@ -374,19 +380,27 @@ function applyMappingInner(api: GameApi, g: GameState, caster: Side, m: EffectMa
       // globalūs onAny* mapping'ai lieka kaip buvę.
       const trigSrc = ctx.triggerSource
       const combat = ctx.combatTarget
+      // 851 (Donato taisyklė): „atakuodamas apsvaigina / užnuodija / sušaldo / padega / nutildo“ galioja TIK atakuotam
+      // taikiniui. Jei jis tokiam efektui netinka (puolamas čempionas arba žaidėjas) – efektas NEĮVYKSTA; į kitą
+      // (atsitiktinį) padarą nebepertaikomas. Tas pats ir visiems mapping'ams su „Taikinys = kovos taikinys“.
+      // Galioja ir tada, kai mapping'e užsilikęs allowRandomTarget / targetSelect.
+      const combatStatus = COMBAT_STATUS_EFFECTS.includes(m.effect) && (m.target === 'enemyUnit' || m.target === 'anyUnit') && !(m.targetTypes && m.targetTypes.length > 0)
+      const combatBound = !!combat && n === 1 && (!!m.useAttackTarget || combatStatus)
       if (trigSrc && n === 1 && !m.targetSelect && !m.allowRandomTarget && triggerSourceStillValid(g, trigSrc) && inAll(trigSrc)) {
         targets = [trigSrc]
-      } else if (combat && n === 1 && (m.useAttackTarget || (!m.targetSelect && !m.allowRandomTarget)) && (combat.kind === 'player' || triggerSourceStillValid(g, combat)) && inAll(combat)) {
+      } else if (combat && n === 1 && (combatBound || (!m.targetSelect && !m.allowRandomTarget)) && (combat.kind === 'player' || triggerSourceStillValid(g, combat)) && inAll(combat)) {
         // 836: useAttackTarget („atakuodamas padaro …") VISADA pirmiausia taiko atakuotam taikiniui – net jei
         // mapping'e paliktas allowRandomTarget / targetSelect (Kalx'as, Dagberd'as nuodus/stun mesdavo atsitiktiniam).
         // Atsitiktinis / targetSelect lieka tik atsarginis variantas (pvz. puolamas čempionas, o taikiniai – padarai).
         // Kovos kanonas: onAttack/onAttacked/onAfterAttack efektas → kovos taikinys (žr. ApplyCtx.combatTarget)
         targets = [combat]
+      } else if (combatBound) {
+        targets = []; combatSkip = true   // 851: kovos taikinys netinka → jokio pakaitinio taikinio
       } else if (m.targetSelect) targets = pickNBySelect(g, all, m.targetSelect, n)
       else targets = autoPickN(g, caster, all, intent, n, m.allowRandomTarget)
     }
   }
-  if (targets.length === 0 && !reviveDestroyed && !['drawCards', 'drawUntilHand', 'gainGold', 'loseGold', 'discard', 'triggerCurse', 'triggerZmk', 'removeZmkCard', 'mill', 'returnGraveyardToDeck', 'peekDiscard', 'revealOwnDeck', 'revealEnemyDeck', 'selfToEnemyHand', 'selfToOwnHand', 'selfToOwnDeck', 'resurrectSelf', 'summonAdvanced', 'summonFromHand', 'summonFromDeck', 'summonFromGraveyard', 'chooseEffect', 'tutorToHand', 'spellDiscount', 'cardCostMod', 'buffSpellDamage', 'coinFlip', 'loseGoldNextTurn', 'gainGoldNextTurn', 'remapZmkValue', 'discardHandAndDraw', 'arrangeEnemyDeckTop', 'reflectToAttacker', 'forceCurseActivation', 'activateLastwishFromGraveyard', 'castEffectFromGraveyard', 'turnCostDiscount', 'refreshAttacks'].includes(m.effect)) {
+  if (targets.length === 0 && !reviveDestroyed && !['drawCards', 'drawUntilHand', 'gainGold', 'loseGold', 'discard', 'triggerCurse', 'triggerZmk', 'removeZmkCard', 'mill', 'returnGraveyardToDeck', 'peekDiscard', 'revealOwnDeck', 'revealEnemyDeck', 'selfToEnemyHand', 'selfToOwnHand', 'selfToOwnDeck', 'resurrectSelf', 'summonAdvanced', 'summonFromHand', 'summonFromDeck', 'summonFromGraveyard', 'chooseEffect', 'tutorToHand', 'spellDiscount', 'cardCostMod', 'buffSpellDamage', 'coinFlip', 'loseGoldNextTurn', 'gainGoldNextTurn', 'remapZmkValue', 'discardHandAndDraw', 'arrangeEnemyDeckTop', 'reflectToAttacker', 'forceCurseActivation', 'activateLastwishFromGraveyard', 'castEffectFromGraveyard', 'turnCostDiscount', 'refreshAttacks', 'attackDamageMod'].includes(m.effect) && !combatSkip) {
     // Fallback: „jei nėra taikinio – padaryk kitą efektą" (noTargetThen)
     if (m.noTargetThen && m.noTargetThen.length > 0) {
       api.log(g, { t: 'battlecry', side: caster, key: 'battleLog.noTargetFallback', params: { src: ctx.sourceName } })
@@ -400,6 +414,7 @@ function applyMappingInner(api: GameApi, g: GameState, caster: Side, m: EffectMa
     api.log(g, { t: 'blocked', side: caster, key: 'battleLog.noValidTarget', params: { src: ctx.sourceName } })
     return false
   }
+  if (combatSkip) return false   // 851: tyliai – tai ne klaida, tiesiog efektas šiam taikiniui negalioja
 
   noteTargets(targets, ctx.sourceUid)   // grandinės animacijai: po vieną grandinę kiekvienam taikiniui
 
@@ -609,6 +624,12 @@ function applyMappingInner(api: GameApi, g: GameState, caster: Side, m: EffectMa
         const who = m.zmkAppliesTo === 'opponent' ? foe : caster
         api.setZmkRemap(g, who, m.zmkFrom, m.zmkTo, ctx.sourceName)
       }
+      break
+    }
+    case 'attackDamageMod': {
+      // 851: tik puolėjo onAttack kelyje (ctx.sourceUid = puolantis padaras); kitur – nieko.
+      const mult = typeof m.attackMult === 'number' && m.attackMult >= 0 ? m.attackMult : 1
+      api.setAttackMod(g, caster, ctx.sourceUid, mult, !!m.attackSplitSelf, ctx.sourceName)
       break
     }
     case 'coinFlip': {

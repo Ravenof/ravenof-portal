@@ -1116,6 +1116,12 @@ export function GameplayConfigEditor({ initial, isField, isChampion = false, isC
                           {factions.map((fc) => <option key={fc.id} value={fc.id}>{fc.name}</option>)}
                         </select>
                       </div>
+                      {m.trigger === 'onAnyDeath' && (
+                        <div>
+                          <label style={labelStyle} title="Suveikia tik tada, kai padarą sunaikino TAVO padaras šiuo vardu (pvz. Krakenas). Tuščia – bet kas.">Tik kai sunaikina (savo padaro vardas)</label>
+                          <input type="text" value={m.triggerKillerName ?? ''} placeholder="(bet kas)" onChange={(e) => setMapping(i, { triggerKillerName: e.target.value || undefined })} style={inputStyle} />
+                        </div>
+                      )}
                       {m.trigger === 'onAnyCast' && (
                         <div>
                           <label style={labelStyle}>Tik burto tipas</label>
@@ -1564,6 +1570,17 @@ export function GameplayConfigEditor({ initial, isField, isChampion = false, isC
                                 <TargetOptions />
                               </select>
                               {innerDef?.needsValue && <input type="number" value={inner.value ?? 1} onChange={(e) => setInner({ value: Number(e.target.value) })} style={{ ...inputStyle, width: 60 }} />}
+                              {inner.effect === 'attackDamageMod' && (
+                                <>
+                                  <label className="flex items-center gap-1 text-[11px]" style={{ color: 'var(--text-secondary)' }}>×
+                                    <input type="number" step={0.5} min={0} value={inner.attackMult ?? 1} onChange={(e) => setInner({ attackMult: Number(e.target.value) })} style={{ ...inputStyle, width: 60 }} />
+                                  </label>
+                                  <label className="flex items-center gap-1 text-[11px]" style={{ color: 'var(--text-secondary)' }} title="Likusią (nepadarytą) žalos dalį gauna pats puolėjas">
+                                    <input type="checkbox" checked={!!inner.attackSplitSelf} onChange={(e) => setInner({ attackSplitSelf: e.target.checked || undefined })} className="w-3.5 h-3.5 accent-yellow-400" />
+                                    Likutį gauna pats
+                                  </label>
+                                </>
+                              )}
                               <label className="flex items-center gap-1 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
                                 <input type="checkbox" checked={inner.requiresSelection === true} onChange={(e) => setInner({ requiresSelection: e.target.checked || undefined })} className="w-3.5 h-3.5 accent-yellow-400" />
                                 Renkasi

@@ -1,4 +1,10 @@
 {
+  "attackMod": {
+    "up": "⚔ “{{card}}” – this attack deals ×{{mult}} damage!",
+    "down": "⚔ “{{card}}” – this attack deals ×{{mult}} damage.",
+    "split": "⚔ “{{card}}” – only half the damage hits the target, the other half comes back at it."
+  },
+  "attackSplitSelf": "“{{card}}” takes {{dmg}} damage itself ({{hp}}/{{maxHp}}).",
   "alchemistFort": "🏰 Alchemists' Fort: \"{{card}}\" is returned to {{owner}} deck.",
   "castSpellBackHand": "✨ \"{{card}}\" returns to {{owner}} hand.",
   "doomMark": "\ud83d\udc80 \"{{card}}\" is doomed \u2014 it will be destroyed at the end of its owner\u0027s turn.",
