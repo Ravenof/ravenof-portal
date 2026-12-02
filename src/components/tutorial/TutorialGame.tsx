@@ -7,6 +7,7 @@
 
 import { buildStrategicDeck } from '@/lib/tutorial/ai/aiDeckBuilder'
 import { registerPadBattle, type PadBattleApi } from '@/lib/gamepad/battleBridge'
+import { getPadState, subscribePad } from '@/lib/gamepad/core'
 import { snapTurn, uploadBotMatchLog, type TurnSnap } from '@/lib/game/botMatchLog'
 import { StatGem, gemSize } from './StatGem'
 import { RollingNumber } from './RollingNumber'
@@ -16,7 +17,7 @@ import { netActionNotAllowed } from '@/lib/pvp/guard'
 import DesktopBattleLayout from './DesktopBattleLayout'
 import { useDesktopLayout } from './useDesktopLayout'
 import './desktop-battle.css'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Swords } from 'lucide-react'
@@ -4540,6 +4541,7 @@ doAction({ t: 'endTurn', actor: 'you' })
   // Valdiklio sluoksnis (GamepadLayer) kovą valdo per TUOS PAČIUS handler'ius kaip pelės
   // paspaudimas ir iš čia sužino tikrą būseną (ėjimas, taikinio režimas, teisėti taikiniai).
   const padApiRef = useRef<PadBattleApi | null>(null)
+  const padActive = useSyncExternalStore(subscribePad, () => getPadState().active, () => false)
   useEffect(() => {
     padApiRef.current = !game ? null : {
       state: () => ({
@@ -6198,7 +6200,10 @@ doAction({ t: 'endTurn', actor: 'you' })
 
       {/* ── sužaistos kortos hover peržiūra (PC) ── */}
       {(!useHLayout || desktopLayout) && hoverCard && !drag && typeof document !== 'undefined' && createPortal((() => {
-        const pw = deskSizes ? deskSizes.previewW : 280
+        // Valdiklis: kuri nors korta fokusuota VISADA, todėl peržiūra nuolat matoma – perkeliam ją ant
+        // žurnalo (kairysis stulpelis) ir sutalpinam į jo plotį, kad neuždengtų lentos.
+        const padDock = padActive && !!deskSizes
+        const pw = deskSizes ? (padDock ? Math.min(deskSizes.previewW, deskSizes.railL + 12) : deskSizes.previewW) : 280
         const vw = typeof window !== 'undefined' ? window.innerWidth : 800
         const vh = typeof window !== 'undefined' ? window.innerHeight : 600
         // Desktop: rankos korta → peržiūra dokuojama kairėje virš rankos (laisva vieta, neuždengia taikinių);
@@ -6206,7 +6211,7 @@ doAction({ t: 'endTurn', actor: 'you' })
         // Desktop: VISOS peržiūros (ranka, lentos padarai, žurnalas) dokuojamos toje pačioje vietoje kairėje –
         // niekada neuždengia užvesto padaro ar taikinių; ne-desktop – prie žymeklio.
         const pos = deskSizes
-          ? { left: deskSizes.railL + 28, top: Math.max(8, vh - deskSizes.handZoneH - Math.round(pw * 4 / 3) - 96) }
+          ? { left: padDock ? 6 : deskSizes.railL + 28, top: Math.max(8, vh - deskSizes.handZoneH - Math.round(pw * 4 / 3) - 96) }
           : { left: Math.min(hoverCard.x + 24, vw - pw - 12), top: Math.max(8, Math.min(hoverCard.y - 40, vh - Math.round(pw * 4 / 3) - 120)) }
         return (
         <div className="fixed z-[200] pointer-events-none" style={pos}>
