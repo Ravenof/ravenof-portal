@@ -385,9 +385,9 @@ export function DigitalCollection() {
                     <RavenofCardCell desk c={c} onImgReady={ready} onClick={() => { playUiClick(); openCard(c.id) }} notOwnedLabel={t('collection.notOwnedBadge')} isNew={newIds.has(c.id)} newLabel={t('collection.newBadge')} />
                   )} />
                 <div className="shrink-0 flex items-center justify-center" style={{ gap: DT.sp.lg, paddingTop: DT.sp.md, borderTop: '1px solid var(--ravenof-border-hairline)' }}>
-                  <button onClick={() => turnPage(-1)} aria-label={t('collection.prevPage')} title={t('collection.prevPage')} disabled={curPage === 0} className="ravenof-press flex items-center justify-center" style={pagerBtn(curPage > 0)}>‹</button>
+                  <button data-gp-key="lt" onClick={() => turnPage(-1)} aria-label={t('collection.prevPage')} title={t('collection.prevPage')} disabled={curPage === 0} className="ravenof-press flex items-center justify-center" style={pagerBtn(curPage > 0)}>‹</button>
                   <span style={{ font: `600 ${DT.fs.body}px var(--ravenof-font-body)`, color: 'var(--ravenof-text-secondary)', minWidth: 64, textAlign: 'center' }}><RollNumber value={curPage + 1} flip={flip} /> / {pages}</span>
-                  <button onClick={() => turnPage(1)} aria-label={t('collection.nextPage')} title={t('collection.nextPage')} disabled={curPage >= pages - 1} className="ravenof-press flex items-center justify-center" style={pagerBtn(curPage < pages - 1)}>›</button>
+                  <button data-gp-key="rt" onClick={() => turnPage(1)} aria-label={t('collection.nextPage')} title={t('collection.nextPage')} disabled={curPage >= pages - 1} className="ravenof-press flex items-center justify-center" style={pagerBtn(curPage < pages - 1)}>›</button>
                 </div>
               </>
             )}
@@ -507,10 +507,10 @@ export function DigitalCollection() {
               <RavenofCardCell c={c} onImgReady={ready} onClick={() => { playUiClick(); openCard(c.id) }} notOwnedLabel={t('collection.notOwnedBadge')} isNew={newIds.has(c.id)} newLabel={t('collection.newBadge')} />
             )} />
           <div className="shrink-0 flex items-center justify-center" style={{ gap: 14, paddingTop: 8 }}>
-            <button onClick={() => turnPage(-1)} aria-label={t('collection.prevPage')} disabled={curPage === 0} className="ravenof-press flex items-center justify-center"
+            <button data-gp-key="lt" onClick={() => turnPage(-1)} aria-label={t('collection.prevPage')} disabled={curPage === 0} className="ravenof-press flex items-center justify-center"
               style={{ width: 44, height: 34, border: '1px solid var(--ravenof-border-strong)', background: 'none', cursor: curPage > 0 ? 'pointer' : 'default', color: curPage > 0 ? 'var(--ravenof-text-primary)' : '#4a4552' }}>‹</button>
             <span style={{ font: '600 11px var(--ravenof-font-body)', color: 'var(--ravenof-text-secondary)' }}><RollNumber value={curPage + 1} flip={flip} />/{pages}</span>
-            <button onClick={() => turnPage(1)} aria-label={t('collection.nextPage')} disabled={curPage >= pages - 1} className="ravenof-press flex items-center justify-center"
+            <button data-gp-key="rt" onClick={() => turnPage(1)} aria-label={t('collection.nextPage')} disabled={curPage >= pages - 1} className="ravenof-press flex items-center justify-center"
               style={{ width: 44, height: 34, border: '1px solid var(--ravenof-border-strong)', background: 'none', cursor: curPage < pages - 1 ? 'pointer' : 'default', color: curPage < pages - 1 ? 'var(--ravenof-text-primary)' : '#4a4552' }}>›</button>
           </div>
         </>

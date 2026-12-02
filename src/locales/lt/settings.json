@@ -77,5 +77,14 @@
     "hint": "Kortų ir avatarų įgarsinimas. Jei kalbos balso nėra ir perjungiklis išjungtas – balsas tiesiog negrojamas (garso efektai lieka).",
     "lt": "Lietuvių",
     "title": "Balsų kalba"
+  },
+  "pad": {
+    "title": "Valdiklio mygtukų ženklai",
+    "auto": "Auto",
+    "xbox": "Xbox",
+    "ps": "PlayStation",
+    "hint": "Auto parenka pagal prijungtą valdiklį. Jei PlayStation valdiklis rodomas kaip Xbox (pvz. per Steam) – pasirink rankiniu būdu.",
+    "none": "Valdiklis neprijungtas",
+    "cat": "Valdiklis"
   }
 }

@@ -28,6 +28,7 @@ import { DeleteAccountModal } from '@/components/digital/DeleteAccountModal'
 import { GuestUpgradeCard } from '@/components/digital/GuestUpgradeCard'
 import { useEscClose } from '@/lib/useEscClose'
 import { useT, useLocale, setLocale } from '@/lib/i18n/react'
+import { getPadGlyphPref, setPadGlyphPref, type PadGlyphPref } from '@/lib/gamepad/core'
 import { LANGUAGE_OPTIONS } from '@/lib/i18n/config'
 import { useDesktopUi } from '@/components/digital/ui/useDesktopUi'
 import { DT } from '@/components/digital/ui/deskTokens'
@@ -137,6 +138,9 @@ export function SettingsModal({ onClose, profile }: { onClose: () => void; profi
   const [native, setNative] = useState(false)
   const [bgFx, setBgFx] = useState(true)
   const [voiceLoc, setVoiceLoc] = useState<VoiceLocaleSetting>('auto')
+  const [padPref, setPadPref] = useState<PadGlyphPref>(() => getPadGlyphPref())
+  const onPadPref = (v: PadGlyphPref) => { setPadPref(v); setPadGlyphPref(v) }
+  const padOptions = (['auto', 'xbox', 'ps'] as PadGlyphPref[]).map((v) => ({ key: v, label: t(`settings.pad.${v}`) }))
   const [redMotion, setRedMotion] = useState(false)
   const [scale, setScale] = useState(1)
   const [voiceFb, setVoiceFb] = useState(true)
@@ -308,6 +312,11 @@ export function SettingsModal({ onClose, profile }: { onClose: () => void; profi
                 <span style={{ font: `500 ${DT.fs.body}px var(--ravenof-font-body)`, color: 'var(--ravenof-text-primary)' }}>{t('settings.uiScale')}</span>
                 <Segmented options={[{ key: '1', label: '100%' }, { key: '1.1', label: '110%' }, { key: '1.25', label: '125%' }]} value={String(scale)} onPick={(k) => onScale(parseFloat(k))} />
               </div>
+              <div className="grid items-center" style={{ gridTemplateColumns: 'minmax(160px, 220px) minmax(0,1fr)', gap: DT.sp.lg, marginTop: DT.sp.xs }}>
+                <span style={{ font: `500 ${DT.fs.body}px var(--ravenof-font-body)`, color: 'var(--ravenof-text-primary)' }}>{t('settings.pad.title')}</span>
+                <Segmented options={padOptions} value={padPref} onPick={onPadPref} />
+              </div>
+              <p className="rvn-d-help" style={{ margin: 0 }}>{t('settings.pad.hint')}</p>
               <div><button onClick={resetDefaults} className="rvn-d-btn rvn-d-btn-ghost" style={{ marginTop: DT.sp.sm }}>{t('settings.resetDefaults')}</button></div>
             </section>
 
@@ -390,6 +399,10 @@ export function SettingsModal({ onClose, profile }: { onClose: () => void; profi
           <div className="flex items-center shrink-0" style={{ gap: 8 }}>
             <span style={{ font: '500 11px var(--ravenof-font-body)', color: 'var(--ravenof-text-secondary)', whiteSpace: 'nowrap' }}>{t('settings.uiScale')}</span>
             <div className="flex-1"><Segmented options={[{ key: '1', label: '100%' }, { key: '1.1', label: '110%' }, { key: '1.25', label: '125%' }]} value={String(scale)} onPick={(k) => onScale(parseFloat(k))} /></div>
+          </div>
+          <div className="flex items-center shrink-0" style={{ gap: 8 }}>
+            <span style={{ font: '500 11px var(--ravenof-font-body)', color: 'var(--ravenof-text-secondary)', whiteSpace: 'nowrap' }}>{t('settings.pad.title')}</span>
+            <div className="flex-1"><Segmented options={padOptions} value={padPref} onPick={onPadPref} /></div>
           </div>
 
           <button onClick={resetDefaults} className="ravenof-btn ravenof-btn-secondary shrink-0" style={{ marginTop: 4, minHeight: 36, fontSize: 10 }}>{t('settings.resetDefaults')}</button>

@@ -76,5 +76,14 @@
     "hint": "Card and avatar voice lines. If there is no voice in your language and this is off, the line is simply not played (sound effects still work).",
     "lt": "Lietuvių",
     "title": "Voice language"
+  },
+  "pad": {
+    "title": "Controller button glyphs",
+    "auto": "Auto",
+    "xbox": "Xbox",
+    "ps": "PlayStation",
+    "hint": "Auto follows the connected controller. If a PlayStation pad shows up as Xbox (e.g. through Steam), pick it manually.",
+    "none": "No controller connected",
+    "cat": "Controller"
   }
 }

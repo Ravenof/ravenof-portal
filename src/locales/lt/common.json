@@ -4,7 +4,7 @@
   "close": "Uždaryti",
   "confirm": "Patvirtinti",
   "continue": "Tęsti",
-  "gp": {"select": "Pasirinkti", "tabs": "Skiltys", "take": "Imti", "drop": "Padėti / pulti", "pick": "Taikinys", "inspect": "Apžiūrėti", "endTurn": "Baigti ėjimą", "hand": "Ranka", "board": "Lenta"},
+  "gp": {"select": "Pasirinkti", "tabs": "Skiltys", "play": "Žaisti", "act": "Pulti / gebėjimai", "pick": "Taikinys", "inspect": "Apžiūrėti", "endTurn": "Baigti ėjimą", "confirm": "Patvirtinti", "discard": "Išmesti", "sacrifice": "Paaukoti", "sell": "+100 aukso", "skills": "Čempionas", "zones": "Zonos", "log": "Žurnalas", "exit": "Išeiti", "type": "Rašyti", "change": "Keisti", "scroll": "Slinkti", "enemyTurn": "Priešo ėjimas", "connected": "Valdiklis prijungtas", "exitTitle": "Išeiti iš kovos?", "exitText": "Kova bus nutraukta.", "exitYes": "Išeiti", "exitNo": "Likti"},
   "cosmetics": {
     "frames": "Avatarų rėmeliai",
     "avatars": "Žaidėjo avatarai",

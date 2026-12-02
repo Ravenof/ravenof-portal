@@ -117,11 +117,13 @@ export function RavenofResourcePill({ icon, iconW = 14, value, onClick, title }:
 }
 
 // ── RavenofIconBtn (34px kvadratas, 3px radius — prototipo bell) ─────────────
-export function RavenofIconBtn({ children, onClick, badge, label }: {
+export function RavenofIconBtn({ children, onClick, badge, label, padKey }: {
   children: ReactNode; onClick?: () => void; badge?: number | string | null; label?: string
+  /** Valdiklio mygtukas, kuris paspaudžia šį mygtuką (žr. GamepadLayer: data-gp-key). */
+  padKey?: 'x' | 'y' | 'lt' | 'rt' | 'start' | 'select'
 }) {
   return (
-    <button type="button" onClick={onClick} aria-label={label} className="ravenof-iconbtn">
+    <button type="button" onClick={onClick} aria-label={label} data-gp-key={padKey} className="ravenof-iconbtn">
       {children}
       {badge != null && badge !== 0 && (
         <span style={{ position: 'absolute', top: -5, right: -5, width: 15, height: 15, borderRadius: '50%', background: 'var(--ravenof-danger)', color: '#fff', font: "700 9px var(--ravenof-font-body)", display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{badge}</span>

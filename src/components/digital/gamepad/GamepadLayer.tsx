@@ -1,330 +1,521 @@
 'use client'
 // ════════════════════════════════════════════════════════════════════════════
-// Valdiklio sluoksnis visam /digital: erdvinė navigacija per VISUS matomus
-// interaktyvius elementus (meniu, langai, kova), fokuso rėmelis ir mygtukų
-// užuominos su Xbox / PlayStation ženklais.
+// Valdiklio sluoksnis visam /digital.
 //
-// Kovoje kortos valdomos tempimu, todėl valdiklis „neša" kortą: A paima (sintetinis
-// pointerdown + move), kryptys perkelia ant taikinio, A paleidžia (pointerup), B atšaukia.
-// Taip naudojama ta pati žaidimo logika kaip pelei – kovos kodo keisti nereikia.
+//   MENIU   – erdvinė navigacija per visus pasiekiamus elementus (viršutinis sluoksnis nustatomas
+//             hit-testu, todėl langai „užrakina" fokusą patys), fokuso grąžinimas uždarius langą,
+//             LB/RB – skiltys / skirtukai, LT/RT – puslapio slinkimas, dešinė svirtis – tolygus slinkimas.
+//   KOVA    – per battleBridge kviečiami TIE PATYS veiksmai kaip pele (žaisti kortą, pulti, taikinys,
+//             baigti ėjimą…); taikinio režime fokusas vaikšto tik per teisėtus taikinius.
+//   UŽUOMINOS – juosta apačioje + ženkliukai ant mygtukų, pagal valdiklį (Xbox / PlayStation) ir
+//             pagal tai, ką REALIAI galima daryti šią akimirką.
+//
+// Ekranai gali deklaruoti savo mygtukus: data-gp-key="x|y|lt|rt|start|select|l3|r3" (+ data-gp-label),
+// data-gp-default (pradinis fokusas), data-gp-back / data-gp-close (B), data-gp-nav (LB/RB skiltys),
+// data-gp-tab (LB/RB skirtukai), data-gp (padaryti fokusuojamu), data-gp-ignore (nelįsti).
 // ════════════════════════════════════════════════════════════════════════════
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
+import { usePathname } from 'next/navigation'
 import { useT } from '@/lib/i18n/react'
-import { getPadScroll, getPadState, onPadPress, startGamepad, subscribePad, type PadBtn } from '@/lib/gamepad/core'
+import { getPadScroll, getPadState, isPadDir, onPadPress, padRumble, startGamepad, subscribePad, type PadBtn, type PadDir } from '@/lib/gamepad/core'
+import { getPadBattle, type PadBattleApi, type PadBattleState } from '@/lib/gamepad/battleBridge'
+import { pickInDirection, type Box } from '@/lib/gamepad/spatial'
+import {
+  boxOf, candidates, centerOf, hitPoint, hitVisible, hover, inOverlay, isBackLike, isBattleEl, isClipped, isCloseLike,
+  keyedElements, labelOf, mainScroller, reveal, scrollParent, stepRange, stepSelect,
+} from './dom'
 import { PadGlyph } from './PadGlyph'
 
-const BATTLE_SEL = '[data-hand-card], [data-unit-uid], [data-player], [data-artifact-uid]'
-const BASE_SEL = 'button, a[href], input:not([type="hidden"]), select, textarea, [role="button"], [role="tab"], [data-gp]'
-const DROP_SEL = '[data-unit-uid], [data-player], [data-artifact-uid], [data-tut="units-you"], [data-tut="units-ai"], [data-tut="field"], [data-tut="reactions"], [data-tut="artifacts"]'
-const PID = 4711
+type Hint = { btns: PadBtn[]; label: string }
+type Badge = { btn: PadBtn; x: number; y: number }
+type Battle = { api: PadBattleApi; st: PadBattleState }
+type Lost = 'gone' | 'covered' | 'off'
 
-type Rect = { x: number; y: number; w: number; h: number }
-type Ctx = 'menu' | 'battle' | 'carry' | 'target' | 'dialog'
+const TARGET_SELECTS = ['attacker', 'battlecry', 'champ', 'spell', 'spellMulti', 'lastwish']
 
-const centerOf = (el: Element) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r } }
-const inBattle = () => !!document.querySelector('[data-tut="end-turn"], [data-hand-card]')
-const targeting = () => !!document.querySelector('.combat-hint-pill')
-const isBattleEl = (el: Element) => el.matches(BATTLE_SEL)
-
-function visible(el: Element, hitTest: boolean): boolean {
-  const h = el as HTMLElement
-  if ((h as HTMLButtonElement).disabled || h.getAttribute('aria-disabled') === 'true') return false
-  const r = h.getBoundingClientRect()
-  if (r.width < 6 || r.height < 6) return false
-  const cx = r.left + r.width / 2, cy = r.top + r.height / 2
-  if (cx < 0 || cy < 0 || cx > window.innerWidth || cy > window.innerHeight) return false
-  if (!hitTest) return true
-  const top = document.elementFromPoint(cx, cy)
-  return !!top && (el === top || el.contains(top))
+const battleKey = (el: HTMLElement): string => {
+  const d = el.dataset
+  return d.handUid ? `hand:${d.handUid}` : d.unitUid ? `unit:${d.unitUid}` : d.artifactUid ? `artifact:${d.artifactUid}` : d.player ? `player:${d.player}` : ''
 }
-
-function candidates(carry: boolean): HTMLElement[] {
-  if (carry) return Array.from(document.querySelectorAll<HTMLElement>(DROP_SEL)).filter((el) => visible(el, false))
-  const all = Array.from(document.querySelectorAll<HTMLElement>(`${BASE_SEL}, ${BATTLE_SEL}`))
-  return all.filter((el) => {
-    if (el.closest('[data-gp-ignore]')) return false
-    const be = el.parentElement?.closest(BATTLE_SEL)
-    if (be) return false                      // kortos viduje esantys elementai – valdom pačią kortą
-    return visible(el, true)
-  })
-}
-
-function best(from: Rect, dir: PadBtn, list: HTMLElement[], skip: Element | null): HTMLElement | null {
-  // Atstumas matuojamas tarp KRAŠTŲ (ne centrų) – kitaip dideli skydeliai atrodo „toli" ir fokusas
-  // nušoka įstrižai. Kandidatas privalo būti realiai toje pusėje (jo tolimasis kraštas už mūsų krašto).
-  const fx = from.x + from.w / 2, fy = from.y + from.h / 2
-  const fr = from.x + from.w, fb = from.y + from.h
-  let win: HTMLElement | null = null; let score = Infinity
-  for (const el of list) {
-    if (el === skip) continue
-    const r = el.getBoundingClientRect()
-    const cx = r.left + r.width / 2, cy = r.top + r.height / 2
-    let gap: number, orthGap: number, align: number, ok: boolean
-    if (dir === 'left' || dir === 'right') {
-      ok = dir === 'right' ? (r.right > fr + 4 && cx > fx + 6) : (r.left < from.x - 4 && cx < fx - 6)
-      gap = Math.max(0, dir === 'right' ? r.left - fr : from.x - r.right)
-      const overlap = r.top < fb && r.bottom > from.y
-      orthGap = overlap ? 0 : Math.min(Math.abs(r.top - fb), Math.abs(from.y - r.bottom))
-      align = Math.abs(cy - fy)
-    } else {
-      ok = dir === 'down' ? (r.bottom > fb + 4 && cy > fy + 6) : (r.top < from.y - 4 && cy < fy - 6)
-      gap = Math.max(0, dir === 'down' ? r.top - fb : from.y - r.bottom)
-      const overlap = r.left < fr && r.right > from.x
-      orthGap = overlap ? 0 : Math.min(Math.abs(r.left - fr), Math.abs(from.x - r.right))
-      align = Math.abs(cx - fx)
-    }
-    if (!ok) continue
-    if (orthGap > gap + 160) continue               // per daug į šoną – ne ta kryptis
-    const s = gap + orthGap * 2.5 + align * 0.15
-    if (s < score) { score = s; win = el }
-  }
+const keyId = (k: string) => k.slice(k.indexOf(':') + 1)
+const dist = (a: Box, b: Box) => Math.hypot(a.x + a.w / 2 - (b.x + b.w / 2), a.y + a.h / 2 - (b.y + b.h / 2))
+const nearest = (list: HTMLElement[], to: Box | null, max = Infinity): HTMLElement | null => {
+  if (!to) return list[0] ?? null
+  let win: HTMLElement | null = null, best = max
+  for (const el of list) { const d = dist(boxOf(el), to); if (d < best) { best = d; win = el } }
   return win
 }
+const sendKey = (k: string) => { window.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true, cancelable: true })) }
+const isTextInput = (el: Element | null): el is HTMLInputElement | HTMLTextAreaElement =>
+  el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !['checkbox', 'radio', 'range', 'button', 'submit', 'reset', 'file', 'color'].includes(el.type))
+const discardBtn = () => Array.from(document.querySelectorAll<HTMLElement>('[data-pad-discard]')).find((e) => !!hitPoint(e)) ?? null
+const isTab = (e: HTMLElement) => e.getAttribute('role') === 'tab' || e.hasAttribute('data-gp-tab')
 
-function scrollParent(el: Element | null, dir: PadBtn): HTMLElement | null {
-  let p = el?.parentElement ?? null
-  while (p && p !== document.body) {
-    const st = getComputedStyle(p)
-    const vert = dir === 'up' || dir === 'down'
-    const ov = vert ? st.overflowY : st.overflowX
-    if (ov === 'auto' || ov === 'scroll') {
-      if (vert ? (dir === 'down' ? p.scrollTop + p.clientHeight < p.scrollHeight - 2 : p.scrollTop > 1)
-               : (dir === 'right' ? p.scrollLeft + p.clientWidth < p.scrollWidth - 2 : p.scrollLeft > 1)) return p
-    }
-    p = p.parentElement
+/** Kovos lenta „gyva" (jos nedengia pilno ekrano scena, peržiūra ar pabaigos langas). */
+const boardLive = () => Array.from(document.querySelectorAll('[data-player], [data-tut="end-turn"]')).some((e) => !!hitPoint(e))
+const battle = (): Battle | null => {
+  const api = getPadBattle()
+  if (!api || !boardLive()) return null
+  try { return { api, st: api.state() } } catch { return null }
+}
+
+/** Taikinio / pasirinkimo režime – tik tie kovos elementai, kuriuos žaidimas realiai priims. */
+const allow = (b: Battle | null) => (el: HTMLElement): boolean => {
+  if (!b || !b.st.select || !isBattleEl(el)) return true
+  const k = battleKey(el)
+  const mineUnit = k.startsWith('unit:') && b.api.sideOf(keyId(k)) === 'you'
+  switch (b.st.select) {
+    case 'discard': return k.startsWith('hand:')
+    case 'sacrifice': return k.startsWith('hand:') || mineUnit
+    case 'attacker': return b.st.targets.includes(k) || k.startsWith('hand:') || mineUnit
+    default: return b.st.targets.includes(k)
   }
-  return null
 }
-
-function pe(type: string, target: EventTarget, x: number, y: number) {
-  const init = { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, screenX: x, screenY: y, pointerId: PID, pointerType: 'mouse', isPrimary: true, button: 0, buttons: type === 'pointerup' || type === 'pointercancel' ? 0 : 1 }
-  try { target.dispatchEvent(new PointerEvent(type, init)) } catch { /* sena naršyklė */ }
-}
-const key = (k: string) => { window.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true, cancelable: true })) }
 
 export function GamepadLayer() {
   const t = useT()
+  const tRef = useRef(t)
+  const pathname = usePathname()
   const pad = useSyncExternalStore(subscribePad, getPadState, getPadState)
+
   const cur = useRef<HTMLElement | null>(null)
-  const carry = useRef<{ src: HTMLElement } | null>(null)
-  const [ring, setRing] = useState<Rect | null>(null)
-  const [ctx, setCtx] = useState<Ctx>('menu')
-  const zone = useRef(-1)
+  const openers = useRef<HTMLElement[]>([])          // elementai, nuo kurių atsidarė viršutiniai sluoksniai
+  const lastBox = useRef<Box | null>(null)
+  const lastSel = useRef<string>('')
+  const selOrigin = useRef<HTMLElement | null>(null)
+  const exitRef = useRef(false)
 
+  const [ring, setRing] = useState<Box | null>(null)
+  const [pulse, setPulse] = useState(0)
+  const [bump, setBump] = useState<{ dir: PadDir; n: number } | null>(null)
+  const [hints, setHints] = useState<Hint[]>([])
+  const [note, setNote] = useState('')
+  const [badges, setBadges] = useState<Badge[]>([])
+  const [exitOpen, setExitOpen] = useState(false)
+  const [toast, setToast] = useState(false)
+
+  useEffect(() => { tRef.current = t }, [t])
+  useEffect(() => { exitRef.current = exitOpen }, [exitOpen])
   useEffect(() => { startGamepad() }, [])
-
-  // ── fokuso rėmelio sekimas + konteksto atpažinimas + dešinės svirties slinkimas ──
+  useEffect(() => { openers.current = []; lastBox.current = null }, [pathname])
+  // „Valdiklis prijungtas" pranešimas
   useEffect(() => {
-    if (!pad.active) { setRing(null); return }
-    let raf = 0; let last = ''
-    const loop = () => {
-      raf = requestAnimationFrame(loop)
-      const el = cur.current
-      if (el && !el.isConnected) cur.current = null
-      const r = cur.current?.getBoundingClientRect()
-      const k = r ? `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}` : ''
-      if (k !== last) { last = k; setRing(r ? { x: r.left, y: r.top, w: r.width, h: r.height } : null) }
-      const battle = inBattle()
-      const c: Ctx = carry.current ? 'carry' : battle ? (targeting() ? 'target' : 'battle') : document.querySelector('[role="dialog"], [aria-modal="true"]') ? 'dialog' : 'menu'
-      setCtx((p) => (p === c ? p : c))
-      const sc = getPadScroll()
-      if (sc.x || sc.y) {
-        const base = cur.current ?? document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2)
-        const p = scrollParent(base, sc.y > 0 ? 'down' : sc.y < 0 ? 'up' : sc.x > 0 ? 'right' : 'left')
-        if (p) p.scrollBy(sc.x * 18, sc.y * 18)
-      }
-    }
-    raf = requestAnimationFrame(loop)
-    return () => cancelAnimationFrame(raf)
-  }, [pad.active])
+    if (!pad.connected) return
+    setToast(true)
+    const id = window.setTimeout(() => setToast(false), 3200)
+    return () => window.clearTimeout(id)
+  }, [pad.connected])
 
   useEffect(() => {
-    const focus = (el: HTMLElement | null) => {
+    const setFocus = (el: HTMLElement | null, scroll = true) => {
+      const prev = cur.current
+      if (prev === el) return
+      if (prev) hover(prev, false)
       cur.current = el
       if (!el) return
-      try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }) } catch { /* */ }
-      if (carry.current) { const c = centerOf(el); pe('pointermove', document.body, c.x, c.y) }
+      if (scroll && !isBattleEl(el)) reveal(el)
+      lastBox.current = boxOf(el)
+      hover(el, true)
     }
-    const first = (): HTMLElement | null => {
-      const list = candidates(false)
+
+    const first = (b: Battle | null): HTMLElement | null => {
+      const list = candidates(allow(b))
       if (!list.length) return null
-      if (inBattle()) { const h = list.find((e) => e.matches('[data-hand-card]')); if (h) return h }
-      const px = window.innerWidth * 0.4, py = window.innerHeight * 0.4
-      return list.filter((e) => !e.closest('[data-gp-nav]') && !e.hasAttribute('data-gp-nav'))
-        .sort((a, b) => { const A = centerOf(a), B = centerOf(b); return Math.hypot(A.x - px, A.y - py) - Math.hypot(B.x - px, B.y - py) })[0] ?? list[0]
+      const def = list.find((e) => e.hasAttribute('data-gp-default'))
+      if (def) return def
+      if (b) {
+        if (b.st.select && TARGET_SELECTS.includes(b.st.select)) {
+          const tg = list.filter((e) => isBattleEl(e) && b.st.targets.includes(battleKey(e)))
+          if (tg.length) return nearest(tg, lastBox.current)
+        }
+        const hand = list.filter((e) => !!e.dataset.handUid).sort((x, y) => centerOf(x).x - centerOf(y).x)
+        if (hand.length) return hand[Math.floor((hand.length - 1) / 2)]
+        const et = list.find((e) => e.matches('[data-tut="end-turn"]'))
+        if (et) return et
+      }
+      const main = list.filter((e) => !e.closest('[data-gp-nav]') && !isCloseLike(e))
+      const pool = main.length ? main : list
+      const anchor: Box = { x: window.innerWidth * 0.4, y: window.innerHeight * 0.4, w: 0, h: 0 }
+      return nearest(pool, anchor)
     }
-    const stepRange = (el: HTMLInputElement, dir: 1 | -1) => {
-      const step = Number(el.step) || 1, min = Number(el.min || 0), max = Number(el.max || 100)
-      const v = Math.min(max, Math.max(min, Number(el.value) + dir * step * Math.max(1, Math.round((max - min) / step / 20))))
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
-      setter?.call(el, String(v))
-      el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }))
+
+    /** Fokusas prarastas: elementas dingo / jį uždengė naujas sluoksnis / jis nuslinko už ekrano. */
+    const lost = (kind: Lost) => {
+      const old = cur.current
+      if (old) hover(old, false)
+      cur.current = null
+      const b = battle()
+      let next: HTMLElement | null = null
+      if (kind === 'covered' && old) { openers.current.push(old); if (openers.current.length > 8) openers.current.shift() }
+      if (kind === 'gone') {
+        // Langas užsidarė → grįžtam ant elemento, nuo kurio jis buvo atidarytas.
+        while (openers.current.length) {
+          const o = openers.current.pop()!
+          if (hitVisible(o)) { next = o; break }
+          if (o.isConnected) { openers.current.push(o); break }
+        }
+      }
+      if (!next && kind !== 'covered' && lastBox.current) next = nearest(candidates(allow(b)), lastBox.current, kind === 'off' ? Infinity : 280)
+      setFocus(next ?? first(b), false)
     }
-    const move = (dir: PadBtn) => {
+
+    /** Patikrina dabartinį fokusą; jei reikia – parenka naują. Grąžina true, jei fokusas pasikeitė. */
+    const ensure = (): boolean => {
       const el = cur.current
-      if (!el || !el.isConnected) { focus(carry.current ? candidates(true)[0] ?? null : first()); return }
-      if (el instanceof HTMLInputElement && el.type === 'range' && (dir === 'left' || dir === 'right')) { stepRange(el, dir === 'right' ? 1 : -1); return }
-      const r = el.getBoundingClientRect()
-      const from = { x: r.left, y: r.top, w: r.width, h: r.height }
-      const nxt = best(from, dir, candidates(!!carry.current), el)
-      if (nxt) { focus(nxt); return }
-      if (carry.current) return
-      const sp = scrollParent(el, dir)
-      if (sp) {
-        const vert = dir === 'up' || dir === 'down'
-        sp.scrollBy({ top: vert ? (dir === 'down' ? 1 : -1) * sp.clientHeight * 0.6 : 0, left: vert ? 0 : (dir === 'right' ? 1 : -1) * sp.clientWidth * 0.6 })
-        window.setTimeout(() => {
-          const e2 = cur.current; if (!e2) return
-          const r2 = e2.getBoundingClientRect()
-          const n2 = best({ x: r2.left, y: r2.top, w: r2.width, h: r2.height }, dir, candidates(false), e2)
-          if (n2) focus(n2)
-        }, 160)
+      if (!el) { setFocus(first(battle()), false); return true }
+      if (!el.isConnected) { lost('gone'); return true }
+      if (!hitPoint(el)) { lost(isClipped(el) ? 'off' : 'covered'); return true }
+      return false
+    }
+
+    const edge = (dir: PadDir) => setBump((p) => ({ dir, n: (p?.n ?? 0) + 1 }))
+
+    const move = (dir: PadDir) => {
+      const ae = document.activeElement
+      if (isTextInput(ae)) ae.blur()
+      const el = cur.current
+      if (!el) return
+      const horiz = dir === 'left' || dir === 'right'
+      if (el instanceof HTMLInputElement && el.type === 'range' && horiz) { stepRange(el, dir === 'right' ? 1 : -1); return }
+      if (el instanceof HTMLSelectElement && horiz) { stepSelect(el, dir === 'right' ? 1 : -1); return }
+      const b = battle()
+      const list = candidates(allow(b)).filter((e) => e !== el)
+      // Ranka – griežtai iš eilės (vėduoklėje kortos persidengia ir pasisukusios).
+      if (el.dataset.handUid && horiz) {
+        const hand = [el, ...list.filter((e) => !!e.dataset.handUid)].sort((x, y) => centerOf(x).x - centerOf(y).x)
+        const nx = hand[hand.indexOf(el) + (dir === 'right' ? 1 : -1)]
+        if (nx) { setFocus(nx); return }
       }
+      const i = pickInDirection(boxOf(el), dir, list.map(boxOf))
+      if (i >= 0) { setFocus(list[i]); return }
+      // Nieko toje pusėje – gal reikia paslinkti sąrašą?
+      const sp = isBattleEl(el) ? null : scrollParent(el, dir)
+      if (!sp) { edge(dir); return }
+      sp.scrollBy({ top: horiz ? 0 : (dir === 'down' ? 1 : -1) * sp.clientHeight * 0.6, left: horiz ? (dir === 'right' ? 1 : -1) * sp.clientWidth * 0.6 : 0 })
+      window.setTimeout(() => {
+        const e2 = cur.current
+        if (!e2 || !e2.isConnected) return
+        const l2 = candidates(allow(battle())).filter((e) => e !== e2)
+        const j = pickInDirection(boxOf(e2), dir, l2.map(boxOf))
+        if (j >= 0) setFocus(l2[j])
+        else if (!hitPoint(e2)) lost('off')
+      }, 170)
     }
-    const tap = (el: HTMLElement) => { const c = centerOf(el); const hit = (document.elementFromPoint(c.x, c.y) as HTMLElement | null); const tg = hit && el.contains(hit) ? hit : el; pe('pointerdown', tg, c.x, c.y); pe('pointerup', tg, c.x, c.y) }
-    const startCarry = (el: HTMLElement) => {
-      const c = centerOf(el)
-      const hit = document.elementFromPoint(c.x, c.y) as HTMLElement | null
-      pe('pointerdown', hit && el.contains(hit) ? hit : el, c.x, c.y)
-      pe('pointermove', document.body, c.x, c.y - 14); pe('pointermove', document.body, c.x, c.y - 34)
-      carry.current = { src: el }
-      // Pradinis taikinys: kortai iš rankos – sava eilė; puolančiam padarui – artimiausias priešas
-      const fromHand = el.matches('[data-hand-card]')
-      const drops = candidates(true)
-      let tgt: HTMLElement | null = null
-      if (fromHand) tgt = drops.find((d) => d.matches('[data-tut="units-you"]')) ?? null
-      else {
-        const foes = drops.filter((d) => d.closest('[data-tut="units-ai"]') && d.matches('[data-unit-uid]'))
-        tgt = foes.sort((a, b) => Math.abs(centerOf(a).x - c.x) - Math.abs(centerOf(b).x - c.x))[0]
-          ?? drops.filter((d) => d.matches('[data-player]')).sort((a, b) => centerOf(a).y - centerOf(b).y)[0] ?? null
+
+    const activate = () => {
+      // Mokymų „Toliau" – visada po ranka.
+      const nx = Array.from(document.querySelectorAll<HTMLElement>('button.rvn-tut-next')).find((x) => !!hitPoint(x))
+      if (nx) { nx.click(); setPulse((n) => n + 1); return }
+      const el = cur.current
+      if (!el) return
+      setPulse((n) => n + 1)
+      if (isBattleEl(el)) {
+        const api = getPadBattle()
+        const k = battleKey(el)
+        if (api && k.startsWith('hand:')) { api.hand(keyId(k)); return }
+        if (api && k.startsWith('unit:')) { api.unit(keyId(k)); return }
+        el.click(); return                                   // herbas / artefaktas – paprasti mygtukai
       }
-      window.setTimeout(() => { if (carry.current) focus(tgt ?? drops[0] ?? null) }, 60)
+      if (isTextInput(el)) { el.focus(); return }
+      if (el instanceof HTMLSelectElement) { stepSelect(el, 1); return }
+      if (el instanceof HTMLInputElement && el.type === 'range') return
+      el.click()
     }
-    const drop = () => {
-      const el = cur.current; if (!el) return
-      const c = centerOf(el)
-      pe('pointermove', document.body, c.x, c.y); pe('pointerup', document.body, c.x, c.y)
-      carry.current = null
-      window.setTimeout(() => { if (!cur.current?.isConnected || !visible(cur.current, true)) cur.current = first() }, 350)
-    }
-    const cancelCarry = () => {
-      const c = carry.current ? centerOf(carry.current.src) : { x: 0, y: 0 }
-      pe('pointercancel', document.body, c.x, c.y)   // be Escape: kovoje jis galėtų uždaryti pačią kovą
-      const src = carry.current?.src ?? null; carry.current = null
-      cur.current = src && src.isConnected ? src : first()
-    }
+
     const back = () => {
-      const ae = document.activeElement as HTMLElement | null
-      if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) { ae.blur(); return }
-      if (inBattle()) {
-        // SVARBU: kovoje Escape be atidarytos peržiūros / pasirinkimo UŽDARO KOVĄ – todėl jį siunčiam
-        // tik kai tikrai yra ką uždaryti. Kitu atveju B kovoje nedaro nieko (iš kovos per klaidą neišeisi).
-        if (document.querySelector('[data-inspect-overlay]') || targeting()) { key('Escape'); return }
-        const cl = candidates(false).find((e) => /uždaryti|close|atšaukti|atsisakyti|cancel/i.test(`${e.getAttribute('aria-label') ?? ''} ${e.textContent ?? ''}`) && !isBattleEl(e) && !!e.closest('[data-tut-modal], [role="dialog"], .combat-plate'))
+      if (exitRef.current) { setExitOpen(false); return }
+      const ae = document.activeElement
+      if (isTextInput(ae)) { ae.blur(); return }
+      const api = getPadBattle()
+      const list = candidates()
+      if (api) {
+        // Kovoje B niekada neišeina iš kovos: uždaro peržiūrą / pasirinkimą / langą – arba nieko.
+        if (api.back()) return
+        const cl = list.find((e) => !isBattleEl(e) && (isCloseLike(e) || isBackLike(e)) && !e.matches('.combat-round-icon'))
         if (cl) cl.click()
         return
       }
-      const list = candidates(false)
-      const lab = (e: HTMLElement) => `${e.getAttribute('aria-label') ?? ''} ${(e.textContent ?? '').trim().slice(0, 3)}`
-      const close = list.find((e) => /uždaryti|close|atšaukti|cancel/i.test(e.getAttribute('aria-label') ?? '') || /^[✕×]$/.test((e.textContent ?? '').trim()))
-      const backBtn = list.find((e) => /atgal|back/i.test(e.getAttribute('aria-label') ?? '') || /‹/.test(lab(e)))
-      const hit = close ?? backBtn
-      if (hit) hit.click()
-      else if (document.querySelector('[role="dialog"], [aria-modal="true"]')) key('Escape')
-      else if (window.location.pathname.replace(/\/$/, '') !== '/digital') window.history.back()   // ekranai be „atgal" mygtuko (kompiuteryje)
-      window.setTimeout(() => { if (!cur.current?.isConnected || !visible(cur.current, true)) cur.current = null }, 200)
+      const over = list.filter((e) => inOverlay(e))
+      const hit = over.find(isCloseLike) ?? over.find(isBackLike)
+      if (hit) { hit.click(); return }
+      if (over.length || document.querySelector('[role="dialog"], [aria-modal="true"]')) { sendKey('Escape'); return }
+      const pageBack = list.find((e) => !e.closest('[data-gp-nav]') && isBackLike(e))
+      if (pageBack) { pageBack.click(); return }
+      if (window.location.pathname.replace(/\/$/, '') !== '/digital') window.history.back()
     }
-    const activate = () => {
-      // Mokymų / dialogo „Toliau" – visada po ranka
-      const nx = Array.from(document.querySelectorAll<HTMLElement>('button.rvn-tut-next')).find((b) => visible(b, true))
-      if (nx && !carry.current) { nx.click(); return }
-      if (carry.current) { drop(); return }
-      const el = cur.current && cur.current.isConnected ? cur.current : null
-      if (!el) { focus(first()); return }
-      if (isBattleEl(el)) {
-        const mine = el.matches('[data-hand-card]') || (el.matches('[data-unit-uid]') && !!el.closest('[data-tut="units-you"]'))
-        if (mine && !targeting()) startCarry(el); else tap(el)
-        return
-      }
-      if (el instanceof HTMLInputElement && !['checkbox', 'radio', 'range', 'button', 'submit'].includes(el.type)) { el.focus(); return }
-      if (el instanceof HTMLTextAreaElement) { el.focus(); return }
-      if (el instanceof HTMLSelectElement) {
-        el.selectedIndex = (el.selectedIndex + 1) % el.options.length
-        el.dispatchEvent(new Event('change', { bubbles: true })); return
-      }
-      el.click()
-    }
+
     const inspect = () => {
-      if (document.querySelector('[data-inspect-overlay]')) { key('Escape'); return }
-      const el = cur.current; if (!el) return
-      const c = centerOf(el)
-      const hit = document.elementFromPoint(c.x, c.y) as HTMLElement | null
-      ;(hit && el.contains(hit) ? hit : el).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: c.x, clientY: c.y, button: 2 }))
+      const api = getPadBattle()
+      if (api?.state().inspect) { api.back(); return }
+      const el = cur.current
+      if (!el || !isBattleEl(el)) return
+      const p = hitPoint(el); const c = centerOf(el)
+      ;(p?.top ?? el).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: c.x, clientY: c.y, button: 2 }))
     }
+
+    /** LB / RB: kovoje – zonos (ranka → savi → priešai → priešo herbas), meniu – skirtukai arba skiltys. */
     const shoulder = (d: 1 | -1) => {
-      if (carry.current) return
-      if (inBattle()) {
-        // LB – ranka; RB – lenta (sava eilė → priešo eilė → priešo herbas)
-        if (d < 0) { zone.current = -1; const h = document.querySelector<HTMLElement>('[data-hand-card]'); if (h) focus(h); return }
-        const stops = [
-          document.querySelector<HTMLElement>('[data-tut="units-you"] [data-unit-uid]'),
-          document.querySelector<HTMLElement>('[data-tut="units-ai"] [data-unit-uid]'),
-          Array.from(document.querySelectorAll<HTMLElement>('[data-player]')).sort((a, b) => centerOf(a).y - centerOf(b).y)[0] ?? null,
-        ].filter((x): x is HTMLElement => !!x && visible(x, false))
-        if (stops.length) { zone.current = (zone.current + 1) % stops.length; focus(stops[zone.current]) }
+      const b = battle()
+      if (b) {
+        const list = candidates(allow(b)).filter(isBattleEl)
+        const side = (e: HTMLElement) => b.api.sideOf(keyId(battleKey(e)))
+        const zones = [
+          list.filter((e) => !!e.dataset.handUid),
+          list.filter((e) => !!e.dataset.unitUid && side(e) === 'you'),
+          list.filter((e) => !!e.dataset.unitUid && side(e) === 'ai'),
+          list.filter((e) => e.dataset.player === 'ai'),
+        ]
+        const el = cur.current
+        let zi = el ? zones.findIndex((z) => z.includes(el)) : -1
+        for (let k = 0; k < zones.length; k++) {
+          zi = (zi + d + zones.length) % zones.length
+          if (zones[zi].length) { setFocus(nearest(zones[zi], el ? boxOf(el) : lastBox.current)); return }
+        }
         return
       }
-      const nav = Array.from(document.querySelectorAll<HTMLElement>('[data-gp-nav]')).filter((e) => visible(e, true))
-      if (!nav.length) return
-      const i = nav.findIndex((e) => e.getAttribute('aria-current') === 'page')
-      nav[(i + d + nav.length) % nav.length].click()
-      cur.current = null
+      if (getPadBattle()) return
+      const list = candidates()
+      const pickFrom = (items: HTMLElement[], isOn: (e: HTMLElement) => boolean) => {
+        const i = items.findIndex(isOn)
+        const nx = items[(Math.max(i, 0) + d + items.length) % items.length]
+        nx.click(); setFocus(nx, true)
+      }
+      const tabs = list.filter(isTab)
+      if (tabs.length > 1) { pickFrom(tabs, (e) => e.getAttribute('aria-selected') === 'true' || e.getAttribute('aria-current') === 'page' || e.getAttribute('data-active') === 'true'); return }
+      const nav = list.filter((e) => e.hasAttribute('data-gp-nav'))
+      if (nav.length > 1) { pickFrom(nav, (e) => e.getAttribute('aria-current') === 'page'); setFocus(null) }   // fokusas – į naujos skilties turinį
     }
-    return onPadPress((b) => {
-      switch (b) {
-        case 'up': case 'down': case 'left': case 'right': move(b); break
-        case 'a': activate(); break
-        case 'b': if (carry.current) cancelCarry(); else back(); break
-        case 'y': if (!carry.current) inspect(); break
-        case 'x': {
-          if (carry.current) break
-          const et = document.querySelector<HTMLElement>('[data-tut="end-turn"]')
-          const btn = (et?.closest('button') ?? et) as HTMLElement | null
-          if (btn && visible(btn, true)) btn.click()
-          break
-        }
+
+    const pageScroll = (d: 1 | -1) => {
+      const sc = mainScroller(cur.current)
+      if (sc) sc.scrollBy({ top: d * sc.clientHeight * 0.85, behavior: 'smooth' })
+    }
+
+    const press = (btn: PadBtn, _repeat: boolean, wake: boolean) => {
+      // Pirmas paspaudimas po pelės / lietimo tik „pažadina" fokusą – nieko nepaspaudžia aklai.
+      if (isPadDir(btn) || btn === 'a') { if (ensure() || wake) return }
+      if (isPadDir(btn)) { move(btn); return }
+      if (btn === 'a') { activate(); return }
+      if (btn === 'b') { back(); return }
+      if (exitRef.current) return
+      // Ekrano deklaruoti mygtukai (data-gp-key) turi pirmenybę.
+      const keyed = keyedElements().get(btn)
+      if (keyed) { keyed.click(); return }
+      const b = battle()
+      switch (btn) {
         case 'lb': shoulder(-1); break
         case 'rb': shoulder(1); break
+        case 'y': inspect(); break
+        case 'x':
+          if (!b) break
+          if (b.st.needsConfirm) { if (b.st.canConfirm) b.api.confirm(); break }
+          if (b.st.myTurn && !b.st.locked && !b.st.select) { b.api.endTurn(); padRumble(50, 0.3) }
+          break
+        case 'lt':
+          if (b) { const dg = discardBtn(); if (dg && b.st.myTurn && !b.st.locked) dg.click() }
+          else if (!getPadBattle()) pageScroll(-1)
+          break
+        case 'rt':
+          if (b) { if (b.st.hasChampion && b.st.myTurn && !b.st.locked && !b.st.select) b.api.champion() }
+          else if (!getPadBattle()) pageScroll(1)
+          break
+        case 'select': if (b) b.api.toggleLog(); break
+        case 'start': if (getPadBattle()) setExitOpen(true); break
       }
-    })
+    }
+    const offPress = onPadPress(press)
+
+    // ── kadro ciklas: rėmelis, fokuso priežiūra, kovos režimo pokyčiai, užuominos, slinkimas ──
+    let raf = 0, n = 0, strikes = 0, lastRing = '', lastHints = '', lastBadges = ''
+    const T = (k: string) => tRef.current(k)
+
+    const computeHints = () => {
+      const out: Hint[] = []
+      const bd: { btn: PadBtn; el: HTMLElement }[] = []
+      let nt = ''
+      const el = cur.current
+      const add = (btns: PadBtn[], label: string) => { if (label) out.push({ btns, label }) }
+      if (exitRef.current) { add(['a'], T('common.gp.select')); add(['b'], T('common.cancel')) }
+      else {
+        const b = battle()
+        const keyed = keyedElements()
+        if (b) {
+          const { st, api } = b
+          const k = el && isBattleEl(el) ? battleKey(el) : ''
+          const mineUnit = k.startsWith('unit:') && api.sideOf(keyId(k)) === 'you'
+          const free = st.myTurn && !st.locked
+          if (st.inspect) add(['b'], T('common.close'))
+          else if (st.select) {
+            if (k) add(['a'], T(st.select === 'discard' ? 'common.gp.discard' : st.select === 'sacrifice' ? 'common.gp.sacrifice' : 'common.gp.pick'))
+            else if (el) add(['a'], T('common.gp.select'))
+            if (st.needsConfirm && st.canConfirm) add(['x'], T('common.gp.confirm'))
+            add(['b'], T('common.cancel'))
+            if (k) add(['y'], T('common.gp.inspect'))
+          } else {
+            if (!st.myTurn) nt = T('common.gp.enemyTurn')
+            if (el && !k) add(['a'], T('common.gp.select'))
+            else if (free && k.startsWith('hand:')) add(['a'], T('common.gp.play'))
+            else if (free && mineUnit) add(['a'], T('common.gp.act'))
+            if (k) add(['y'], T('common.gp.inspect'))
+            if (free) {
+              const et = Array.from(document.querySelectorAll<HTMLElement>('[data-tut="end-turn"]')).find((e) => !!hitPoint(e))
+              add(['x'], T('common.gp.endTurn')); if (et) bd.push({ btn: 'x', el: et })
+              const dg = discardBtn()
+              if (st.canDiscard && dg) { add(['lt'], T('common.gp.sell')); bd.push({ btn: 'lt', el: dg }) }
+              if (st.hasChampion) add(['rt'], T('common.gp.skills'))
+            }
+            add(['lb', 'rb'], T('common.gp.zones'))
+            add(['select'], T('common.gp.log'))
+            add(['start'], T('common.gp.exit'))
+          }
+        } else {
+          const battleOn = !!getPadBattle()
+          if (el) {
+            const lbl = isTextInput(el) ? T('common.gp.type')
+              : (el instanceof HTMLSelectElement || (el instanceof HTMLInputElement && el.type === 'range')) ? '' : T('common.gp.select')
+            if (lbl) add(['a'], lbl)
+            else add(['left', 'right'], T('common.gp.change'))
+          }
+          // Pigios užklausos (be pilno kandidatų skenavimo) – ši funkcija kviečiama kelis kartus per sekundę.
+          const vis = (sel: string) => Array.from(document.querySelectorAll<HTMLElement>(sel)).filter((e) => !e.closest('[data-gp-ignore]') && !!hitPoint(e)).length
+          if (!battleOn) add(['b'], el && inOverlay(el) ? T('common.close') : T('common.back'))
+          else if (getPadBattle()?.state().inspect) add(['b'], T('common.close'))
+          if (!battleOn && (vis('[role="tab"], [data-gp-tab]') > 1 || vis('[data-gp-nav]') > 1)) add(['lb', 'rb'], T('common.gp.tabs'))
+          if (!battleOn && !keyed.has('lt') && !keyed.has('rt') && mainScroller(el)) add(['lt', 'rt'], T('common.gp.scroll'))
+        }
+        for (const [btn, kel] of keyed) { add([btn], labelOf(kel)); bd.push({ btn, el: kel }) }
+      }
+      const hs = JSON.stringify(out) + nt
+      if (hs !== lastHints) { lastHints = hs; setHints(out); setNote(nt) }
+      const bl = bd.map(({ btn, el: e }) => { const r = e.getBoundingClientRect(); return { btn, x: Math.round(r.right), y: Math.round(r.top) } })
+      const bs = JSON.stringify(bl)
+      if (bs !== lastBadges) { lastBadges = bs; setBadges(bl) }
+    }
+
+    /** Kovos pasirinkimo režimo pokytis → fokusas pats nušoka ten, kur dabar reikia veikti. */
+    const followSelect = () => {
+      const b = battle()
+      const sel = b?.st.select ?? ''
+      if (sel === lastSel.current) return
+      const was = lastSel.current
+      lastSel.current = sel
+      if (!b) return
+      if (sel) {
+        if (!was) selOrigin.current = cur.current
+        const list = candidates(allow(b)).filter(isBattleEl)
+        const from = cur.current ? boxOf(cur.current) : lastBox.current
+        let pool: HTMLElement[] = []
+        if (TARGET_SELECTS.includes(sel)) pool = list.filter((e) => b.st.targets.includes(battleKey(e)))
+        else if (sel === 'sacrifice') pool = list.filter((e) => !!e.dataset.unitUid)
+        else if (sel === 'discard') pool = cur.current?.dataset.handUid ? [] : list.filter((e) => !!e.dataset.handUid)
+        const nx = nearest(pool, from)
+        if (nx) setFocus(nx)
+      } else {
+        const o = selOrigin.current; selOrigin.current = null
+        if (o && hitVisible(o)) setFocus(o)
+      }
+    }
+
+    const loop = () => {
+      raf = requestAnimationFrame(loop)
+      if (!getPadState().active) return
+      n++
+      const el = cur.current
+      if (el && !el.isConnected) lost('gone')
+      else if (n % 10 === 0) {
+        // „Uždengtas" tik po dviejų patikrų iš eilės – praskrendantis efektas ar pranešimas fokuso nenumuša.
+        if (el && !hitPoint(el)) { if (++strikes >= 2) { strikes = 0; lost(isClipped(el) ? 'off' : 'covered') } }
+        else { strikes = 0; if (!el && n % 30 === 0) setFocus(first(battle()), false) }
+        followSelect()
+      }
+      if (n % 15 === 0) computeHints()
+      const c = cur.current
+      const r = c ? boxOf(c) : null
+      if (r) lastBox.current = r
+      const key = r ? `${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.w)},${Math.round(r.h)}` : ''
+      if (key !== lastRing) { lastRing = key; setRing(r) }
+      const sc = getPadScroll()
+      if (sc.x || sc.y) {
+        const base = c ?? document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2)
+        const p = scrollParent(base, Math.abs(sc.y) >= Math.abs(sc.x) ? (sc.y > 0 ? 'down' : 'up') : (sc.x > 0 ? 'right' : 'left')) ?? (sc.y ? mainScroller(base) : null)
+        if (p) p.scrollBy(sc.x * 20, sc.y * 20)
+      }
+    }
+    raf = requestAnimationFrame(loop)
+    // Perėjus prie pelės – nuimam imituotą užvedimą (kad neliktų kabanti kortos peržiūra).
+    const offState = subscribePad(() => { if (!getPadState().active && cur.current) hover(cur.current, false) })
+    return () => { cancelAnimationFrame(raf); offPress(); offState() }
   }, [])
 
-  if (!pad.connected || !pad.active) return null
-  const H = (btn: PadBtn, label: string) => (
-    <span key={btn + label} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap' }}>
-      <PadGlyph btn={btn} type={pad.type} size={18} />{label}
-    </span>
-  )
-  const hints = ctx === 'carry' ? [H('a', t('common.gp.drop')), H('b', t('common.cancel'))]
-    : ctx === 'target' ? [H('a', t('common.gp.pick')), H('b', t('common.cancel')), H('y', t('common.gp.inspect'))]
-    : ctx === 'battle' ? [H('a', t('common.gp.take')), H('y', t('common.gp.inspect')), H('x', t('common.gp.endTurn')), H('lb', t('common.gp.hand')), H('rb', t('common.gp.board'))]
-    : ctx === 'dialog' ? [H('a', t('common.gp.select')), H('b', t('common.close'))]
-    : [H('a', t('common.gp.select')), H('b', t('common.back')), H('lb', ''), H('rb', t('common.gp.tabs'))]
-  // Portalas į body: kova ir langai irgi yra body portalai – layout'o viduje sluoksnis liktų PO jais.
+  if (!pad.connected) return null
+  const show = pad.active
+  const G = (btn: PadBtn, size = 18) => <PadGlyph key={btn} btn={btn} type={pad.type} size={size} />
+  const bumpShift = bump ? { left: [-5, 0], right: [5, 0], up: [0, -5], down: [0, 5] }[bump.dir] : [0, 0]
+  const bumpVars = { '--bx': `${bumpShift[0]}px`, '--by': `${bumpShift[1]}px` } as React.CSSProperties
+
   return createPortal(
-    <div data-gp-ignore aria-hidden style={{ position: 'fixed', inset: 0, zIndex: 9000, pointerEvents: 'none' }}>
-      {ring && (
-        <div style={{ position: 'fixed', left: ring.x - 4, top: ring.y - 4, width: ring.w + 8, height: ring.h + 8, borderRadius: 6,
-          border: '2px solid #F2C45A', boxShadow: '0 0 0 1px rgba(0,0,0,.7), 0 0 16px rgba(242,196,90,.75), inset 0 0 10px rgba(242,196,90,.25)',
-          transition: 'left 90ms ease-out, top 90ms ease-out, width 90ms ease-out, height 90ms ease-out' }} />
-      )}
-      <div style={{ position: 'fixed', left: '50%', bottom: 'calc(4px + env(safe-area-inset-bottom, 0px))', transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: 14,
-        padding: '4px 12px', borderRadius: 14, background: 'rgba(8,6,12,.82)', border: '1px solid rgba(240,180,41,.3)',
-        font: '600 11.5px var(--ravenof-font-body, sans-serif)', color: '#f3ead3', maxWidth: '96vw', overflow: 'hidden' }}>
-        {hints}
+    <>
+      <div data-gp-ignore aria-hidden style={{ position: 'fixed', inset: 0, zIndex: 9000, pointerEvents: 'none' }}>
+        <style>{`
+          @keyframes rvnPadPulse { 0% { transform: scale(1); } 40% { transform: scale(.955); } 100% { transform: scale(1); } }
+          @keyframes rvnPadBump { 0% { transform: translate(0,0); } 35% { transform: translate(var(--bx), var(--by)); } 100% { transform: translate(0,0); } }
+          @keyframes rvnPadGlow { 0%,100% { box-shadow: 0 0 0 1px rgba(0,0,0,.75), 0 0 14px rgba(242,196,90,.65), inset 0 0 10px rgba(242,196,90,.22); } 50% { box-shadow: 0 0 0 1px rgba(0,0,0,.75), 0 0 24px rgba(242,196,90,.95), inset 0 0 14px rgba(242,196,90,.35); } }
+          @keyframes rvnPadToast { 0% { opacity: 0; transform: translate(-50%,-8px); } 12%,85% { opacity: 1; transform: translate(-50%,0); } 100% { opacity: 0; transform: translate(-50%,-8px); } }
+        `}</style>
+
+        {show && ring && (
+          <div style={{ position: 'fixed', left: ring.x - 5, top: ring.y - 5, width: ring.w + 10, height: ring.h + 10,
+            transition: 'left 90ms ease-out, top 90ms ease-out, width 90ms ease-out, height 90ms ease-out' }}>
+            <div key={`b${bump?.n ?? 0}`} style={{ position: 'absolute', inset: 0, animation: bump ? 'rvnPadBump 160ms ease-out' : undefined, ...bumpVars }}>
+              <div key={`p${pulse}`} style={{ position: 'absolute', inset: 0, borderRadius: 8, border: '2.5px solid #F2C45A',
+                animation: `${pulse ? 'rvnPadPulse 170ms ease-out, ' : ''}rvnPadGlow 1.6s ease-in-out infinite` }} />
+            </div>
+          </div>
+        )}
+
+        {show && badges.map((bd) => (
+          <span key={bd.btn} style={{ position: 'fixed', left: bd.x - 12, top: bd.y - 9, filter: 'drop-shadow(0 1px 3px rgba(0,0,0,.9))', lineHeight: 0 }}>{G(bd.btn, 20)}</span>
+        ))}
+
+        {show && (hints.length > 0 || note) && (
+          <div style={{ position: 'fixed', left: '50%', bottom: 'calc(3px + env(safe-area-inset-bottom, 0px))', transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: 14,
+            padding: '4px 14px', borderRadius: 14, background: 'rgba(8,6,12,.86)', border: '1px solid rgba(240,180,41,.32)', boxShadow: '0 2px 12px rgba(0,0,0,.6)',
+            font: '600 11.5px var(--ravenof-font-body, sans-serif)', color: '#f3ead3', maxWidth: '97vw', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+            {note && <span style={{ color: '#e0a3a3', fontWeight: 700 }}>{note}</span>}
+            {hints.map((h) => (
+              <span key={h.btns.join('+') + h.label} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                {h.btns.map((bt) => G(bt))}<span style={{ marginLeft: 2 }}>{h.label}</span>
+              </span>
+            ))}
+          </div>
+        )}
+
+        {toast && (
+          <div style={{ position: 'fixed', left: '50%', top: 'calc(10px + env(safe-area-inset-top, 0px))', display: 'flex', alignItems: 'center', gap: 8, padding: '7px 14px', borderRadius: 12,
+            background: 'rgba(8,6,12,.92)', border: '1px solid rgba(240,180,41,.45)', font: '700 12px var(--ravenof-font-body, sans-serif)', color: '#f3ead3', animation: 'rvnPadToast 3.2s ease-out both' }}>
+            {G('a', 20)}{G('b', 20)}{G('x', 20)}{G('y', 20)}
+            <span style={{ marginLeft: 4 }}>{t('common.gp.connected')} · {pad.type === 'ps' ? 'PlayStation' : 'Xbox'}</span>
+          </div>
+        )}
       </div>
-    </div>,
+
+      {exitOpen && (
+        <div role="dialog" aria-modal="true" aria-label={t('common.gp.exitTitle')}
+          style={{ position: 'fixed', inset: 0, zIndex: 8990, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(4,3,8,.78)' }}>
+          <div style={{ minWidth: 280, maxWidth: '86vw', padding: '20px 22px', borderRadius: 14, background: 'linear-gradient(180deg,#1a1522,#0f0c15)', border: '1px solid rgba(212,163,59,.45)', boxShadow: '0 18px 60px rgba(0,0,0,.8)', textAlign: 'center' }}>
+            <div style={{ font: '700 17px var(--ravenof-font-display, serif)', color: '#F2C45A', letterSpacing: 0.6 }}>{t('common.gp.exitTitle')}</div>
+            <div style={{ font: '400 12.5px var(--ravenof-font-body, sans-serif)', color: '#c9bfae', margin: '8px 0 16px' }}>{t('common.gp.exitText')}</div>
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
+              <button data-gp-default onClick={() => setExitOpen(false)}
+                style={{ minWidth: 110, minHeight: 38, padding: '0 16px', borderRadius: 8, background: 'rgba(255,255,255,.06)', border: '1px solid rgba(243,234,211,.35)', color: '#f3ead3', font: '700 12.5px var(--ravenof-font-display, serif)', cursor: 'pointer' }}>{t('common.gp.exitNo')}</button>
+              <button onClick={() => { setExitOpen(false); getPadBattle()?.exit() }}
+                style={{ minWidth: 110, minHeight: 38, padding: '0 16px', borderRadius: 8, background: 'rgba(160,32,40,.35)', border: '1px solid rgba(239,68,68,.6)', color: '#fecaca', font: '700 12.5px var(--ravenof-font-display, serif)', cursor: 'pointer' }}>{t('common.gp.exitYes')}</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>,
     document.body,
   )
 }

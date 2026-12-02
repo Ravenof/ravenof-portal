@@ -6,6 +6,7 @@
 // Varikliukas: src/lib/tutorial/engine.ts, AI: ai.ts, scenarijus: script.ts.
 
 import { buildStrategicDeck } from '@/lib/tutorial/ai/aiDeckBuilder'
+import { registerPadBattle, type PadBattleApi } from '@/lib/gamepad/battleBridge'
 import { snapTurn, uploadBotMatchLog, type TurnSnap } from '@/lib/game/botMatchLog'
 import { StatGem, gemSize } from './StatGem'
 import { RollingNumber } from './RollingNumber'
@@ -4535,6 +4536,48 @@ doAction({ t: 'endTurn', actor: 'you' })
   const canConfirmTargets = select?.kind === 'spell' ? !!select.picked
     : (select?.kind === 'spellMulti' || select?.kind === 'lastwish') ? select.picked.length === select.need : false
 
+  // ── Valdiklio (gamepad) tiltas ──────────────────────────────────────────────
+  // Valdiklio sluoksnis (GamepadLayer) kovą valdo per TUOS PAČIUS handler'ius kaip pelės
+  // paspaudimas ir iš čia sužino tikrą būseną (ėjimas, taikinio režimas, teisėti taikiniai).
+  const padApiRef = useRef<PadBattleApi | null>(null)
+  useEffect(() => {
+    padApiRef.current = !game ? null : {
+      state: () => ({
+        myTurn, locked: actionsLocked, over: !!game.winner,
+        select: select?.kind ?? null,
+        targets: Array.from(targetSet),
+        needsConfirm: select?.kind === 'spell' || select?.kind === 'spellMulti' || select?.kind === 'lastwish',
+        canConfirm: canConfirmTargets,
+        inspect: !!inspect || !!avatarInspect,
+        canDiscard: !game.you.discardedForGold,
+        hasChampion: game.you.units.some((u) => !!u?.isChampion),
+      }),
+      hand: (uid) => { const c = game.you.hand.find((x) => x.uid === uid); if (c) onHandCardClick(c) },
+      unit: (uid) => {
+        const mine = game.you.units.find((u) => u?.uid === uid)
+        if (mine) onMyUnitClick(mine)
+        else if (game.ai.units.some((u) => u?.uid === uid)) onTargetClick({ kind: 'unit', side: 'ai', uid })
+      },
+      sideOf: (uid) => (game.you.units.some((u) => u?.uid === uid) || game.you.artifacts.some((a) => a?.uid === uid)) ? 'you'
+        : (game.ai.units.some((u) => u?.uid === uid) || game.ai.artifacts.some((a) => a?.uid === uid)) ? 'ai' : null,
+      endTurn: onEndTurn,
+      confirm: () => { if (canConfirmTargets) confirmSpellTargets() },
+      // Ta pati tvarka kaip Escape – tik NIEKADA neuždaro pačios kovos.
+      back: () => {
+        if (avatarInspect) { setAvatarInspect(null); return true }
+        if (inspect) { setInspect(null); return true }
+        if (champPopup) { setChampPopup(null); return true }
+        if (select) { setSelect(null); if (hMobile || desktopLayout) setHandExpanded(false); return true }
+        if (showLog) { setShowLog(false); return true }
+        return false
+      },
+      toggleLog: () => { playUiClick(); setShowLog((v) => !v) },
+      champion: () => { const ch = game.you.units.find((u) => !!u?.isChampion); if (ch) onMyUnitClick(ch) },
+      exit: closeGame,
+    }
+  })
+  useEffect(() => registerPadBattle(() => padApiRef.current), [])
+
   // ── Drag & drop valdiklis (Hearthstone tipo: tempk kortą ant lentos) ──
   const elToTargetRef = (el: Element | null): TargetRef | null => {
     let n = el as HTMLElement | null
@@ -5362,7 +5405,7 @@ doAction({ t: 'endTurn', actor: 'you' })
   const renderDiscardGoldH = () => {
     if (!game) return null
     return (
-      <button data-tut="discard-gold"
+      <button data-tut="discard-gold" data-pad-discard
         onClick={() => { if (!myTurn || actionsLocked) return; if (game.you.discardedForGold) { pushToast('Jau ismetei korta si ejima.'); return } playUiClick(); const on = select?.kind !== 'discard'; setSelect(on ? { kind: 'discard' } : null); if (hMobile || desktopLayout) setHandExpanded(on) }}
         className="combat-discard-gold inline-flex items-center justify-center gap-1 text-[10px] font-bold whitespace-nowrap"
         data-active={select?.kind === 'discard' ? 'true' : undefined}
@@ -5721,7 +5764,7 @@ doAction({ t: 'endTurn', actor: 'you' })
                   {myTurn ? t('battle.game.endTurn') : t('battle.game.enemyTurn')}
                 </button>
                 {goldBar('you')}
-                <button data-tut="discard-gold"
+                <button data-tut="discard-gold" data-pad-discard
                   onClick={() => { if (!myTurn || actionsLocked) return; if (game.you.discardedForGold) { pushToast(t('battle.game.toastAlreadyDiscarded')); return } playUiClick(); const on = select?.kind !== 'discard'; setSelect(on ? { kind: 'discard' } : null); if (hMobile || desktopLayout) setHandExpanded(on) }}
                   className="combat-discard-gold text-[10px] font-bold transition-all whitespace-nowrap"
                   data-active={select?.kind === 'discard' ? 'true' : undefined}
@@ -5882,7 +5925,7 @@ doAction({ t: 'endTurn', actor: 'you' })
 
             <aside className="rounded-xl p-3 flex flex-col items-center justify-center gap-2" style={{ ...RAIL_PANEL, gridArea: 'command' }}>
               <div className="self-center">{goldBar('you')}</div>
-              <button onClick={() => { if (!myTurn || actionsLocked) return; if (game.you.discardedForGold) { pushToast(t('battle.game.toastAlreadyDiscarded')); return } playUiClick(); const on = select?.kind !== 'discard'; setSelect(on ? { kind: 'discard' } : null); if (hMobile || desktopLayout) setHandExpanded(on) }}
+              <button data-pad-discard onClick={() => { if (!myTurn || actionsLocked) return; if (game.you.discardedForGold) { pushToast(t('battle.game.toastAlreadyDiscarded')); return } playUiClick(); const on = select?.kind !== 'discard'; setSelect(on ? { kind: 'discard' } : null); if (hMobile || desktopLayout) setHandExpanded(on) }}
                 className="combat-discard-gold w-full text-[11px] font-bold whitespace-nowrap" data-active={select?.kind === 'discard' ? 'true' : undefined} style={{ color: game.you.discardedForGold ? 'var(--text-muted)' : '#f6e8c6', textShadow: '0 1px 3px rgba(0,0,0,0.8)' }} title={t('battle.game.discardForGoldTip')}>{t('battle.game.discardForGold')}</button>
               <button data-tut="end-turn" onClick={onEndTurn} disabled={!myTurn || actionsLocked}
                 className="w-full px-4 py-3.5 rounded-xl text-base font-extrabold transition-all hover:scale-[1.03] active:scale-95 disabled:opacity-50 whitespace-nowrap"
