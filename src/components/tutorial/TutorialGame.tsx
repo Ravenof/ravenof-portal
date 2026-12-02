@@ -4551,6 +4551,8 @@ doAction({ t: 'endTurn', actor: 'you' })
         inspect: !!inspect || !!avatarInspect,
         canDiscard: !game.you.discardedForGold,
         hasChampion: game.you.units.some((u) => !!u?.isChampion),
+        handToggle: hMobile || desktopLayout,
+        handExpanded,
       }),
       hand: (uid) => { const c = game.you.hand.find((x) => x.uid === uid); if (c) onHandCardClick(c) },
       unit: (uid) => {
@@ -4572,6 +4574,7 @@ doAction({ t: 'endTurn', actor: 'you' })
         return false
       },
       toggleLog: () => { playUiClick(); setShowLog((v) => !v) },
+      toggleHand: () => { playUiClick(); setHandExpanded((v) => !v) },
       champion: () => { const ch = game.you.units.find((u) => !!u?.isChampion); if (ch) onMyUnitClick(ch) },
       exit: closeGame,
     }

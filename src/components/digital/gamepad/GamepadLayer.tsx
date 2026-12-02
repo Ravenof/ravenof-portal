@@ -39,6 +39,14 @@ const battleKey = (el: HTMLElement): string => {
   return d.handUid ? `hand:${d.handUid}` : d.unitUid ? `unit:${d.unitUid}` : d.artifactUid ? `artifact:${d.artifactUid}` : d.player ? `player:${d.player}` : ''
 }
 const keyId = (k: string) => k.slice(k.indexOf(':') + 1)
+/** Kovos elementas pagal raktą (React gali elementą permontuoti – fokusas laikomas pagal raktą, ne pagal DOM mazgą). */
+const byKey = (k: string): HTMLElement | null => {
+  const id = CSS.escape(keyId(k))
+  const sel = k.startsWith('hand:') ? `[data-hand-uid="${id}"]` : k.startsWith('unit:') ? `[data-unit-uid="${id}"]` : k.startsWith('artifact:') ? `[data-artifact-uid="${id}"]` : k.startsWith('player:') ? `[data-player="${id}"]` : ''
+  if (!sel) return null
+  const all = Array.from(document.querySelectorAll<HTMLElement>(sel))
+  return all.find((e) => !!hitPoint(e)) ?? all[0] ?? null
+}
 const dist = (a: Box, b: Box) => Math.hypot(a.x + a.w / 2 - (b.x + b.w / 2), a.y + a.h / 2 - (b.y + b.h / 2))
 const nearest = (list: HTMLElement[], to: Box | null, max = Infinity): HTMLElement | null => {
   if (!to) return list[0] ?? null
@@ -80,6 +88,7 @@ export function GamepadLayer() {
   const pad = useSyncExternalStore(subscribePad, getPadState, getPadState)
 
   const cur = useRef<HTMLElement | null>(null)
+  const curKey = useRef('')                          // kovos elemento raktas (hand:/unit:/…), jei fokusas kovoje
   const openers = useRef<HTMLElement[]>([])          // elementai, nuo kurių atsidarė viršutiniai sluoksniai
   const lastBox = useRef<Box | null>(null)
   const lastSel = useRef<string>('')
@@ -113,6 +122,7 @@ export function GamepadLayer() {
       if (prev === el) return
       if (prev) hover(prev, false)
       cur.current = el
+      curKey.current = el && isBattleEl(el) ? battleKey(el) : ''
       if (!el) return
       if (scroll && !isBattleEl(el)) reveal(el)
       lastBox.current = boxOf(el)
@@ -143,10 +153,19 @@ export function GamepadLayer() {
     /** Fokusas prarastas: elementas dingo / jį uždengė naujas sluoksnis / jis nuslinko už ekrano. */
     const lost = (kind: Lost) => {
       const old = cur.current
+      const oldKey = curKey.current
       if (old) hover(old, false)
-      cur.current = null
+      cur.current = null; curKey.current = ''
       const b = battle()
       let next: HTMLElement | null = null
+      // Kovoje dingus rankos kortai (sužaista) – lieki RANKOJE: artimiausia korta pagal x, ne artimiausias bet kas.
+      if (b && oldKey.startsWith('hand:') && lastBox.current) {
+        const lx = lastBox.current.x + lastBox.current.w / 2
+        const hand = candidates(allow(b)).filter((e) => !!e.dataset.handUid)
+        hand.sort((p, q) => Math.abs(centerOf(p).x - lx) - Math.abs(centerOf(q).x - lx))
+        next = hand[0] ?? null
+      }
+      if (next) { setFocus(next, false); return }
       if (kind === 'covered' && old) { openers.current.push(old); if (openers.current.length > 8) openers.current.shift() }
       if (kind === 'gone') {
         // Langas užsidarė → grįžtam ant elemento, nuo kurio jis buvo atidarytas.
@@ -160,12 +179,27 @@ export function GamepadLayer() {
       setFocus(next ?? first(b), false)
     }
 
+    /**
+     * Kovos elementas permontuotas (pvz. užvedus rankos kortą ji pakyla / persipiešia) → tyliai
+     * persirišam prie naujo mazgo pagal raktą. Be šito fokusas šokinėdavo tarp rankos ir lentos.
+     */
+    const rebind = (): boolean => {
+      const k = curKey.current
+      if (!k) return false
+      const re = byKey(k)
+      if (!re) return false
+      cur.current = re; lastBox.current = boxOf(re)
+      return true
+    }
+    /** Kol lenta gyva, kovos elemento fokuso nenumetam vien dėl hit-testo (pakilusi / iš dalies už ekrano korta). */
+    const sticky = (el: HTMLElement) => isBattleEl(el) && boardLive()
+
     /** Patikrina dabartinį fokusą; jei reikia – parenka naują. Grąžina true, jei fokusas pasikeitė. */
     const ensure = (): boolean => {
       const el = cur.current
       if (!el) { setFocus(first(battle()), false); return true }
-      if (!el.isConnected) { lost('gone'); return true }
-      if (!hitPoint(el)) { lost(isClipped(el) ? 'off' : 'covered'); return true }
+      if (!el.isConnected) { if (rebind()) return false; lost('gone'); return true }
+      if (!hitPoint(el)) { if (sticky(el)) return false; lost(isClipped(el) ? 'off' : 'covered'); return true }
       return false
     }
 
@@ -321,6 +355,7 @@ export function GamepadLayer() {
           else if (!getPadBattle()) pageScroll(1)
           break
         case 'select': if (b) b.api.toggleLog(); break
+        case 'r3': if (b && b.st.handToggle) b.api.toggleHand(); break
         case 'start': if (getPadBattle()) setExitOpen(true); break
       }
     }
@@ -366,6 +401,11 @@ export function GamepadLayer() {
               if (st.hasChampion) add(['rt'], T('common.gp.skills'))
             }
             add(['lb', 'rb'], T('common.gp.zones'))
+            if (st.handToggle) {
+              add(['r3'], T(st.handExpanded ? 'common.gp.handCollapse' : 'common.gp.handExpand'))
+              const ht = Array.from(document.querySelectorAll<HTMLElement>('.rvn-desk-hand-toggle')).find((e) => !!hitPoint(e))
+              if (ht) bd.push({ btn: 'r3', el: ht })
+            }
             add(['select'], T('common.gp.log'))
             add(['start'], T('common.gp.exit'))
           }
@@ -422,10 +462,10 @@ export function GamepadLayer() {
       if (!getPadState().active) return
       n++
       const el = cur.current
-      if (el && !el.isConnected) lost('gone')
+      if (el && !el.isConnected) { if (!rebind()) lost('gone') }
       else if (n % 10 === 0) {
         // „Uždengtas" tik po dviejų patikrų iš eilės – praskrendantis efektas ar pranešimas fokuso nenumuša.
-        if (el && !hitPoint(el)) { if (++strikes >= 2) { strikes = 0; lost(isClipped(el) ? 'off' : 'covered') } }
+        if (el && !hitPoint(el) && !sticky(el)) { if (++strikes >= 2) { strikes = 0; lost(isClipped(el) ? 'off' : 'covered') } }
         else { strikes = 0; if (!el && n % 30 === 0) setFocus(first(battle()), false) }
         followSelect()
       }

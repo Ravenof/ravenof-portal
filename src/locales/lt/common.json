@@ -4,7 +4,7 @@
   "close": "Uždaryti",
   "confirm": "Patvirtinti",
   "continue": "Tęsti",
-  "gp": {"select": "Pasirinkti", "tabs": "Skiltys", "play": "Žaisti", "act": "Pulti / gebėjimai", "pick": "Taikinys", "inspect": "Apžiūrėti", "endTurn": "Baigti ėjimą", "confirm": "Patvirtinti", "discard": "Išmesti", "sacrifice": "Paaukoti", "sell": "+100 aukso", "skills": "Čempionas", "zones": "Zonos", "log": "Žurnalas", "exit": "Išeiti", "type": "Rašyti", "change": "Keisti", "scroll": "Slinkti", "enemyTurn": "Priešo ėjimas", "connected": "Valdiklis prijungtas", "exitTitle": "Išeiti iš kovos?", "exitText": "Kova bus nutraukta.", "exitYes": "Išeiti", "exitNo": "Likti"},
+  "gp": {"select": "Pasirinkti", "tabs": "Skiltys", "play": "Žaisti", "act": "Pulti / gebėjimai", "pick": "Taikinys", "inspect": "Apžiūrėti", "endTurn": "Baigti ėjimą", "confirm": "Patvirtinti", "discard": "Išmesti", "sacrifice": "Paaukoti", "sell": "+100 aukso", "skills": "Čempionas", "zones": "Zonos", "log": "Žurnalas", "exit": "Išeiti", "type": "Rašyti", "change": "Keisti", "scroll": "Slinkti", "enemyTurn": "Priešo ėjimas", "connected": "Valdiklis prijungtas", "exitTitle": "Išeiti iš kovos?", "exitText": "Kova bus nutraukta.", "exitYes": "Išeiti", "exitNo": "Likti", "handExpand": "Išskleisti ranką", "handCollapse": "Sutraukti ranką"},
   "cosmetics": {
     "frames": "Avatarų rėmeliai",
     "avatars": "Žaidėjo avatarai",

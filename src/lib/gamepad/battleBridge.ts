@@ -21,6 +21,9 @@ export type PadBattleState = {
   inspect: boolean
   canDiscard: boolean
   hasChampion: boolean
+  /** Ranką galima išskleisti / sutraukti (kompiuterio ir telefono gulsčias išdėstymas). */
+  handToggle: boolean
+  handExpanded: boolean
 }
 
 export type PadBattleApi = {
@@ -36,6 +39,7 @@ export type PadBattleApi = {
   /** Uždaro viršutinį sluoksnį (peržiūra → gebėjimų langas → pasirinkimas → žurnalas). true = kažką uždarė. */
   back: () => boolean
   toggleLog: () => void
+  toggleHand: () => void
   /** Atidaro savo čempiono gebėjimų langą. */
   champion: () => void
   exit: () => void
