@@ -24,6 +24,10 @@ export type PadBattleState = {
   /** Ranką galima išskleisti / sutraukti (kompiuterio ir telefono gulsčias išdėstymas). */
   handToggle: boolean
   handExpanded: boolean
+  /** Rankos kortų uid, kurias dabar galima sužaisti (užtenka aukso). */
+  playable: string[]
+  /** Savų padarų uid, kurie dar gali pulti šį ėjimą. */
+  ready: string[]
 }
 
 export type PadBattleApi = {

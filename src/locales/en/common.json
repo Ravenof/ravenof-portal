@@ -4,7 +4,7 @@
   "close": "Close",
   "confirm": "Confirm",
   "continue": "Continue",
-  "gp": {"select": "Select", "tabs": "Sections", "play": "Play", "act": "Attack / abilities", "pick": "Target", "inspect": "Inspect", "endTurn": "End turn", "confirm": "Confirm", "discard": "Discard", "sacrifice": "Sacrifice", "sell": "+100 gold", "skills": "Champion", "zones": "Zones", "log": "Log", "exit": "Leave", "type": "Type", "change": "Change", "scroll": "Scroll", "enemyTurn": "Enemy turn", "connected": "Controller connected", "exitTitle": "Leave the battle?", "exitText": "The battle will be abandoned.", "exitYes": "Leave", "exitNo": "Stay", "handExpand": "Expand hand", "handCollapse": "Collapse hand"},
+  "gp": {"select": "Select", "tabs": "Sections", "play": "Play", "act": "Attack / abilities", "pick": "Target", "inspect": "Inspect", "endTurn": "End turn", "confirm": "Confirm", "discard": "Discard", "sacrifice": "Sacrifice", "sell": "+100 gold", "skills": "Champion", "zones": "Zones", "log": "Log", "exit": "Leave", "type": "Type", "change": "Change", "scroll": "Scroll", "enemyTurn": "Enemy turn", "connected": "Controller connected", "exitTitle": "Leave the battle?", "exitText": "The battle will be abandoned.", "exitYes": "Leave", "exitNo": "Stay", "handExpand": "Expand hand", "handCollapse": "Collapse hand", "hand": "Hand", "board": "Board", "nextTarget": "Next target"},
   "cosmetics": {
     "frames": "Avatar frames",
     "avatars": "Player avatars",

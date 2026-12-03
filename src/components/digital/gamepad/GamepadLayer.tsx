@@ -54,6 +54,22 @@ const nearest = (list: HTMLElement[], to: Box | null, max = Infinity): HTMLEleme
   for (const el of list) { const d = dist(boxOf(el), to); if (d < best) { best = d; win = el } }
   return win
 }
+// ── Kovos zonos (eilės): ranka → savi padarai → priešo padarai → priešo herbas ──
+type Zone = 'hand' | 'mine' | 'foe' | 'foeHero'
+const ZONES: Zone[] = ['hand', 'mine', 'foe', 'foeHero']
+const zoneOf = (el: HTMLElement, api: PadBattleApi): Zone | null => {
+  const k = battleKey(el)
+  if (k.startsWith('hand:')) return 'hand'
+  if (k.startsWith('unit:')) return api.sideOf(keyId(k)) === 'you' ? 'mine' : 'foe'
+  return k === 'player:ai' ? 'foeHero' : null
+}
+const cx = (el: Element) => centerOf(el).x
+const byX = (p: HTMLElement, q: HTMLElement) => cx(p) - cx(q)
+const nearestX = (list: HTMLElement[], from: Box | null): HTMLElement | null => {
+  if (!from) return list[Math.floor((list.length - 1) / 2)] ?? null
+  const fx = from.x + from.w / 2
+  return [...list].sort((p, q) => Math.abs(cx(p) - fx) - Math.abs(cx(q) - fx))[0] ?? null
+}
 const sendKey = (k: string) => { window.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true, cancelable: true })) }
 const isTextInput = (el: Element | null): el is HTMLInputElement | HTMLTextAreaElement =>
   el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !['checkbox', 'radio', 'range', 'button', 'submit', 'reset', 'file', 'color'].includes(el.type))
@@ -117,6 +133,7 @@ export function GamepadLayer() {
   }, [pad.connected])
 
   useEffect(() => {
+    const zoneMem: Partial<Record<Zone, string>> = {}   // paskutinė fokusuota korta kiekvienoje eilėje
     const setFocus = (el: HTMLElement | null, scroll = true) => {
       const prev = cur.current
       if (prev === el) return
@@ -126,6 +143,7 @@ export function GamepadLayer() {
       if (!el) return
       if (scroll && !isBattleEl(el)) reveal(el)
       lastBox.current = boxOf(el)
+      if (isBattleEl(el)) { const api = getPadBattle(); const z = api ? zoneOf(el, api) : null; if (z) zoneMem[z] = battleKey(el) }
       hover(el, true)
     }
 
@@ -140,7 +158,7 @@ export function GamepadLayer() {
           if (tg.length) return nearest(tg, lastBox.current)
         }
         const hand = list.filter((e) => !!e.dataset.handUid).sort((x, y) => centerOf(x).x - centerOf(y).x)
-        if (hand.length) return hand[Math.floor((hand.length - 1) / 2)]
+        if (hand.length) return hand.find((e) => b.st.playable.includes(keyId(battleKey(e)))) ?? hand[Math.floor((hand.length - 1) / 2)]
         const et = list.find((e) => e.matches('[data-tut="end-turn"]'))
         if (et) return et
       }
@@ -205,6 +223,53 @@ export function GamepadLayer() {
 
     const edge = (dir: PadDir) => setBump((p) => ({ dir, n: (p?.n ?? 0) + 1 }))
 
+    const zoneList = (b: Battle, z: Zone, all?: HTMLElement[]) =>
+      (all ?? candidates(allow(b))).filter((e) => isBattleEl(e) && zoneOf(e, b.api) === z).sort(byX)
+    /** Įeina į eilę: ant paskutinės ten fokusuotos kortos, kitaip – ant artimiausios pagal x. */
+    const enterZone = (b: Battle, z: Zone, from: Box | null, all?: HTMLElement[]): boolean => {
+      const row = zoneList(b, z, all)
+      if (!row.length) return false
+      const mem = zoneMem[z]
+      setFocus((mem ? row.find((e) => battleKey(e) === mem) : null) ?? nearestX(row, from))
+      return true
+    }
+    const targetsOf = (b: Battle, all?: HTMLElement[]) =>
+      (all ?? candidates(allow(b))).filter((e) => isBattleEl(e) && b.st.targets.includes(battleKey(e))).sort((p, q) => byX(p, q) || centerOf(p).y - centerOf(q).y)
+    const cycle = (list: HTMLElement[], el: HTMLElement, d: 1 | -1) => {
+      const i = list.indexOf(el)
+      const nx = list[((i < 0 ? (d > 0 ? -1 : 0) : i) + d + list.length) % list.length]
+      if (nx) setFocus(nx)
+    }
+
+    /**
+     * Kovos navigacija EILĖMIS (ne laisvu žymekliu): ←→ – per eilės kortas (ranka sukasi ratu),
+     * ↑↓ – tarp eilių, grįžtant ant tos kortos, kurioje toje eilėje buvai. Taikinio režime ←→ tiesiog
+     * perjungia teisėtus taikinius. Grąžina false → krentam į bendrą erdvinę navigaciją (šoniniai skydeliai).
+     */
+    const battleMove = (dir: PadDir, el: HTMLElement, b: Battle): boolean => {
+      if (!isBattleEl(el)) return false
+      const all = candidates(allow(b))
+      const horiz = dir === 'left' || dir === 'right'
+      const d: 1 | -1 = dir === 'right' || dir === 'up' ? 1 : -1
+      if (b.st.select && TARGET_SELECTS.includes(b.st.select)) {
+        const tg = targetsOf(b, all)
+        if (horiz && tg.includes(el) && tg.length > 1) { cycle(tg, el, d); return true }
+        if (horiz && tg.includes(el)) return true
+        return false
+      }
+      const z = zoneOf(el, b.api)
+      if (!z) return false
+      if (horiz) {
+        const row = zoneList(b, z, all)
+        if (z === 'hand') { if (row.length > 1) cycle(row, el, d); return true }
+        const nx = row[row.indexOf(el) + d]
+        if (nx) { setFocus(nx); return true }
+        return false
+      }
+      for (let zi = ZONES.indexOf(z) + d; zi >= 0 && zi < ZONES.length; zi += d) if (enterZone(b, ZONES[zi], boxOf(el), all)) return true
+      return false
+    }
+
     const move = (dir: PadDir) => {
       const ae = document.activeElement
       if (isTextInput(ae)) ae.blur()
@@ -215,6 +280,7 @@ export function GamepadLayer() {
       if (el instanceof HTMLSelectElement && horiz) { stepSelect(el, dir === 'right' ? 1 : -1); return }
       const b = battle()
       const list = candidates(allow(b)).filter((e) => e !== el)
+      if (b && battleMove(dir, el, b)) return
       // Ranka – griežtai iš eilės (vėduoklėje kortos persidengia ir pasisukusios).
       if (el.dataset.handUid && horiz) {
         const hand = [el, ...list.filter((e) => !!e.dataset.handUid)].sort((x, y) => centerOf(x).x - centerOf(y).x)
@@ -292,19 +358,49 @@ export function GamepadLayer() {
     const shoulder = (d: 1 | -1) => {
       const b = battle()
       if (b) {
-        const list = candidates(allow(b)).filter(isBattleEl)
-        const side = (e: HTMLElement) => b.api.sideOf(keyId(battleKey(e)))
-        const zones = [
-          list.filter((e) => !!e.dataset.handUid),
-          list.filter((e) => !!e.dataset.unitUid && side(e) === 'you'),
-          list.filter((e) => !!e.dataset.unitUid && side(e) === 'ai'),
-          list.filter((e) => e.dataset.player === 'ai'),
-        ]
         const el = cur.current
-        let zi = el ? zones.findIndex((z) => z.includes(el)) : -1
-        for (let k = 0; k < zones.length; k++) {
-          zi = (zi + d + zones.length) % zones.length
-          if (zones[zi].length) { setFocus(nearest(zones[zi], el ? boxOf(el) : lastBox.current)); return }
+        const from = el ? boxOf(el) : lastBox.current
+        const all = candidates(allow(b))
+        // Taikinio režime LB / RB – ankstesnis / kitas taikinys.
+        if (b.st.select && TARGET_SELECTS.includes(b.st.select)) {
+          const tg = targetsOf(b, all)
+          if (tg.length) { if (el && tg.includes(el)) cycle(tg, el, d); else setFocus(nearest(tg, from)) }
+          return
+        }
+        const z = el && isBattleEl(el) ? zoneOf(el, b.api) : null
+        const idOf = (e: HTMLElement) => keyId(battleKey(e))
+        const after = (pool: HTMLElement[], e: HTMLElement) => pool.find((x) => cx(x) > cx(e) + 1) ?? null
+        if (d < 0) {
+          // LB – RANKA. Iš kitur: grįžta ant paskutinės kortos (arba pirmos sužaidžiamos);
+          // jau rankoje: šoka per kortas, kurias dabar gali sužaisti.
+          const hand = zoneList(b, 'hand', all)
+          if (!hand.length) { edge('down'); return }
+          const play = hand.filter((e) => b.st.playable.includes(idOf(e)))
+          if (z !== 'hand' || !el) {
+            const mem = zoneMem.hand
+            setFocus((mem ? hand.find((e) => battleKey(e) === mem) : null) ?? play[0] ?? nearestX(hand, from))
+          } else {
+            const pool = play.length ? play : hand
+            setFocus(after(pool, el) ?? pool[0])
+          }
+          return
+        }
+        // RB – LENTA. Šoka per savus padarus, kurie dar gali pulti; kai tokių nebėra – į priešo pusę ir atgal.
+        const mine = zoneList(b, 'mine', all)
+        const foe = [...zoneList(b, 'foe', all), ...zoneList(b, 'foeHero', all)]
+        const ready = mine.filter((e) => b.st.ready.includes(idOf(e)))
+        if (z === 'mine' && el) {
+          const nx = after(ready, el)
+          if (nx) setFocus(nx)
+          else if (foe.length) setFocus(nearestX(foe, from))
+          else if (ready.length && ready[0] !== el) setFocus(ready[0])
+          else edge('up')
+        } else if (z === 'foe' || z === 'foeHero') {
+          if (mine.length) setFocus(ready[0] ?? nearestX(mine, from))
+          else enterZone(b, 'hand', from, all)
+        } else {
+          if (ready.length) setFocus(ready[0])
+          else if (!enterZone(b, 'mine', from, all) && !enterZone(b, 'foe', from, all) && !enterZone(b, 'foeHero', from, all)) edge('up')
         }
         return
       }
@@ -385,6 +481,7 @@ export function GamepadLayer() {
             if (k) add(['a'], T(st.select === 'discard' ? 'common.gp.discard' : st.select === 'sacrifice' ? 'common.gp.sacrifice' : 'common.gp.pick'))
             else if (el) add(['a'], T('common.gp.select'))
             if (st.needsConfirm && st.canConfirm) add(['x'], T('common.gp.confirm'))
+            if (TARGET_SELECTS.includes(st.select) && st.targets.length > 1) add(['lb', 'rb'], T('common.gp.nextTarget'))
             add(['b'], T('common.cancel'))
             if (k) add(['y'], T('common.gp.inspect'))
           } else {
@@ -400,7 +497,7 @@ export function GamepadLayer() {
               if (st.canDiscard && dg) { add(['lt'], T('common.gp.sell')); bd.push({ btn: 'lt', el: dg }) }
               if (st.hasChampion) add(['rt'], T('common.gp.skills'))
             }
-            add(['lb', 'rb'], T('common.gp.zones'))
+            add(['lb'], T('common.gp.hand')); add(['rb'], T('common.gp.board'))
             if (st.handToggle) {
               add(['r3'], T(st.handExpanded ? 'common.gp.handCollapse' : 'common.gp.handExpand'))
               const ht = Array.from(document.querySelectorAll<HTMLElement>('.rvn-desk-hand-toggle')).find((e) => !!hitPoint(e))

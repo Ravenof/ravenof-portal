@@ -4555,6 +4555,8 @@ doAction({ t: 'endTurn', actor: 'you' })
         hasChampion: game.you.units.some((u) => !!u?.isChampion),
         handToggle: hMobile || desktopLayout,
         handExpanded,
+        playable: myTurn && !actionsLocked ? game.you.hand.filter((c) => game.you.gold >= effectiveCost(game, 'you', c) && !champPhaseBlocked(c)).map((c) => c.uid) : [],
+        ready: myTurn && !actionsLocked ? game.you.units.filter((u): u is BoardUnit => !!u && !u.isChampion && canUnitAttack(game, 'you', u).ok).map((u) => u.uid) : [],
       }),
       hand: (uid) => { const c = game.you.hand.find((x) => x.uid === uid); if (c) onHandCardClick(c) },
       unit: (uid) => {
