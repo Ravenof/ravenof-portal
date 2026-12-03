@@ -4905,7 +4905,7 @@ doAction({ t: 'endTurn', actor: 'you' })
           </>)}
         </div>
         {o.confirm && (
-          <button onClick={() => { if (!o.confirm!.disabled) o.confirm!.onClick() }} disabled={o.confirm.disabled}
+          <button data-gp-key="x" onClick={() => { if (!o.confirm!.disabled) o.confirm!.onClick() }} disabled={o.confirm.disabled}
             className="ravenof-press block" style={{
               // Asset tempiasi pagal turinį: tekstas VIENA eilute, mygtukas platėja pats.
               width: 'auto', minWidth: 240, maxWidth: '92vw', whiteSpace: 'nowrap', textAlign: 'center',
