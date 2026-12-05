@@ -4,10 +4,7 @@ export type AdminNavGroup = { name: string; items: AdminNavItem[] }
 
 export const ADMIN_NAV: AdminNavGroup[] = [
   { name: 'Turinys', items: [
-    { href: '/admin/cards', label: 'Kortos', keywords: 'cards korta efektai mapinimas' },
-    { href: '/admin/cards/new', label: 'Nauja korta', keywords: 'prideti sukurti' },
-    { href: '/admin/cards/import', label: 'Kortų importas', keywords: 'import csv' },
-    { href: '/admin/cards/stats', label: 'Kortų statistika', keywords: 'stats' },
+    { href: '/admin/cards', label: 'Kortos', keywords: 'cards korta efektai mapinimas nauja importas csv statai' },
     { href: '/admin/zmk', label: 'ŽMK kortos', keywords: 'zmk kauliukas' },
     { href: '/admin/tutorial', label: 'Mokymai', keywords: 'tutorial pamokos korvas' },
     { href: '/admin/lore', label: 'Atlasas', keywords: 'lore pasaulis frakcijos' },
