@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: 'Ravenof Digital naudojimo sąlygos: paskyra, elgesio taisyklės, virtualūs daiktai, atsakomybė ir kontaktai.',
 }
 
-const UPDATED = '2026-11-19'
+const UPDATED = '2026-12-05'
 
 const H = ({ children }: { children: React.ReactNode }) => (
   <h2 className="text-lg font-bold mt-8 mb-2" style={{ fontFamily: 'Cinzel, Georgia, serif', color: 'var(--text-primary)' }}>{children}</h2>
@@ -61,7 +61,10 @@ export default function TermsPage() {
 
         <H>6. Virtual items and currency</H>
         <P>In-game currency, cards, packs, cosmetics and other virtual items are part of the Game. They have no monetary value and cannot be exchanged for real money or sold outside the Game. You receive only a personal, non-transferable right to use them in the Game.</P>
-        <P>At present nothing in the Game can be bought with real money. If that changes, purchase terms will be published separately before any purchase.</P>
+        <P><b>Purchases.</b> In the Android version you can buy rubies (premium in-game currency) for real money through Google Play. Rubies are currently used in the Game for cosmetic items. The price, including taxes, is shown before you confirm a purchase. Payment is processed by Google Play under its own terms; we never receive your card or bank details. In the Windows version purchases are currently not available.</P>
+        <P>Rubies are added to your account as soon as the payment is confirmed. By buying, you ask for the digital content to be supplied immediately and acknowledge that once it has been supplied you lose the 14-day right of withdrawal that would otherwise apply to distance contracts.</P>
+        <P>Refunds are handled through Google Play under its refund policy. If you were charged but the rubies did not arrive, or a purchase was made by mistake or without your authorisation, write to <A href="mailto:info@ravenof.lt">info@ravenof.lt</A> and we will resolve it or refund where the law requires. When a purchase is refunded, the corresponding rubies or the items bought with them are removed from the account. Nothing in these terms limits your statutory consumer rights.</P>
+        <P>Rubies and items bought with them are tied to your account, cannot be exchanged back for money and are lost if you delete the account. If you are under 18, you may make purchases only with the permission of a parent or guardian. If we ever discontinue the Game, we will announce it at least 30 days in advance.</P>
         <P>To keep the Game balanced, we may change card properties, prices, rewards and other game elements.</P>
 
         <H>7. Intellectual property</H>
@@ -121,7 +124,10 @@ export default function TermsPage() {
 
         <H>6. Virtualūs daiktai ir valiuta</H>
         <P>Žaidimo valiuta, kortos, pakuotės, kosmetika ir kiti virtualūs daiktai yra Žaidimo dalis. Jie neturi piniginės vertės, jų negalima iškeisti į tikrus pinigus ar parduoti už Žaidimo ribų. Jums suteikiama tik asmeninė, neperleidžiama teisė jais naudotis Žaidime.</P>
-        <P>Šiuo metu Žaidime nieko negalima įsigyti už tikrus pinigus. Jei tokia galimybė atsiras, pirkimo sąlygos bus paskelbtos atskirai prieš pirkimą.</P>
+        <P><b>Pirkimai.</b> „Android“ versijoje per „Google Play“ už tikrus pinigus galite įsigyti rubinų (papildomos Žaidimo valiutos). Šiuo metu už rubinus Žaidime įsigyjami kosmetiniai daiktai. Kaina su mokesčiais rodoma prieš patvirtinant pirkimą. Mokėjimą apdoroja „Google Play“ pagal savo sąlygas; jūsų kortelės ar banko duomenų mes negauname. „Windows“ versijoje pirkimų šiuo metu nėra.</P>
+        <P>Rubinai į paskyrą įskaitomi iš karto, kai patvirtinamas mokėjimas. Pirkdami prašote skaitmeninį turinį pateikti nedelsiant ir patvirtinate, kad jį pateikus netenkate 14 dienų teisės atsisakyti sutarties, kuri kitu atveju galiotų nuotolinėms sutartims.</P>
+        <P>Pinigai grąžinami per „Google Play“ pagal jos grąžinimo taisykles. Jei pinigai nuskaityti, bet rubinai neįskaityti, arba pirkimas atliktas per klaidą ar be jūsų leidimo, parašykite <A href="mailto:info@ravenof.lt">info@ravenof.lt</A> – išspręsime arba grąžinsime pinigus, kai to reikalauja įstatymai. Grąžinus pinigus, atitinkami rubinai arba už juos įsigyti daiktai iš paskyros pašalinami. Šios sąlygos neriboja jūsų, kaip vartotojo, teisių, kurias suteikia įstatymai.</P>
+        <P>Rubinai ir už juos įsigyti daiktai susieti su jūsų paskyra, jų negalima iškeisti atgal į pinigus, o ištrynus paskyrą jie prarandami. Jei jums mažiau nei 18 metų, pirkti galite tik su tėvų ar globėjų leidimu. Jei kada nors nuspręstume Žaidimą nutraukti, apie tai praneštume ne vėliau kaip prieš 30 dienų.</P>
         <P>Kad žaidimas išliktų subalansuotas, kortų savybes, kainas, atlygius ir kitus žaidimo elementus galime keisti.</P>
 
         <H>7. Intelektinė nuosavybė</H>

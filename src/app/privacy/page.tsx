@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: 'Ravenof Digital ir ravenof.lt privatumo politika: kokius duomenis renkame, kam naudojame ir kaip juos ištrinti.',
 }
 
-const UPDATED = '2026-11-17'
+const UPDATED = '2026-12-05'
 
 const H = ({ children }: { children: React.ReactNode }) => (
   <h2 className="text-lg font-bold mt-8 mb-2" style={{ fontFamily: 'Cinzel, Georgia, serif', color: 'var(--text-primary)' }}>{children}</h2>
@@ -34,6 +34,7 @@ export default function PrivacyPage() {
         <ul className="list-disc pl-5 mb-3">
           <Li><b>Account data:</b> email address, username, display name, avatar, password hash (if you register with email). With Google Sign-In we receive your Google account email and name. If you play as a guest, no email is collected – an anonymous account with a random username is created, which you can later turn into a permanent one in Settings.</Li>
           <Li><b>Game data:</b> card collection, decks, match history and results, rating, achievements, level, quests, in-game currency, purchases and cosmetics, campaign and tutorial progress, settings.</Li>
+          <Li><b>Purchase data:</b> if you buy rubies, the payment is processed by Google Play – we do not receive or store your card or bank details. We store only the purchase record: the product, the time, and the Google Play order number and purchase token.</Li>
           <Li><b>Social data:</b> friends list, challenges, messages to friends, trades, blocks.</Li>
           <Li><b>Technical data:</b> app version, platform, last activity time; in bug reports – device model, OS version, screen size, recent console errors and a screenshot you attach voluntarily.</Li>
         </ul>
@@ -43,16 +44,17 @@ export default function PrivacyPage() {
         <ul className="list-disc pl-5 mb-3">
           <Li>To create your account, sign you in and sync progress across devices.</Li>
           <Li>For game features: matches against other players, ratings, leaderboards, friends, trades.</Li>
+          <Li>To deliver purchased rubies, confirm purchases with Google Play and prevent payment fraud.</Li>
           <Li>To fix bugs and prevent cheating.</Li>
           <Li>For local reminders on your phone (only if enabled in settings; they never leave the device).</Li>
         </ul>
         <P>Legal basis: performance of a contract (providing the game) and legitimate interest (security, bug fixing). We do not sell data or use it for advertising.</P>
 
         <H>4. Storage and sharing</H>
-        <P>Data is stored with <b>Supabase</b> (database and file storage) in an EU data centre. Google Identity is used for Google Sign-In. Other players see your username, avatar, level, rating and publicly shared decks; you can limit what is shown in profile settings. Administrators can access account and game data for moderation and support.</P>
+        <P>Data is stored with <b>Supabase</b> (database and file storage) in an EU data centre. Google Identity is used for Google Sign-In, and Google Play Billing for purchases (to confirm a purchase we send Google the purchase token). Other players see your username, avatar, level, rating and publicly shared decks; you can limit what is shown in profile settings. Administrators can access account and game data for moderation and support.</P>
 
         <H>5. Retention</H>
-        <P>For as long as you have an account. When you delete your account, all data linked to it is deleted immediately (see 6). Anonymous game statistics and bug reports not linked to you may be kept longer.</P>
+        <P>For as long as you have an account. When you delete your account, all data linked to it is deleted immediately (see 6). Anonymous game statistics and bug reports not linked to you may be kept longer. Purchase records may be kept without a link to your account for as long as accounting and tax rules require.</P>
 
         <H>6. Deleting your account and data</H>
         <P>You can delete your account yourself at any time: in the app under <b>Settings → Account → Delete account</b>, or on the web at <Link href="/account/delete" style={{ color: 'var(--gold)' }}>ravenof.lt/account/delete</Link>. Deletion is immediate and irreversible. You may also request deletion or a copy of your data by emailing info@ravenof.lt.</P>
@@ -78,6 +80,7 @@ export default function PrivacyPage() {
         <ul className="list-disc pl-5 mb-3">
           <Li><b>Paskyros duomenys:</b> el. pašto adresas, slapyvardis, rodomas vardas, avataras, slaptažodžio maiša (jei registruojatės el. paštu). Prisijungiant per Google gauname jūsų Google paskyros el. paštą ir vardą. Žaidžiant kaip svečiui el. paštas nerenkamas – sukuriama anoniminė paskyra su atsitiktiniu slapyvardžiu; ją vėliau galite paversti nuolatine nustatymuose.</Li>
           <Li><b>Žaidimo duomenys:</b> kortų kolekcija, kaladės, kovų istorija ir rezultatai, reitingas, pasiekimai, lygis, užduotys, žaidimo valiuta, pirkiniai ir kosmetika, kampanijos ir mokymo progresas, nustatymai.</Li>
+          <Li><b>Pirkimų duomenys:</b> jei perkate rubinų, mokėjimą apdoroja „Google Play“ – jūsų kortelės ar banko duomenų negauname ir nesaugome. Saugome tik pirkimo įrašą: prekę, laiką, „Google Play“ užsakymo numerį ir pirkimo žetoną.</Li>
           <Li><b>Socialiniai duomenys:</b> draugų sąrašas, kvietimai, žinutės draugams, mainai, blokavimai.</Li>
           <Li><b>Techniniai duomenys:</b> programėlės versija, platforma, paskutinio aktyvumo laikas; klaidų pranešimuose – įrenginio modelis, OS versija, ekrano dydis, paskutinės konsolės klaidos ir jūsų savanoriškai pridėta ekrano nuotrauka.</Li>
         </ul>
@@ -87,16 +90,17 @@ export default function PrivacyPage() {
         <ul className="list-disc pl-5 mb-3">
           <Li>Paskyrai sukurti, prisijungti ir sinchronizuoti progresą tarp įrenginių.</Li>
           <Li>Žaidimo funkcijoms: kovoms su kitais žaidėjais, reitingams, lyderių lentelėms, draugams, mainams.</Li>
+          <Li>Nupirktiems rubinams įskaityti, pirkimams patvirtinti „Google Play“ ir mokėjimų sukčiavimui užkardyti.</Li>
           <Li>Klaidoms taisyti ir sukčiavimui užkardyti.</Li>
           <Li>Vietiniams priminimams telefone (tik jei įjungiate nustatymuose; jie neišeina iš įrenginio).</Li>
         </ul>
         <P>Teisinis pagrindas – sutarties vykdymas (žaidimo paslaugos teikimas) ir teisėtas interesas (saugumas, klaidų taisymas). Duomenų neparduodame ir nenaudojame reklamai.</P>
 
         <H>4. Kur saugoma ir kas mato</H>
-        <P>Duomenys saugomi <b>Supabase</b> (duomenų bazė ir failų saugykla) Europos Sąjungos duomenų centre. Prisijungimui per Google naudojama Google tapatybės paslauga. Kiti žaidėjai mato jūsų slapyvardį, avatarą, lygį, reitingą ir viešai paskelbtas kalades; profilio nustatymuose galite riboti, kas rodoma. Administratoriai mato paskyros ir žaidimo duomenis moderavimo bei pagalbos tikslais.</P>
+        <P>Duomenys saugomi <b>Supabase</b> (duomenų bazė ir failų saugykla) Europos Sąjungos duomenų centre. Prisijungimui per Google naudojama Google tapatybės paslauga, o pirkimams – „Google Play“ atsiskaitymai (pirkimui patvirtinti siunčiame „Google“ pirkimo žetoną). Kiti žaidėjai mato jūsų slapyvardį, avatarą, lygį, reitingą ir viešai paskelbtas kalades; profilio nustatymuose galite riboti, kas rodoma. Administratoriai mato paskyros ir žaidimo duomenis moderavimo bei pagalbos tikslais.</P>
 
         <H>5. Kiek laiko saugome</H>
-        <P>Kol turite paskyrą. Ištrynus paskyrą – visi su ja susieti duomenys ištrinami iš karto (žr. 6 p.). Anoniminė žaidimo statistika ir klaidų pranešimai be nuorodos į jus gali būti saugomi ilgiau.</P>
+        <P>Kol turite paskyrą. Ištrynus paskyrą – visi su ja susieti duomenys ištrinami iš karto (žr. 6 p.). Anoniminė žaidimo statistika ir klaidų pranešimai be nuorodos į jus gali būti saugomi ilgiau. Pirkimų įrašai be sąsajos su jūsų paskyra gali būti saugomi tiek, kiek reikalauja apskaitos ir mokesčių taisyklės.</P>
 
         <H>6. Paskyros ir duomenų ištrynimas</H>
         <P>Paskyrą galite ištrinti patys bet kada: programėlėje <b>Nustatymai → Paskyra → Ištrinti paskyrą</b>, arba svetainėje <Link href="/account/delete" style={{ color: 'var(--gold)' }}>ravenof.lt/account/delete</Link>. Ištrynimas negrįžtamas ir įvyksta iš karto. Taip pat galite prašyti ištrinti ar pateikti savo duomenų kopiją el. paštu info@ravenof.lt.</P>
