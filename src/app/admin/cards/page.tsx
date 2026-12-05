@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import { AdminPageHeader, AdminAction, CARD_TABS } from '@/components/admin/AdminPage'
 import Link from 'next/link'
 import { AdminCardsTable } from '@/components/admin/AdminCardsTable'
 import { createClient, getCachedUser } from '@/lib/supabase/server'
@@ -53,46 +54,7 @@ export default async function AdminCardsPage({ searchParams }: { searchParams: S
 
   return (
     <div className="min-h-screen" style={{ background: 'var(--bg-base)', color: 'var(--text-primary)' }}>
-      <header className="sticky top-0 z-20 border-b px-6 py-3"
-        style={{ background: 'rgba(10,10,15,0.97)', borderColor: 'var(--bg-border)' }}>
-        <div className="max-w-screen-2xl mx-auto flex items-center gap-4">
-          <Link href="/cards" className="text-xs hover:opacity-70" style={{ color: 'var(--text-muted)' }}>
-            Kortų bazė
-          </Link>
-          <span style={{ color: 'var(--bg-border)' }}>|</span>
-          <span className="text-sm font-bold" style={{ fontFamily: 'Cinzel, Georgia, serif', color: 'var(--gold)' }}>
-            Admin Panel
-          </span>
-          <span className="text-xs px-2 py-0.5 rounded" style={{ background: '#ef444420', color: '#ef4444' }}>
-            ADMIN
-          </span>
-          <Link href="/admin/events" className="text-xs hover:opacity-70" style={{ color: 'var(--text-muted)' }}>
-            Renginiai
-          </Link>
-          <Link href="/admin/users" className="text-xs hover:opacity-70" style={{ color: 'var(--text-muted)' }}>
-            Vartotojai
-          </Link>
-          <Link href="/admin/achievements" className="text-xs hover:opacity-70" style={{ color: 'var(--text-muted)' }}>
-            Pasiekimai
-          </Link>
-          <div className="flex-1" />
-          <Link href="/admin/cards/stats"
-            className="text-sm px-4 py-1.5 rounded-lg transition-opacity hover:opacity-80"
-            style={{ border: '1px solid rgba(240,180,41,0.5)', color: 'var(--gold)' }}>
-            🖼 Greitas statų suvedimas
-          </Link>
-          <Link href="/admin/cards/import"
-            className="text-sm px-4 py-1.5 rounded-lg transition-opacity hover:opacity-80"
-            style={{ border: '1px solid var(--bg-border)', color: 'var(--text-secondary)' }}>
-            Importuoti CSV
-          </Link>
-          <Link href="/admin/cards/new"
-            className="text-sm px-4 py-1.5 rounded-lg font-semibold transition-opacity hover:opacity-90"
-            style={{ background: 'var(--gold)', color: '#0a0a0f' }}>
-            + Nauja korta
-          </Link>
-        </div>
-      </header>
+      <AdminPageHeader crumbs={[{ label: 'Turinys' }]} title="Kortos" description="Visos kortos, jų būsena ir efektų nustatymai." actions={<><AdminAction href="/cards">Vieša kortų bazė</AdminAction><AdminAction href="/admin/cards/new" primary>+ Nauja korta</AdminAction></>} tabs={CARD_TABS} />
 
       <div className="max-w-screen-2xl mx-auto px-6 py-6">
         {error && (

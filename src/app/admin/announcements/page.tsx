@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { AdminPageHeader, AdminAction } from '@/components/admin/AdminPage'
 import { redirect } from 'next/navigation'
 import { createClient, getCachedUser } from '@/lib/supabase/server'
 import { deleteAnnouncement } from './actions'
@@ -57,22 +58,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
 
   return (
     <div className="min-h-screen" style={{ background: 'var(--bg-base)', color: 'var(--text-primary)' }}>
-      <header className="sticky top-0 z-20 border-b px-6 py-3"
-        style={{ background: 'rgba(10,10,15,0.97)', borderColor: 'var(--bg-border)' }}>
-        <div className="max-w-screen-xl mx-auto flex items-center gap-4">
-          <Link href="/admin" className="text-xs hover:opacity-70" style={{ color: 'var(--text-muted)' }}>← Admin</Link>
-          <span style={{ color: 'var(--bg-border)' }}>|</span>
-          <span className="text-sm font-bold" style={{ fontFamily: 'var(--rvn-font-display)', color: 'var(--gold)' }}>
-            📰 Skelbimai
-          </span>
-          <div className="flex-1" />
-          <Link href="/admin/announcements?action=new"
-            className="text-sm px-4 py-1.5 rounded-lg font-semibold transition-opacity hover:opacity-90"
-            style={{ background: 'var(--gold)', color: '#0a0a0f' }}>
-            + Naujas skelbimas
-          </Link>
-        </div>
-      </header>
+      <AdminPageHeader crumbs={[{ label: 'Gyvas žaidimas' }]} title="Skelbimai" description="Naujienos, kurias žaidėjai mato žaidime ir svetainėje." actions={<AdminAction href="/admin/announcements?action=new" primary>+ Naujas skelbimas</AdminAction>} />
 
       <div className="max-w-screen-xl mx-auto px-6 py-6 space-y-4">
         {params.action === 'new' && !params.id && <AnnouncementFormClient error={params.error} />}

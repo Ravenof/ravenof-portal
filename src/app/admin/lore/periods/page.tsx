@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { AdminPageHeader, AdminAction, LORE_TABS } from '@/components/admin/AdminPage'
 import { redirect } from 'next/navigation'
 import { createClient, getCachedUser } from '@/lib/supabase/server'
 import { savePeriod, deletePeriod } from '../actions'
@@ -123,20 +124,7 @@ export default async function LorePeriodsPage({ searchParams }: { searchParams: 
 
   return (
     <div className="min-h-screen" style={{ background: 'var(--bg-base)', color: 'var(--text-primary)' }}>
-      <header className="sticky top-0 z-20 border-b px-6 py-3"
-        style={{ background: 'rgba(10,10,15,0.97)', borderColor: 'var(--bg-border)' }}>
-        <div className="max-w-screen-xl mx-auto flex items-center gap-4">
-          <Link href="/admin/lore" className="text-xs hover:opacity-70" style={{ color: 'var(--text-muted)' }}>← Atlasas</Link>
-          <span style={{ color: 'var(--bg-border)' }}>|</span>
-          <span className="text-sm font-bold" style={{ fontFamily: 'var(--rvn-font-display)', color: 'var(--gold)' }}>🕰️ Periodai</span>
-          <div className="flex-1" />
-          <Link href="/admin/lore/periods?action=new"
-            className="text-sm px-4 py-1.5 rounded-lg font-semibold transition-opacity hover:opacity-90"
-            style={{ background: 'var(--gold)', color: '#0a0a0f' }}>
-            + Naujas periodas
-          </Link>
-        </div>
-      </header>
+      <AdminPageHeader crumbs={[{ label: 'Turinys' }, { label: 'Atlasas', href: '/admin/lore' }]} title="Periodai" actions={<AdminAction href="/admin/lore/periods?action=new" primary>+ Naujas periodas</AdminAction>} tabs={LORE_TABS} />
 
       <div className="max-w-screen-xl mx-auto px-6 py-6 space-y-4">
         <p className="text-xs" style={{ color: 'var(--text-muted)' }}>

@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import { AdminPageHeader } from '@/components/admin/AdminPage'
 import { notFound, redirect } from 'next/navigation'
 import { createClient, getCachedUser } from '@/lib/supabase/server'
 import { EventForm } from '@/components/admin/EventForm'
@@ -103,28 +103,7 @@ export default async function EditEventPage({ params }: { params: Params }) {
 
   return (
     <div className="min-h-screen" style={{ background: 'var(--bg-base)', color: 'var(--text-primary)' }}>
-      <header className="sticky top-0 z-20 border-b px-6 py-3"
-        style={{ background: 'rgba(10,10,15,0.97)', borderColor: 'var(--bg-border)' }}>
-        <div className="max-w-screen-xl mx-auto flex items-center gap-4">
-          <Link href="/admin/events" className="text-xs hover:opacity-70" style={{ color: 'var(--text-muted)' }}>
-            Renginiai
-          </Link>
-          <span style={{ color: 'var(--bg-border)' }}>|</span>
-          <span className="text-sm font-bold" style={{ fontFamily: 'Cinzel, Georgia, serif', color: 'var(--gold)' }}>
-            Redaguoti renginį
-          </span>
-          {role === 'event_moderator'
-            ? <span className="text-xs px-2 py-0.5 rounded" style={{ background: '#a78bfa20', color: '#a78bfa' }}>MODERATORIUS</span>
-            : <span className="text-xs px-2 py-0.5 rounded" style={{ background: '#ef444420', color: '#ef4444' }}>ADMIN</span>
-          }
-          {ev.event_type === 'turnyras' && (
-            <span className="text-xs px-2 py-0.5 rounded"
-              style={{ background: '#6d28d920', color: '#a78bfa', border: '1px solid #6d28d940' }}>
-              TURNYRAS
-            </span>
-          )}
-        </div>
-      </header>
+      <AdminPageHeader crumbs={[{ label: 'Gyvas žaidimas' }, { label: 'Renginiai', href: '/admin/events' }]} title="Redaguoti renginį" badge={ev.event_type === 'turnyras' ? 'Turnyras' : null} />
 
       <div className="max-w-screen-xl mx-auto px-6 py-8 space-y-8">
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-8 items-start">

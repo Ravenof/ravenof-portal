@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import { AdminPageHeader } from '@/components/admin/AdminPage'
 import { createClient, getCachedUser } from '@/lib/supabase/server'
 import { BackfillClient } from './BackfillClient'
 
@@ -26,11 +27,8 @@ export default async function AdminAchievementsPage() {
     ])
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-white">Pasiekimai</h1>
-        <p className="text-sm text-neutral-400">Achievement Expansion v1 valdymas</p>
-      </div>
+    <div className="space-y-6 max-w-5xl mx-auto px-4 py-6">
+      <AdminPageHeader bare crumbs={[{ label: 'Ekonomika' }]} title="Pasiekimai" description="Pasiekimų sąrašas ir jų priskyrimas žaidėjams." />
 
       {/* Stats row */}
       <div className="grid grid-cols-3 gap-4">

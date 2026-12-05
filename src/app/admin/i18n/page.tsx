@@ -1,17 +1,11 @@
 // ── Admin: vertimai (Fazė 8) ─────────────────────────────────────────────────
 // Vienoje vietoje: kortų vertimai (card_translations + card_assets + balsai),
 // DB turinio vertimai (content_translations) ir pilnumo ataskaita.
-import Link from 'next/link'
+import { AdminPageHeader } from '@/components/admin/AdminPage'
 import { createClient } from '@/lib/supabase/server'
 import { AdminI18nClient } from '@/components/admin/i18n/AdminI18nClient'
 
 export const metadata = { title: 'Vertimai | Admin' }
-
-const NAV = [
-  { href: '/admin', label: '📊 Apžvalga' },
-  { href: '/admin/cards', label: '🃏 Kortos' },
-  { href: '/admin/i18n', label: '🌍 Vertimai' },
-]
 
 export default async function AdminI18nPage() {
   const supabase = await createClient()
@@ -27,16 +21,7 @@ export default async function AdminI18nPage() {
 
   return (
     <div className="min-h-screen" style={{ background: 'var(--bg-primary)' }}>
-      <header className="sticky top-0 z-30 px-4 py-3" style={{ background: 'rgba(10,8,16,0.92)', borderBottom: '1px solid var(--bg-border)' }}>
-        <nav className="flex items-center gap-1 flex-wrap">
-          {NAV.map((n) => (
-            <Link key={n.href} href={n.href} className="text-xs px-3 py-1.5 rounded-lg"
-              style={{ color: n.href === '/admin/i18n' ? 'var(--gold)' : 'var(--text-muted)', border: '1px solid ' + (n.href === '/admin/i18n' ? 'rgba(240,180,41,0.35)' : 'var(--bg-border)'), fontFamily: 'var(--rvn-font-display)' }}>
-              {n.label}
-            </Link>
-          ))}
-        </nav>
-      </header>
+      <AdminPageHeader crumbs={[{ label: 'Turinys' }]} title="Vertimai" description="Kortų ir žaidimo tekstų vertimai į anglų kalbą ir jų pilnumas." />
       <AdminI18nClient
         cards={(cards ?? []) as never}
         cardTranslations={(cardTr ?? []) as never}

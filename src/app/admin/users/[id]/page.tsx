@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import { AdminPageHeader } from '@/components/admin/AdminPage'
 import { redirect, notFound } from 'next/navigation'
 import { createClient, getCachedUser } from '@/lib/supabase/server'
 import { AdminPlayerProfile, type PlayerOverview, type PlayerMatch, type PlayerCard, type PlayerStats } from '@/components/admin/AdminPlayerProfile'
@@ -32,17 +32,7 @@ export default async function AdminPlayerPage({ params }: { params: Promise<{ id
 
   return (
     <div className="min-h-screen" style={{ background: 'var(--bg-base)', color: 'var(--text-primary)' }}>
-      <header className="sticky top-0 z-20 border-b px-6 py-3" style={{ background: 'rgba(10,10,15,0.97)', borderColor: 'var(--bg-border)' }}>
-        <div className="max-w-screen-xl mx-auto flex items-center gap-4">
-          <Link href="/admin/users" className="text-xs hover:opacity-70" style={{ color: 'var(--text-muted)' }}>← Vartotojai</Link>
-          <span style={{ color: 'var(--bg-border)' }}>|</span>
-          <span className="text-sm font-bold" style={{ fontFamily: 'Cinzel, Georgia, serif', color: 'var(--gold)' }}>
-            {overview.profile.display_name ?? overview.profile.username}
-          </span>
-          <span className="text-xs" style={{ color: 'var(--text-muted)' }}>@{overview.profile.username}</span>
-          <span className="text-xs px-2 py-0.5 rounded" style={{ background: '#ef444420', color: '#ef4444' }}>ADMIN</span>
-        </div>
-      </header>
+      <AdminPageHeader crumbs={[{ label: 'Žaidėjai' }, { label: 'Naudotojai', href: '/admin/users' }]} title={overview.profile.display_name ?? overview.profile.username} description={'@' + overview.profile.username} />
       <div className="max-w-screen-xl mx-auto px-6 py-6">
         <AdminPlayerProfile
           overview={overview}

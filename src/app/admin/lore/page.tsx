@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { AdminPageHeader, AdminAction, LORE_TABS } from '@/components/admin/AdminPage'
 import { redirect } from 'next/navigation'
 import { createClient, getCachedUser } from '@/lib/supabase/server'
 
@@ -43,30 +44,7 @@ export default async function AdminLoreDashboard() {
 
   return (
     <div className="min-h-screen" style={{ background: 'var(--bg-base)', color: 'var(--text-primary)' }}>
-      <header
-        className="sticky top-0 z-20 border-b px-6 py-3"
-        style={{ background: 'rgba(10,10,15,0.97)', borderColor: 'var(--bg-border)' }}
-      >
-        <div className="max-w-screen-xl mx-auto flex items-center gap-4 flex-wrap">
-          <Link href="/admin" className="text-xs hover:opacity-70" style={{ color: 'var(--text-muted)' }}>
-            ← Admin
-          </Link>
-          <span style={{ color: 'var(--bg-border)' }}>|</span>
-          <span className="text-sm font-bold" style={{ fontFamily: 'var(--rvn-font-display)', color: 'var(--gold)' }}>
-            📖 Atlasas
-          </span>
-          <span className="text-xs px-2 py-0.5 rounded" style={{ background: '#ef444420', color: '#ef4444' }}>ADMIN</span>
-          <div className="flex-1" />
-          <Link href="/admin/lore/import"
-            className="text-xs px-3 py-1.5 rounded-lg hover:opacity-80 transition-opacity"
-            style={{ background: 'rgba(212,175,55,0.1)', border: '1px solid rgba(212,175,55,0.25)', color: 'var(--gold)' }}>
-            📥 XML Import
-          </Link>
-          <Link href="/lore" className="text-xs hover:opacity-70" style={{ color: 'var(--text-muted)' }}>
-            Peržiūrėti Atlasą →
-          </Link>
-        </div>
-      </header>
+      <AdminPageHeader crumbs={[{ label: 'Turinys' }]} title="Atlasas" description="Ravenof pasaulio enciklopedija: frakcijos, veikėjai, vietovės ir istorija." actions={<AdminAction href="/lore">Peržiūrėti atlasą</AdminAction>} tabs={LORE_TABS} />
 
       <div className="max-w-screen-xl mx-auto px-6 py-8 space-y-8">
 

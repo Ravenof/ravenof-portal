@@ -2,6 +2,7 @@
 
 // ── Admin: campaign list + create ─────────────────────────────────────────────
 import { useEffect, useState } from 'react'
+import { AdminPageHeader } from '@/components/admin/AdminPage'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
@@ -45,13 +46,7 @@ export function AdminCampaignsList() {
 
   return (
     <div className="min-h-screen" style={{ background: 'var(--bg-base)' }}>
-      <header className="sticky top-0 z-20 border-b px-4 py-3" style={{ background: 'rgba(7,7,15,0.97)', backdropFilter: 'blur(16px)', borderColor: 'rgba(240,180,41,0.1)' }}>
-        <div className="max-w-screen-lg mx-auto flex items-center gap-3">
-          <Link href="/admin" className="text-xs hover:opacity-70" style={{ color: 'var(--text-muted)' }}>← Admin</Link>
-          <span style={{ color: 'var(--bg-border)' }}>|</span>
-          <h1 className="text-lg font-bold" style={{ fontFamily: 'var(--rvn-font-display)', color: 'var(--gold)', letterSpacing: '0.06em' }}>🗺️ Kampanijos</h1>
-        </div>
-      </header>
+      <AdminPageHeader crumbs={[{ label: 'Sistema' }, { label: 'Archyvas' }]} title="Kampanijos" description="Kampanijų režimas atšauktas ir žaidime nerodomas; duomenys palikti archyvui." />
 
       <div className="max-w-screen-lg mx-auto px-4 py-6 space-y-6">
         <div className="rounded-xl p-4 flex gap-2 items-end" style={{ background: 'var(--bg-surface)', border: '1px solid var(--bg-border)' }}>

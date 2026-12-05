@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import { AdminPageHeader } from '@/components/admin/AdminPage'
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { CardForm } from '@/components/admin/CardForm'
@@ -62,18 +62,7 @@ export default async function EditCardPage({ params }: Props) {
 
   return (
     <div className="min-h-screen" style={{ background: 'var(--bg-base)', color: 'var(--text-primary)' }}>
-      <header className="sticky top-0 z-20 border-b px-6 py-3"
-        style={{ background: 'rgba(10,10,15,0.97)', borderColor: 'var(--bg-border)' }}>
-        <div className="max-w-3xl mx-auto flex items-center gap-3">
-          <Link href="/admin/cards" className="text-xs hover:opacity-70" style={{ color: 'var(--text-muted)' }}>
-            ← Admin kortos
-          </Link>
-          <span style={{ color: 'var(--bg-border)' }}>|</span>
-          <span className="text-sm font-bold truncate" style={{ fontFamily: 'Cinzel, Georgia, serif', color: 'var(--gold)' }}>
-            {card.name}
-          </span>
-        </div>
-      </header>
+      <AdminPageHeader crumbs={[{ label: 'Turinys' }, { label: 'Kortos', href: '/admin/cards' }]} title={card.name} />
       <div className="max-w-5xl mx-auto px-6 py-8 space-y-8">
         <CardLocaleTabs
           enState={enState}

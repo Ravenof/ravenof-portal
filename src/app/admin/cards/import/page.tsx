@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import { AdminPageHeader, CARD_TABS } from '@/components/admin/AdminPage'
 import { createClient } from '@/lib/supabase/server'
 import { ImportClient } from './ImportClient'
 
@@ -15,23 +15,7 @@ export default async function ImportPage() {
 
   return (
     <div className="min-h-screen" style={{ background: 'var(--bg-base)', color: 'var(--text-primary)' }}>
-      <header
-        className="sticky top-0 z-20 border-b px-6 py-3"
-        style={{ background: 'rgba(10,10,15,0.97)', borderColor: 'var(--bg-border)' }}
-      >
-        <div className="max-w-screen-lg mx-auto flex items-center gap-3">
-          <Link href="/admin/cards" className="text-xs hover:opacity-70" style={{ color: 'var(--text-muted)' }}>
-            ← Admin kortos
-          </Link>
-          <span style={{ color: 'var(--bg-border)' }}>|</span>
-          <span
-            className="text-sm font-semibold"
-            style={{ fontFamily: 'Cinzel, Georgia, serif', color: 'var(--gold)' }}
-          >
-            CSV Import
-          </span>
-        </div>
-      </header>
+      <AdminPageHeader crumbs={[{ label: 'Turinys' }]} title="Kortos" description="Kortų įkėlimas iš CSV failo." tabs={CARD_TABS} />
 
       <div className="max-w-screen-lg mx-auto px-6 py-8">
         <ImportClient

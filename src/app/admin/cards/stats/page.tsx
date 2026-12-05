@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import Link from 'next/link'
+import { AdminPageHeader, CARD_TABS } from '@/components/admin/AdminPage'
 import { createClient, getCachedUser } from '@/lib/supabase/server'
 import { CardStatsGrid } from '@/components/admin/CardStatsGrid'
 
@@ -44,12 +44,8 @@ export default async function CardStatsPage({ searchParams }: { searchParams: Se
 
   return (
     <div className="min-h-screen" style={{ background: 'var(--bg-base)', color: 'var(--text-primary)' }}>
-      <header className="sticky top-0 z-20 border-b px-6 py-3" style={{ background: 'rgba(10,10,15,0.97)', borderColor: 'var(--bg-border)' }}>
-        <div className="max-w-screen-2xl mx-auto flex items-center gap-3 flex-wrap">
-          <Link href="/admin/cards" className="text-xs hover:opacity-70" style={{ color: 'var(--text-muted)' }}>Admin kortos</Link>
-          <span style={{ color: 'var(--bg-border)' }}>|</span>
-          <span className="text-sm font-bold" style={{ fontFamily: 'Cinzel, Georgia, serif', color: 'var(--gold)' }}>Greitas statų suvedimas</span>
-          <form className="flex items-center gap-2 ml-auto flex-wrap">
+      <AdminPageHeader crumbs={[{ label: 'Turinys' }]} title="Kortos" description="Greitas kainos, retumo ir kitų statų suvedimas." tabs={CARD_TABS}>
+        <form className="flex items-center gap-2 ml-auto flex-wrap">
             <select name="faction" defaultValue={params.faction ?? ''} className="px-2 py-1 rounded text-xs" style={selStyle}>
               <option value="">Visos frakcijos</option>
               {(factions ?? []).map((f: { id: number; name: string }) => <option key={f.id} value={f.id}>{f.name}</option>)}
@@ -61,8 +57,7 @@ export default async function CardStatsPage({ searchParams }: { searchParams: Se
             </select>
             <button type="submit" className="px-3 py-1 rounded text-xs font-semibold" style={{ background: 'var(--gold)', color: '#0a0a0f' }}>Filtruoti</button>
           </form>
-        </div>
-      </header>
+      </AdminPageHeader>
       <div className="max-w-screen-2xl mx-auto px-6 py-5">
         <p className="text-xs mb-3" style={{ color: 'var(--text-muted)' }}>
           {rows.length} kortų · įvesk kainą/retumą/ATK/HP žiūrėdamas į paveikslą – išsaugoma automatiškai (✓).

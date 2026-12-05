@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import Link from 'next/link'
+import { AdminPageHeader } from '@/components/admin/AdminPage'
 import { createClient, getCachedUser } from '@/lib/supabase/server'
 import { ZmkAdminClient } from './ZmkAdminClient'
 
@@ -16,17 +16,8 @@ export default async function AdminZmkPage() {
   const { data: cards, error } = await supabase.from('zmk_cards').select('*').order('sort_order').order('name')
 
   return (
-    <div className="max-w-3xl">
-      <div className="flex items-center gap-3 mb-2">
-        <Link href="/admin" className="text-xs" style={{ color: 'var(--text-muted)' }}>← Admin</Link>
-        <h1 className="text-xl font-black" style={{ fontFamily: 'var(--rvn-font-display)', color: 'var(--text-primary)' }}>
-          ŽMK kortos
-        </h1>
-      </div>
-      <p className="text-xs mb-6" style={{ color: 'var(--text-secondary)' }}>
-        Žalos modifikatorių kaladė virtualiam žaidimui. Auto – modifikatorius pritaikomas automatiškai;
-        Draw – žaidėjas pats atverčia kortą. Pakeitimai galioja naujoms kovoms.
-      </p>
+    <div className="max-w-3xl mx-auto px-4 py-6">
+      <AdminPageHeader bare crumbs={[{ label: 'Turinys' }]} title="ŽMK kortos" description="Žalos modifikatorių kaladė virtualiam žaidimui. Auto – modifikatorius pritaikomas automatiškai; Draw – žaidėjas pats atverčia kortą. Pakeitimai galioja naujoms kovoms." />
       {error ? (
         <p className="text-sm p-4 rounded-lg" style={{ background: '#ef444415', color: '#ef4444' }}>
           Nepavyko užkrauti: {error.message}. Ar paleista supabase/gameplay_v1.sql migracija?

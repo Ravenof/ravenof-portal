@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { AdminPageHeader, LORE_TABS } from '@/components/admin/AdminPage'
 import { useState, useTransition } from 'react'
 import { bulkImportLore } from '../actions'
 
@@ -114,14 +115,7 @@ export default function LoreImportPage() {
 
   return (
     <div className="min-h-screen" style={{ background: 'var(--bg-base)', color: 'var(--text-primary)' }}>
-      <header className="sticky top-0 z-20 border-b px-6 py-3"
-        style={{ background: 'rgba(10,10,15,0.97)', borderColor: 'var(--bg-border)' }}>
-        <div className="max-w-screen-xl mx-auto flex items-center gap-4">
-          <Link href="/admin/lore" className="text-xs hover:opacity-70" style={{ color: 'var(--text-muted)' }}>← Atlasas</Link>
-          <span style={{ color: 'var(--bg-border)' }}>|</span>
-          <span className="text-sm font-bold" style={{ fontFamily: 'var(--rvn-font-display)', color: 'var(--gold)' }}>📥 XML Bulk Import</span>
-        </div>
-      </header>
+      <AdminPageHeader crumbs={[{ label: 'Turinys' }, { label: 'Atlasas', href: '/admin/lore' }]} title="XML importas" tabs={LORE_TABS} />
 
       <div className="max-w-screen-lg mx-auto px-6 py-6 space-y-6">
 

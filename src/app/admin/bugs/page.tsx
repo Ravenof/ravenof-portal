@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { AdminPageHeader } from '@/components/admin/AdminPage'
 import { redirect } from 'next/navigation'
 import { createClient, getCachedUser } from '@/lib/supabase/server'
 import { BugStatusForm } from '@/components/admin/BugStatusForm'
@@ -59,14 +60,7 @@ export default async function AdminBugsPage({ searchParams }: { searchParams: SP
 
   return (
     <div className="min-h-screen" style={{ background: 'var(--bg-base)', color: 'var(--text-primary)' }}>
-      <header className="sticky top-0 z-20 border-b px-6 py-3" style={{ background: 'rgba(10,10,15,0.97)', borderColor: 'var(--bg-border)' }}>
-        <div className="max-w-screen-2xl mx-auto flex items-center gap-4">
-          <Link href="/admin/users" className="text-xs hover:opacity-70" style={{ color: 'var(--text-muted)' }}>← Vartotojai</Link>
-          <span style={{ color: 'var(--bg-border)' }}>|</span>
-          <span className="text-sm font-bold" style={{ fontFamily: 'Cinzel, Georgia, serif', color: 'var(--gold)' }}>🐞 Klaidų pranešimai</span>
-          <span className="text-xs" style={{ color: 'var(--text-muted)' }}>{Object.values(counts).reduce((a, b) => a + b, 0)} iš viso · {counts.new ?? 0} naujų · {counts.in_progress ?? 0} taisoma</span>
-        </div>
-      </header>
+      <AdminPageHeader crumbs={[{ label: 'Žaidėjai' }]} title="Klaidų pranešimai" description={`${Object.values(counts).reduce((a, b) => a + b, 0)} iš viso · ${counts.new ?? 0} naujų · ${counts.in_progress ?? 0} taisoma`} />
 
       <div className="max-w-screen-2xl mx-auto px-6 py-6 grid gap-6" style={{ gridTemplateColumns: detail ? 'minmax(0,1fr) minmax(360px,520px)' : '1fr' }}>
         <div>
