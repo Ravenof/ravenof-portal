@@ -1,5 +1,7 @@
+
 import { redirect } from 'next/navigation'
 import { createClient, getCachedUser } from '@/lib/supabase/server'
+import { AdminShell } from '@/components/admin/AdminShell'
 
 export const metadata = { title: 'Admin Panel' }
 
@@ -21,5 +23,5 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     redirect('/cards?error=no_access')
   }
 
-  return <>{children}</>
+  return <AdminShell role={profile.role}>{children}</AdminShell>
 }
