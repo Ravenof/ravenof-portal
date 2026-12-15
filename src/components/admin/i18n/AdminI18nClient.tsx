@@ -145,14 +145,14 @@ export function AdminI18nClient({ cards, cardTranslations, cardAssets, audio, co
 
   return (
     <div className="p-4 max-w-[1200px] mx-auto">
-      <div className="flex items-center gap-2 mb-4 flex-wrap">
+      <div role="tablist" aria-label="Vertimų skyriai" className="flex items-center gap-1 mb-4 flex-wrap" style={{ borderBottom: '1px solid var(--bg-border)' }}>
         {(['cards', 'content', 'report'] as Tab[]).map((tb) => (
-          <button key={tb} onClick={() => setTab(tb)} className="px-3 py-1.5 rounded-lg text-xs font-bold"
-            style={{ background: tab === tb ? 'rgba(240,180,41,0.14)' : 'transparent', border: '1px solid ' + (tab === tb ? 'rgba(240,180,41,0.5)' : 'var(--bg-border)'), color: tab === tb ? 'var(--gold)' : 'var(--text-muted)' }}>
-            {tb === 'cards' ? '🃏 Kortos (EN)' : tb === 'content' ? '🧩 Turinys (EN)' : '📈 Ataskaita'}
+          <button key={tb} role="tab" aria-selected={tab === tb} onClick={() => setTab(tb)} className="px-4 text-sm"
+            style={{ minHeight: 42, marginBottom: -1, background: 'transparent', color: tab === tb ? '#f0cf7a' : 'var(--text-secondary)', fontWeight: tab === tb ? 600 : 400, borderBottom: '2px solid ' + (tab === tb ? 'var(--gold)' : 'transparent') }}>
+            {tb === 'cards' ? 'Kortos (EN)' : tb === 'content' ? 'Žaidimo turinys (EN)' : 'Pilnumo ataskaita'}
           </button>
         ))}
-        {msg && <span className="text-xs" style={{ color: msg.startsWith('✓') ? '#4ade80' : '#f87171' }}>{msg}</span>}
+        {msg && <span className="text-[13px]" style={{ color: msg.startsWith('✓') ? '#4ade80' : '#f87171' }}>{msg}</span>}
       </div>
 
       {tab === 'cards' && (
@@ -161,12 +161,12 @@ export function AdminI18nClient({ cards, cardTranslations, cardAssets, audio, co
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ieškoti pagal vardą / numerį…"
               style={{ ...inputStyle, width: 260 }} />
             {(['missing', 'partial', 'done', 'all'] as Filter[]).map((f) => (
-              <button key={f} onClick={() => setFilter(f)} className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold"
-                style={{ background: filter === f ? 'rgba(240,180,41,0.14)' : 'transparent', border: '1px solid ' + (filter === f ? 'rgba(240,180,41,0.5)' : 'var(--bg-border)'), color: filter === f ? 'var(--gold)' : 'var(--text-muted)' }}>
+              <button key={f} onClick={() => setFilter(f)} className="px-2.5 py-1.5 rounded-lg text-[12px] font-bold"
+                style={{ background: filter === f ? 'rgba(240,180,41,0.14)' : 'transparent', border: '1px solid ' + (filter === f ? 'rgba(240,180,41,0.5)' : 'var(--bg-border)'), color: filter === f ? 'var(--gold)' : 'var(--text-secondary)' }}>
                 {f === 'missing' ? `Trūksta (${stats.missing})` : f === 'partial' ? `Daliniai (${stats.partial})` : f === 'done' ? `Sutvarkyta (${stats.done})` : `Visos (${stats.total})`}
               </button>
             ))}
-            <span className="text-[11px] self-center" style={{ color: 'var(--text-muted)' }}>
+            <span className="text-[12px] self-center" style={{ color: 'var(--text-secondary)' }}>
               Rodoma: {shown.length}. Masiniam suvedimui: <code>npm run cards:i18n -- export --locale en --only-missing</code>
             </span>
           </div>
@@ -178,18 +178,18 @@ export function AdminI18nClient({ cards, cardTranslations, cardAssets, audio, co
               return (
                 <div key={c.id} className="rounded-xl p-3" style={{ background: 'rgba(10,8,16,0.65)', border: '1px solid var(--bg-border)' }}>
                   <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="text-xs font-bold" style={{ color: 'var(--gold)', fontFamily: 'var(--rvn-font-display)' }}>
+                    <span className="text-[13px] font-bold" style={{ color: 'var(--gold)', fontFamily: 'var(--rvn-font-display)' }}>
                       {c.card_number} · {c.name}
                     </span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full font-bold"
+                    <span className="text-[12px] px-2 py-0.5 rounded-full font-bold"
                       style={{ background: st === 'done' ? 'rgba(74,222,128,0.15)' : st === 'partial' ? 'rgba(240,180,41,0.15)' : 'rgba(248,113,113,0.15)', color: st === 'done' ? '#4ade80' : st === 'partial' ? '#f0b429' : '#f87171' }}>
                       {st === 'done' ? 'EN OK' : st === 'partial' ? 'dalinis' : 'trūksta'}
                     </span>
                   </div>
 
                   <div className="grid gap-2" style={{ gridTemplateColumns: '1fr 1fr' }}>
-                    <div className="text-[11px] leading-snug" style={{ color: 'var(--text-muted)' }}>
-                      <p><b style={{ color: 'var(--text-secondary)' }}>LT:</b> {c.name}</p>
+                    <div className="text-[12px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
+                      <p><b style={{ color: 'var(--text-primary)' }}>LT:</b> {c.name}</p>
                       {c.effect_text && <p className="mt-1">{c.effect_text}</p>}
                       {c.description && <p className="mt-1 opacity-70">{c.description}</p>}
                     </div>
@@ -205,7 +205,7 @@ export function AdminI18nClient({ cards, cardTranslations, cardAssets, audio, co
                           {TR_STATUS.map((s) => <option key={s} value={s}>{s}</option>)}
                         </select>
                         <button onClick={() => saveCard(c.id)} disabled={busy === c.id}
-                          className="px-3 py-1.5 rounded-lg text-xs font-bold"
+                          className="px-3 py-1.5 rounded-lg text-[13px] font-bold"
                           style={{ background: 'rgba(240,180,41,0.16)', border: '1px solid rgba(240,180,41,0.5)', color: 'var(--gold)' }}>
                           {busy === c.id ? '…' : 'Išsaugoti'}
                         </button>
@@ -216,7 +216,7 @@ export function AdminI18nClient({ cards, cardTranslations, cardAssets, audio, co
               )
             })}
             {shown.length > 200 && (
-              <p className="text-[11px] text-center py-2" style={{ color: 'var(--text-muted)' }}>
+              <p className="text-[12px] text-center py-2" style={{ color: 'var(--text-secondary)' }}>
                 Rodomos pirmos 200. Susiaurink paiešką arba naudok CLI įrankį masiniam vertimui.
               </p>
             )}
@@ -226,7 +226,7 @@ export function AdminI18nClient({ cards, cardTranslations, cardAssets, audio, co
 
       {tab === 'content' && (
         <div className="flex flex-col gap-2">
-          <p className="text-[11px] mb-1" style={{ color: 'var(--text-muted)' }}>
+          <p className="text-[12px] mb-1" style={{ color: 'var(--text-secondary)' }}>
             DB turinys (content_translations). Kairėje – LT reikšmė, dešinėje – EN. Tuščias laukas = vertimas ištrinamas (rodoma LT).
           </p>
           {ltContent
@@ -236,12 +236,12 @@ export function AdminI18nClient({ cards, cardTranslations, cardAssets, audio, co
               const key = `${c.owner_type}:${c.owner_id}:${c.field}`
               return (
                 <div key={key} className="rounded-lg p-2 grid gap-2 items-center" style={{ background: 'rgba(10,8,16,0.6)', border: '1px solid var(--bg-border)', gridTemplateColumns: '150px 1fr 1fr 90px' }}>
-                  <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{c.owner_type}<br />{c.field}</span>
-                  <span className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>{c.value}</span>
+                  <span className="text-[12px]" style={{ color: 'var(--text-secondary)' }}>{c.owner_type}<br />{c.field}</span>
+                  <span className="text-[12px]" style={{ color: 'var(--text-secondary)' }}>{c.value}</span>
                   <input style={inputStyle} value={contentMap[key] ?? ''} placeholder="EN…"
                     onChange={(e) => setContentMap((m) => ({ ...m, [key]: e.target.value }))} />
                   <button onClick={() => saveContent(c.owner_type, c.owner_id, c.field)} disabled={busy === key}
-                    className="px-2 py-1.5 rounded-lg text-[11px] font-bold"
+                    className="px-2 py-1.5 rounded-lg text-[12px] font-bold"
                     style={{ background: 'rgba(240,180,41,0.14)', border: '1px solid rgba(240,180,41,0.4)', color: 'var(--gold)' }}>
                     {busy === key ? '…' : 'Įrašyti'}
                   </button>
@@ -264,9 +264,9 @@ export function AdminI18nClient({ cards, cardTranslations, cardAssets, audio, co
             { l: 'Turinio EN įrašai', v: stats.contentEn, s: `iš ${stats.contentLt} LT` },
           ].map((x) => (
             <div key={x.l} className="rounded-xl p-3" style={{ background: 'rgba(10,8,16,0.65)', border: '1px solid var(--bg-border)' }}>
-              <p className="text-[10px] uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>{x.l}</p>
+              <p className="text-[12px] uppercase tracking-wide" style={{ color: 'var(--text-secondary)' }}>{x.l}</p>
               <p className="text-xl font-bold" style={{ color: 'var(--gold)', fontFamily: 'var(--rvn-font-display)' }}>{x.v}</p>
-              {x.s && <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{x.s}</p>}
+              {x.s && <p className="text-[12px]" style={{ color: 'var(--text-secondary)' }}>{x.s}</p>}
             </div>
           ))}
         </div>

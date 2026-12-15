@@ -25,10 +25,12 @@ const ROUTES = [['', '— nėra —'], ['/digital/pve', 'Kova su DI'], ['/digita
 const DURATIONS = [[24, '24 val.'], [48, '48 val.'], [72, '3 d.'], [168, '7 d.'], [336, '14 d.']] as const
 
 const box: React.CSSProperties = { background: 'var(--bg-surface)', border: '1px solid var(--bg-border)' }
-const inp: React.CSSProperties = { background: '#0a0810', border: '1px solid var(--bg-border)', color: 'var(--text-primary)', borderRadius: 8, padding: '6px 8px', fontSize: 12, width: '100%' }
-const lbl: React.CSSProperties = { fontSize: 10, letterSpacing: 1, textTransform: 'uppercase', color: 'var(--text-muted)', display: 'block', marginBottom: 3 }
+const inp: React.CSSProperties = { background: '#0a0810', border: '1px solid var(--bg-border)', color: 'var(--text-primary)', borderRadius: 8, padding: '8px 10px', fontSize: 13, width: '100%' }
+const lbl: React.CSSProperties = { fontSize: 12, color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }
+const secH: React.CSSProperties = { margin: 0, fontSize: 12, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--gold)', fontWeight: 600 }
+const sub: React.CSSProperties = { background: 'rgba(255,255,255,.02)', border: '1px solid var(--bg-border)' }
 const btn = (tone: 'gold' | 'ghost' | 'red' | 'green' = 'ghost'): React.CSSProperties => ({
-  fontSize: 12, fontWeight: 700, padding: '6px 12px', borderRadius: 8, cursor: 'pointer',
+  fontSize: 13, fontWeight: 600, padding: '8px 14px', borderRadius: 8, cursor: 'pointer',
   background: tone === 'gold' ? 'var(--gold)' : tone === 'red' ? 'rgba(248,113,113,.14)' : tone === 'green' ? 'rgba(52,211,153,.16)' : 'rgba(255,255,255,.04)',
   color: tone === 'gold' ? '#0a0a0f' : tone === 'red' ? '#f87171' : tone === 'green' ? '#34d399' : 'var(--text-primary)',
   border: `1px solid ${tone === 'gold' ? 'var(--gold)' : tone === 'red' ? 'rgba(248,113,113,.4)' : tone === 'green' ? 'rgba(52,211,153,.45)' : 'var(--bg-border)'}`,
@@ -268,9 +270,114 @@ export function LiveEventsAdminClient() {
         <button style={btn('gold')} onClick={() => openEdit(null)}>+ Naujas eventas</button>
       </div>
 
+      {/* ── Forma ── */}
+      {edit && (
+        <div className="rounded-xl p-4 space-y-3" style={{ ...box, borderColor: 'var(--gold)' }} data-testid="evt-form">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold" style={{ color: 'var(--gold)', margin: 0 }}>{edit.id ? 'Redaguoti eventą: ' + edit.title_lt : 'Naujas eventas'}</h2>
+            <div className="flex gap-2">
+              <button style={btn('gold')} disabled={busy} onClick={() => void save()}>Išsaugoti</button>
+              <button style={btn()} onClick={() => setEdit(null)}>Uždaryti</button>
+            </div>
+          </div>
+
+          <div className="rounded-lg p-3 space-y-2" style={sub}>
+          <div style={secH}>1. Pagrindiniai duomenys</div>
+          <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+            <div><label style={lbl}>Slug (unikalus)</label><input style={inp} value={edit.slug} onChange={(e) => setEdit({ ...edit, slug: e.target.value })} /></div>
+            <div><label style={lbl}>Tipas</label>
+              <select style={inp} value={edit.kind} onChange={(e) => setEdit({ ...edit, kind: e.target.value as Row['kind'] })}>
+                {Object.entries(KIND_LABEL).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+              </select></div>
+            <div><label style={lbl}>Mygtukas „Pirmyn“ veda į</label>
+              <select style={inp} value={edit.cta_route ?? ''} onChange={(e) => setEdit({ ...edit, cta_route: e.target.value || null })}>
+                {ROUTES.map(([v, n]) => <option key={v} value={v}>{n}</option>)}
+              </select></div>
+            <div><label style={lbl}>Pavadinimas LT</label><input style={inp} value={edit.title_lt} onChange={(e) => setEdit({ ...edit, title_lt: e.target.value })} /></div>
+            <div><label style={lbl}>Pavadinimas EN</label><input style={inp} value={edit.title_en ?? ''} onChange={(e) => setEdit({ ...edit, title_en: e.target.value })} /></div>
+            <div className="flex gap-2">
+              <div style={{ flex: 1 }}><label style={lbl}>Spalva</label><input type="color" style={{ ...inp, padding: 2, height: 31 }} value={edit.accent} onChange={(e) => setEdit({ ...edit, accent: e.target.value })} /></div>
+              <div style={{ flex: 1 }}><label style={lbl}>Prioritetas</label><input type="number" style={inp} value={edit.priority} onChange={(e) => setEdit({ ...edit, priority: Number(e.target.value) })} /></div>
+            </div>
+            <div><label style={lbl}>Aprašymas LT</label><textarea style={inp} rows={2} value={edit.body_lt ?? ''} onChange={(e) => setEdit({ ...edit, body_lt: e.target.value })} /></div>
+            <div><label style={lbl}>Aprašymas EN</label><textarea style={inp} rows={2} value={edit.body_en ?? ''} onChange={(e) => setEdit({ ...edit, body_en: e.target.value })} /></div>
+            <div className="flex flex-col gap-2 justify-center">
+              <label className="text-xs flex items-center gap-2" style={{ color: 'var(--text-primary)' }}><input type="checkbox" checked={edit.show_popup} onChange={(e) => setEdit({ ...edit, show_popup: e.target.checked })} /> Rodyti pilno ekrano pop-up įjungus žaidimą</label>
+              <label className="text-xs flex items-center gap-2" style={{ color: 'var(--text-primary)' }}><input type="checkbox" checked={edit.enabled} onChange={(e) => setEdit({ ...edit, enabled: e.target.checked })} /> Įjungtas</label>
+            </div>
+          </div>
+
+          </div>
+
+          {/* Grafikas */}
+          <div className="rounded-lg p-3 space-y-2" style={sub}>
+            <div style={secH}>2. Grafikas</div>
+            <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
+              <div><label style={lbl}>Pradžia (tuščia = iškart)</label><input type="datetime-local" style={inp} value={toLocalInput(edit.starts_at)} onChange={(e) => setEdit({ ...edit, starts_at: fromLocalInput(e.target.value) })} /></div>
+              <div><label style={lbl}>Pabaiga (tuščia = be pabaigos)</label><input type="datetime-local" style={inp} value={toLocalInput(edit.ends_at)} onChange={(e) => setEdit({ ...edit, ends_at: fromLocalInput(e.target.value) })} /></div>
+              <div><label style={lbl}>Kartoti savaitės dienomis</label>
+                <div className="flex gap-1 flex-wrap">
+                  {DAYS.map(([d, n]) => {
+                    const on = edit.recurrence?.days?.includes(d) ?? false
+                    return (
+                      <button key={d} type="button" style={{ ...btn(on ? 'gold' : 'ghost'), padding: '4px 8px' }}
+                        onClick={() => { const cur = edit.recurrence?.days ?? []; const days = on ? cur.filter((x) => x !== d) : [...cur, d]; setEdit({ ...edit, recurrence: { ...(edit.recurrence ?? {}), days } }) }}>{n}</button>
+                    )
+                  })}
+                </div></div>
+              <div><label style={lbl}>Tik valandomis (nuo – iki, Vilniaus laiku)</label>
+                <div className="flex gap-2">
+                  <input type="number" min={0} max={24} placeholder="nuo" style={inp} value={edit.recurrence?.from ?? ''} onChange={(e) => setEdit({ ...edit, recurrence: { ...(edit.recurrence ?? {}), from: e.target.value === '' ? undefined : Number(e.target.value) } })} />
+                  <input type="number" min={0} max={24} placeholder="iki" style={inp} value={edit.recurrence?.to ?? ''} onChange={(e) => setEdit({ ...edit, recurrence: { ...(edit.recurrence ?? {}), to: e.target.value === '' ? undefined : Number(e.target.value) } })} />
+                </div></div>
+            </div>
+            <p className="text-[12px]" style={{ color: 'var(--text-secondary)' }}>Savaitgalio eventas: pažymėk Št ir Sk, datas palik tuščias. Laimingoji valanda: nuo 19 iki 21. Vienkartinis eventas: tik pradžia ir pabaiga.</p>
+          </div>
+
+          {/* Baneris */}
+          <div className="rounded-lg p-3 space-y-2" style={{ background: 'rgba(255,255,255,.02)', border: '1px solid var(--bg-border)' }}>
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div style={secH}>3. Baneris (16:9, be teksto)</div>
+              <div className="flex items-center gap-2">
+                <input type="file" accept="image/webp,image/jpeg,image/png" aria-label="Evento baneris" className="text-xs" style={{ color: 'var(--text-muted)' }}
+                  onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadImage(f); e.target.value = '' }} />
+                {edit.image_url && <button style={btn('red')} onClick={() => setEdit({ ...edit, image_url: null })}>Pašalinti</button>}
+              </div>
+            </div>
+            <BannerPreview d={edit} />
+            {edit.image_url && (
+              <div className="grid gap-3" style={{ gridTemplateColumns: '1fr 1fr' }}>
+                <div><label style={lbl}>Židinys X: {focus[0]}%</label><input type="range" min={0} max={100} value={focus[0]} className="w-full" onChange={(e) => setEdit({ ...edit, image_focus: [Number(e.target.value), focus[1]] })} /></div>
+                <div><label style={lbl}>Židinys Y: {focus[1]}%</label><input type="range" min={0} max={100} value={focus[1]} className="w-full" onChange={(e) => setEdit({ ...edit, image_focus: [focus[0], Number(e.target.value)] })} /></div>
+              </div>
+            )}
+          </div>
+
+          {/* Config + atlygiai */}
+          <div className="rounded-lg p-3 space-y-2" style={sub}>
+          <div style={secH}>4. Išplėstiniai nustatymai (JSON)</div>
+          <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' }}>
+            <div>
+              <label style={lbl}>Nustatymai (config JSON)</label>
+              <textarea style={{ ...inp, fontFamily: 'monospace', fontSize: 11 }} rows={8} spellCheck={false} value={cfgText} onChange={(e) => setCfgText(e.target.value)} />
+              <pre className="text-[12px] mt-1 whitespace-pre-wrap" style={{ color: 'var(--text-secondary)' }}>{CONFIG_HELP}</pre>
+            </div>
+            <div>
+              <label style={lbl}>Atlygiai (JSON) – tik prisijungimo dovanoms</label>
+              <textarea style={{ ...inp, fontFamily: 'monospace', fontSize: 11 }} rows={8} spellCheck={false} value={rwText} onChange={(e) => setRwText(e.target.value)} />
+              <pre className="text-[12px] mt-1 whitespace-pre-wrap" style={{ color: 'var(--text-secondary)' }}>{REWARD_HELP}</pre>
+            </div>
+          </div>
+          </div>
+        </div>
+      )}
+
       {/* ── Sąrašas ── */}
-      <div className="space-y-2">
-        {rows.map((r) => {
+      <div className="space-y-5">
+        {([['Dabar gyvi', rows.filter((r) => isLive(r))], ['Kiti: suplanuoti, sustabdyti, pasibaigę', rows.filter((r) => !isLive(r))]] as [string, Row[]][]).filter(([, list]) => list.length > 0).map(([groupTitle, list]) => (
+        <section key={groupTitle} className="space-y-2">
+        <h2 style={secH}>{groupTitle} · {list.length}</h2>
+        {list.map((r) => {
           const st = statusOf(r)
           return (
             <div key={r.id} className="rounded-xl p-3 flex items-center gap-3 flex-wrap" style={{ ...box, borderLeft: `4px solid ${r.accent}` }} data-testid={`evt-row-${r.slug}`}>
@@ -286,7 +393,7 @@ export function LiveEventsAdminClient() {
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded" style={{ color: st.color, border: `1px solid ${st.color}` }}>{st.text}</span>
                   <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{KIND_LABEL[r.kind]}</span>
                 </div>
-                <div className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>{scheduleText(r)} · <code>{r.slug}</code> · prioritetas {r.priority}</div>
+                <div className="text-[12px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>{scheduleText(r)} · <code>{r.slug}</code> · prioritetas {r.priority}</div>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
                 {launchFor === r.id ? (
@@ -314,111 +421,18 @@ export function LiveEventsAdminClient() {
             </div>
           )
         })}
+        </section>
+        ))}
         {rows.length === 0 && <p className="text-sm" style={{ color: 'var(--text-muted)' }}>Eventų dar nėra.</p>}
       </div>
 
-      {/* ── Forma ── */}
-      {edit && (
-        <div className="rounded-xl p-4 space-y-3" style={{ ...box, borderColor: 'var(--gold)' }} data-testid="evt-form">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold" style={{ color: 'var(--gold)' }}>{edit.id ? 'Redaguoti eventą' : 'Naujas eventas'}</h2>
-            <div className="flex gap-2">
-              <button style={btn('gold')} disabled={busy} onClick={() => void save()}>Išsaugoti</button>
-              <button style={btn()} onClick={() => setEdit(null)}>Uždaryti</button>
-            </div>
-          </div>
-
-          <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
-            <div><label style={lbl}>Slug (unikalus)</label><input style={inp} value={edit.slug} onChange={(e) => setEdit({ ...edit, slug: e.target.value })} /></div>
-            <div><label style={lbl}>Tipas</label>
-              <select style={inp} value={edit.kind} onChange={(e) => setEdit({ ...edit, kind: e.target.value as Row['kind'] })}>
-                {Object.entries(KIND_LABEL).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
-              </select></div>
-            <div><label style={lbl}>Mygtukas „Pirmyn“ veda į</label>
-              <select style={inp} value={edit.cta_route ?? ''} onChange={(e) => setEdit({ ...edit, cta_route: e.target.value || null })}>
-                {ROUTES.map(([v, n]) => <option key={v} value={v}>{n}</option>)}
-              </select></div>
-            <div><label style={lbl}>Pavadinimas LT</label><input style={inp} value={edit.title_lt} onChange={(e) => setEdit({ ...edit, title_lt: e.target.value })} /></div>
-            <div><label style={lbl}>Pavadinimas EN</label><input style={inp} value={edit.title_en ?? ''} onChange={(e) => setEdit({ ...edit, title_en: e.target.value })} /></div>
-            <div className="flex gap-2">
-              <div style={{ flex: 1 }}><label style={lbl}>Spalva</label><input type="color" style={{ ...inp, padding: 2, height: 31 }} value={edit.accent} onChange={(e) => setEdit({ ...edit, accent: e.target.value })} /></div>
-              <div style={{ flex: 1 }}><label style={lbl}>Prioritetas</label><input type="number" style={inp} value={edit.priority} onChange={(e) => setEdit({ ...edit, priority: Number(e.target.value) })} /></div>
-            </div>
-            <div><label style={lbl}>Aprašymas LT</label><textarea style={inp} rows={2} value={edit.body_lt ?? ''} onChange={(e) => setEdit({ ...edit, body_lt: e.target.value })} /></div>
-            <div><label style={lbl}>Aprašymas EN</label><textarea style={inp} rows={2} value={edit.body_en ?? ''} onChange={(e) => setEdit({ ...edit, body_en: e.target.value })} /></div>
-            <div className="flex flex-col gap-2 justify-center">
-              <label className="text-xs flex items-center gap-2" style={{ color: 'var(--text-primary)' }}><input type="checkbox" checked={edit.show_popup} onChange={(e) => setEdit({ ...edit, show_popup: e.target.checked })} /> Rodyti pilno ekrano pop-up įjungus žaidimą</label>
-              <label className="text-xs flex items-center gap-2" style={{ color: 'var(--text-primary)' }}><input type="checkbox" checked={edit.enabled} onChange={(e) => setEdit({ ...edit, enabled: e.target.checked })} /> Įjungtas</label>
-            </div>
-          </div>
-
-          {/* Grafikas */}
-          <div className="rounded-lg p-3 space-y-2" style={{ background: 'rgba(255,255,255,.02)', border: '1px solid var(--bg-border)' }}>
-            <div className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>Grafikas</div>
-            <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
-              <div><label style={lbl}>Pradžia (tuščia = iškart)</label><input type="datetime-local" style={inp} value={toLocalInput(edit.starts_at)} onChange={(e) => setEdit({ ...edit, starts_at: fromLocalInput(e.target.value) })} /></div>
-              <div><label style={lbl}>Pabaiga (tuščia = be pabaigos)</label><input type="datetime-local" style={inp} value={toLocalInput(edit.ends_at)} onChange={(e) => setEdit({ ...edit, ends_at: fromLocalInput(e.target.value) })} /></div>
-              <div><label style={lbl}>Kartoti savaitės dienomis</label>
-                <div className="flex gap-1 flex-wrap">
-                  {DAYS.map(([d, n]) => {
-                    const on = edit.recurrence?.days?.includes(d) ?? false
-                    return (
-                      <button key={d} type="button" style={{ ...btn(on ? 'gold' : 'ghost'), padding: '4px 8px' }}
-                        onClick={() => { const cur = edit.recurrence?.days ?? []; const days = on ? cur.filter((x) => x !== d) : [...cur, d]; setEdit({ ...edit, recurrence: { ...(edit.recurrence ?? {}), days } }) }}>{n}</button>
-                    )
-                  })}
-                </div></div>
-              <div><label style={lbl}>Tik valandomis (nuo – iki, Vilniaus laiku)</label>
-                <div className="flex gap-2">
-                  <input type="number" min={0} max={24} placeholder="nuo" style={inp} value={edit.recurrence?.from ?? ''} onChange={(e) => setEdit({ ...edit, recurrence: { ...(edit.recurrence ?? {}), from: e.target.value === '' ? undefined : Number(e.target.value) } })} />
-                  <input type="number" min={0} max={24} placeholder="iki" style={inp} value={edit.recurrence?.to ?? ''} onChange={(e) => setEdit({ ...edit, recurrence: { ...(edit.recurrence ?? {}), to: e.target.value === '' ? undefined : Number(e.target.value) } })} />
-                </div></div>
-            </div>
-            <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>Savaitgalio eventas: pažymėk Št ir Sk, datas palik tuščias. Laimingoji valanda: nuo 19 iki 21. Vienkartinis eventas: tik pradžia ir pabaiga.</p>
-          </div>
-
-          {/* Baneris */}
-          <div className="rounded-lg p-3 space-y-2" style={{ background: 'rgba(255,255,255,.02)', border: '1px solid var(--bg-border)' }}>
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <div className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>Baneris (16:9, be teksto)</div>
-              <div className="flex items-center gap-2">
-                <input type="file" accept="image/webp,image/jpeg,image/png" aria-label="Evento baneris" className="text-xs" style={{ color: 'var(--text-muted)' }}
-                  onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadImage(f); e.target.value = '' }} />
-                {edit.image_url && <button style={btn('red')} onClick={() => setEdit({ ...edit, image_url: null })}>Pašalinti</button>}
-              </div>
-            </div>
-            <BannerPreview d={edit} />
-            {edit.image_url && (
-              <div className="grid gap-3" style={{ gridTemplateColumns: '1fr 1fr' }}>
-                <div><label style={lbl}>Židinys X: {focus[0]}%</label><input type="range" min={0} max={100} value={focus[0]} className="w-full" onChange={(e) => setEdit({ ...edit, image_focus: [Number(e.target.value), focus[1]] })} /></div>
-                <div><label style={lbl}>Židinys Y: {focus[1]}%</label><input type="range" min={0} max={100} value={focus[1]} className="w-full" onChange={(e) => setEdit({ ...edit, image_focus: [focus[0], Number(e.target.value)] })} /></div>
-              </div>
-            )}
-          </div>
-
-          {/* Config + atlygiai */}
-          <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' }}>
-            <div>
-              <label style={lbl}>Nustatymai (config JSON)</label>
-              <textarea style={{ ...inp, fontFamily: 'monospace', fontSize: 11 }} rows={8} spellCheck={false} value={cfgText} onChange={(e) => setCfgText(e.target.value)} />
-              <pre className="text-[10px] mt-1 whitespace-pre-wrap" style={{ color: 'var(--text-muted)' }}>{CONFIG_HELP}</pre>
-            </div>
-            <div>
-              <label style={lbl}>Atlygiai (JSON) – tik prisijungimo dovanoms</label>
-              <textarea style={{ ...inp, fontFamily: 'monospace', fontSize: 11 }} rows={8} spellCheck={false} value={rwText} onChange={(e) => setRwText(e.target.value)} />
-              <pre className="text-[10px] mt-1 whitespace-pre-wrap" style={{ color: 'var(--text-muted)' }}>{REWARD_HELP}</pre>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* ── Evento parduotuvė ── */}
       <div className="rounded-xl p-4" style={box}>
-        <h2 className="text-sm font-bold mb-1" style={{ color: 'var(--gold)' }}>Evento parduotuvė ({shop.length})</h2>
-        <p className="text-[11px] mb-3" style={{ color: 'var(--text-muted)' }}>Prekės, perkamos už evento žetonus. Kaina išsaugoma išėjus iš laukelio.</p>
+        <h2 style={{ ...secH, marginBottom: 4 }}>Evento parduotuvė · {shop.length}</h2>
+        <p className="text-[12px] mb-3" style={{ color: 'var(--text-secondary)' }}>Prekės, perkamos už evento žetonus. Kaina išsaugoma išėjus iš laukelio.</p>
         <div className="space-y-1">
           {shop.map((it) => (
-            <div key={it.id} className="flex items-center gap-2 text-xs flex-wrap" style={{ color: 'var(--text-primary)', opacity: it.is_active ? 1 : 0.5 }}>
+            <div key={it.id} className="flex items-center gap-2 text-[13px] flex-wrap" style={{ color: 'var(--text-primary)', opacity: it.is_active ? 1 : 0.5 }}>
               <span style={{ width: 70, color: 'var(--text-muted)' }}>{it.kind}</span>
               <span className="flex-1 min-w-[160px]">{it.name_lt} <code style={{ color: 'var(--text-muted)' }}>{it.ref.length > 24 ? it.ref.slice(0, 8) + '…' : it.ref}</code></span>
               <label className="flex items-center gap-1">kaina <input type="number" min={1} defaultValue={it.price_tokens} style={{ ...inp, width: 72 }}

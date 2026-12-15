@@ -86,7 +86,7 @@ const n = (v: number | null | undefined) => (v ?? 0).toLocaleString('lt-LT')
 function Card({ title, children, className = '' }: { title?: string; children: React.ReactNode; className?: string }) {
   return (
     <div className={`rounded-xl p-4 ${className}`} style={{ background: 'var(--bg-surface)', border: '1px solid var(--bg-border)' }}>
-      {title && <div className="text-[11px] font-semibold uppercase tracking-wider mb-3" style={{ color: 'var(--text-muted)' }}>{title}</div>}
+      {title && <h2 className="text-[12px] font-semibold uppercase mb-3" style={{ margin: '0 0 12px', letterSpacing: '0.1em', color: 'var(--gold)' }}>{title}</h2>}
       {children}
     </div>
   )
@@ -94,9 +94,9 @@ function Card({ title, children, className = '' }: { title?: string; children: R
 function Stat({ label, value, sub }: { label: string; value: React.ReactNode; sub?: React.ReactNode }) {
   return (
     <div>
-      <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>{label}</div>
+      <div className="text-[12px]" style={{ color: 'var(--text-secondary)' }}>{label}</div>
       <div className="text-lg font-bold" style={{ color: 'var(--text-primary)' }}>{value}</div>
-      {sub && <div className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>{sub}</div>}
+      {sub && <div className="text-[12px]" style={{ color: 'var(--text-secondary)' }}>{sub}</div>}
     </div>
   )
 }
@@ -119,29 +119,29 @@ export function AdminPlayerProfile({ overview: o, matches, collection, bugs, isS
           <div className="flex-1 min-w-[260px]">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-xl font-bold" style={{ fontFamily: 'Cinzel, Georgia, serif' }}>{p.display_name ?? p.username}</span>
-              <span className="text-xs" style={{ color: 'var(--text-muted)' }}>@{p.username}</span>
-              <span className="text-xs px-2 py-0.5 rounded font-medium" style={{ background: (ROLE_COLORS[p.role] ?? '#6b7280') + '20', color: ROLE_COLORS[p.role] ?? '#6b7280' }}>{p.role}</span>
-              {p.player_id && <span className="text-xs font-mono" style={{ color: 'var(--text-muted)' }}>{p.player_id}</span>}
+              <span className="text-[13px]" style={{ color: 'var(--text-secondary)' }}>@{p.username}</span>
+              <span className="text-[13px] px-2 py-0.5 rounded font-medium" style={{ background: (ROLE_COLORS[p.role] ?? '#6b7280') + '20', color: ROLE_COLORS[p.role] ?? '#6b7280' }}>{p.role}</span>
+              {p.player_id && <span className="text-[13px] font-mono" style={{ color: 'var(--text-secondary)' }}>{p.player_id}</span>}
             </div>
-            <div className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
+            <div className="text-[13px] mt-1" style={{ color: 'var(--text-secondary)' }}>
               {p.email ?? '—'} · {p.auth_providers?.length ? p.auth_providers.join(', ') : 'el. paštas'} {p.email_confirmed_at ? '' : '· nepatvirtintas'}
             </div>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-2 mt-3 text-xs">
-              <div><span style={{ color: 'var(--text-muted)' }}>Registravosi</span><br />{fmtDT(p.created_at)} <span style={{ color: 'var(--text-muted)' }}>({daysSinceReg} d.)</span></div>
-              <div><span style={{ color: 'var(--text-muted)' }}>Paskutinį kartą matytas</span><br />{fmtDT(p.last_seen_at)} <span style={{ color: 'var(--text-muted)' }}>({ago(p.last_seen_at)})</span></div>
-              <div><span style={{ color: 'var(--text-muted)' }}>Paskutinė kova</span><br />{fmtDT(m.last_at)} <span style={{ color: 'var(--text-muted)' }}>({ago(m.last_at)})</span></div>
-              <div><span style={{ color: 'var(--text-muted)' }}>Platforma / versija</span><br />{p.last_platform ?? '—'} · v{p.last_app_version ?? '—'} · {p.preferred_locale ?? 'lt'}</div>
-              <div><span style={{ color: 'var(--text-muted)' }}>Onboarding</span><br />{fmtDT(p.digital_onboarded_at)}</div>
-              <div><span style={{ color: 'var(--text-muted)' }}>Paskutinis prisijungimas (auth)</span><br />{fmtDT(p.auth_last_sign_in_at)}</div>
-              <div><span style={{ color: 'var(--text-muted)' }}>Lygis</span><br />Lv{p.level} · {n(p.xp_total)} XP · {getLevelTitleForXp(p.xp_total)}</div>
-              <div><span style={{ color: 'var(--text-muted)' }}>Rangas</span><br />{o.ranked.current_step != null ? formatRank(o.ranked.current_step) : '—'} {o.ranked.best_step != null && <span style={{ color: 'var(--text-muted)' }}>(geriausias: {formatRank(o.ranked.best_step)})</span>}</div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-2 mt-3 text-[13px]">
+              <div><span style={{ color: 'var(--text-secondary)' }}>Registravosi</span><br />{fmtDT(p.created_at)} <span style={{ color: 'var(--text-secondary)' }}>({daysSinceReg} d.)</span></div>
+              <div><span style={{ color: 'var(--text-secondary)' }}>Paskutinį kartą matytas</span><br />{fmtDT(p.last_seen_at)} <span style={{ color: 'var(--text-secondary)' }}>({ago(p.last_seen_at)})</span></div>
+              <div><span style={{ color: 'var(--text-secondary)' }}>Paskutinė kova</span><br />{fmtDT(m.last_at)} <span style={{ color: 'var(--text-secondary)' }}>({ago(m.last_at)})</span></div>
+              <div><span style={{ color: 'var(--text-secondary)' }}>Platforma / versija</span><br />{p.last_platform ?? '—'} · v{p.last_app_version ?? '—'} · {p.preferred_locale ?? 'lt'}</div>
+              <div><span style={{ color: 'var(--text-secondary)' }}>Onboarding</span><br />{fmtDT(p.digital_onboarded_at)}</div>
+              <div><span style={{ color: 'var(--text-secondary)' }}>Paskutinis prisijungimas (auth)</span><br />{fmtDT(p.auth_last_sign_in_at)}</div>
+              <div><span style={{ color: 'var(--text-secondary)' }}>Lygis</span><br />Lv{p.level} · {n(p.xp_total)} XP · {getLevelTitleForXp(p.xp_total)}</div>
+              <div><span style={{ color: 'var(--text-secondary)' }}>Rangas</span><br />{o.ranked.current_step != null ? formatRank(o.ranked.current_step) : '—'} {o.ranked.best_step != null && <span style={{ color: 'var(--text-secondary)' }}>(geriausias: {formatRank(o.ranked.best_step)})</span>}</div>
             </div>
           </div>
           <div className="flex flex-col gap-2 items-end">
             <div className="flex gap-3 text-sm font-bold">
-              <span title="Sidabras" style={{ color: 'var(--gold)' }}>🪙 {n(p.gold)}</span>
-              <span title="Rubinai" style={{ color: '#fca5a5' }}>◆ {n(p.rubies)}</span>
-              <span title="Esencija" style={{ color: '#c4b5fd' }}>✦ {n(p.essence)}</span>
+              <span title="Sidabras" style={{ color: 'var(--gold)' }}>Sidabras {n(p.gold)}</span>
+              <span title="Rubinai" style={{ color: '#fca5a5' }}>Rubinai {n(p.rubies)}</span>
+              <span title="Esencija" style={{ color: '#c4b5fd' }}>Esencija {n(p.essence)}</span>
             </div>
             {!isSelf && <UserRoleForm userId={p.id} currentRole={p.role} />}
             {!isSelf && <UserDangerButtons userId={p.id} isBanned={p.role === 'banned'} />}
@@ -150,10 +150,10 @@ export function AdminPlayerProfile({ overview: o, matches, collection, bugs, isS
       </Card>
 
       {/* ── Skiltys ── */}
-      <div className="flex gap-2 flex-wrap">
+      <div role="tablist" aria-label="Žaidėjo skiltys" className="flex gap-1 flex-wrap" style={{ borderBottom: '1px solid var(--bg-border)' }}>
         {TABS.map((t) => (
-          <button key={t} onClick={() => setTab(t)} className="text-xs px-3 py-1.5 rounded-lg"
-            style={{ background: tab === t ? 'var(--gold)' : 'var(--bg-elevated)', color: tab === t ? '#0a0a0f' : 'var(--text-secondary)', border: '1px solid var(--bg-border)' }}>
+          <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className="text-sm px-4"
+            style={{ minHeight: 42, marginBottom: -1, background: 'transparent', color: tab === t ? '#f0cf7a' : 'var(--text-secondary)', fontWeight: tab === t ? 600 : 400, borderBottom: '2px solid ' + (tab === t ? 'var(--gold)' : 'transparent') }}>
             {t}{t === 'Kovos' ? ` (${m.total})` : t === 'Klaidos' ? ` (${o.bugs})` : t === 'Kaladės' ? ` (${o.decks.length})` : ''}
           </button>
         ))}
@@ -169,8 +169,8 @@ export function AdminPlayerProfile({ overview: o, matches, collection, bugs, isS
                 <Stat label="Klasika (be ŽMK)" value={n(stats.by_format.classic?.n ?? 0)} sub={`${pct(stats.by_format.classic?.wins ?? 0, stats.by_format.classic?.n ?? 0)} perg. · ${dur(stats.by_format.classic?.seconds ?? 0)}`} />
                 <Stat label="Vid. ėjimų / kova" value={stats.total.avg_turns ?? '—'} sub={`${n(stats.total.active_days)} aktyvios d.`} />
               </div>
-              <table className="w-full text-xs">
-                <thead><tr style={{ color: 'var(--text-muted)' }}><th className="text-left font-normal pb-1">Režimas</th><th className="text-right font-normal">Kovos</th><th className="text-right font-normal">Perg.</th><th className="text-right font-normal">Žmonės / DI</th><th className="text-right font-normal">Laikas</th><th className="text-right font-normal">Vid.</th><th className="text-right font-normal">ŽMK / Klasika</th><th className="text-right font-normal">Paskutinė</th></tr></thead>
+              <table className="w-full text-[13px]">
+                <thead><tr style={{ color: 'var(--text-secondary)' }}><th className="text-left font-normal pb-1">Režimas</th><th className="text-right font-normal">Kovos</th><th className="text-right font-normal">Perg.</th><th className="text-right font-normal">Žmonės / DI</th><th className="text-right font-normal">Laikas</th><th className="text-right font-normal">Vid.</th><th className="text-right font-normal">ŽMK / Klasika</th><th className="text-right font-normal">Paskutinė</th></tr></thead>
                 <tbody>
                   {Object.entries(stats.by_mode).sort((a, b) => b[1].n - a[1].n).map(([mode, a]) => {
                     const z = stats.matrix.find((x) => x.mode === mode && x.format === 'zmk')?.n ?? 0
@@ -179,35 +179,35 @@ export function AdminPlayerProfile({ overview: o, matches, collection, bugs, isS
                       <tr key={mode} style={{ borderTop: '1px solid var(--bg-border)' }}>
                         <td className="py-1">{MODE_LABEL[mode] ?? mode}</td>
                         <td className="text-right">{n(a.n)}</td>
-                        <td className="text-right">{n(a.wins)} <span style={{ color: 'var(--text-muted)' }}>({pct(a.wins, a.n)})</span></td>
+                        <td className="text-right">{n(a.wins)} <span style={{ color: 'var(--text-secondary)' }}>({pct(a.wins, a.n)})</span></td>
                         <td className="text-right">{n(a.vs_human)} / {n(a.vs_bot)}</td>
                         <td className="text-right">{dur(a.seconds)}</td>
                         <td className="text-right">{dur(a.avg_s)}</td>
                         <td className="text-right">{n(z)} / {n(c)}</td>
-                        <td className="text-right" style={{ color: 'var(--text-muted)' }}>{fmtD(a.last_at)}</td>
+                        <td className="text-right" style={{ color: 'var(--text-secondary)' }}>{fmtD(a.last_at)}</td>
                       </tr>
                     )
                   })}
-                  {Object.keys(stats.by_mode).length === 0 && <tr><td colSpan={8} className="py-2 text-center" style={{ color: 'var(--text-muted)' }}>Kovų dar nėra</td></tr>}
+                  {Object.keys(stats.by_mode).length === 0 && <tr><td colSpan={8} className="py-2 text-center" style={{ color: 'var(--text-secondary)' }}>Kovų dar nėra</td></tr>}
                 </tbody>
               </table>
               <div className="grid md:grid-cols-2 gap-4 mt-3">
                 <div>
-                  <div className="text-[11px] mb-1" style={{ color: 'var(--text-muted)' }}>Reitingas pagal formatą</div>
-                  {Object.keys(stats.ranked).length === 0 ? <div className="text-xs" style={{ color: 'var(--text-muted)' }}>—</div> : Object.entries(stats.ranked).map(([f, r]) => (
-                    <div key={f} className="text-xs flex justify-between" style={{ borderTop: '1px solid var(--bg-border)', padding: '3px 0' }}>
-                      <span>{FORMAT_LABEL[f] ?? f} <span style={{ color: 'var(--text-muted)' }}>· {r.season}</span></span>
-                      <span>{formatRank(r.rank_step)} <span style={{ color: 'var(--text-muted)' }}>(geriausias {formatRank(r.best_step)}) · {r.wins}P/{r.losses}Pr · serija {r.streak}</span></span>
+                  <div className="text-[12px] mb-1" style={{ color: 'var(--text-secondary)' }}>Reitingas pagal formatą</div>
+                  {Object.keys(stats.ranked).length === 0 ? <div className="text-[13px]" style={{ color: 'var(--text-secondary)' }}>—</div> : Object.entries(stats.ranked).map(([f, r]) => (
+                    <div key={f} className="text-[13px] flex justify-between" style={{ borderTop: '1px solid var(--bg-border)', padding: '3px 0' }}>
+                      <span>{FORMAT_LABEL[f] ?? f} <span style={{ color: 'var(--text-secondary)' }}>· {r.season}</span></span>
+                      <span>{formatRank(r.rank_step)} <span style={{ color: 'var(--text-secondary)' }}>(geriausias {formatRank(r.best_step)}) · {r.wins}P/{r.losses}Pr · serija {r.streak}</span></span>
                     </div>
                   ))}
                   {Object.keys(stats.by_difficulty).length > 0 && (
-                    <div className="text-xs mt-2" style={{ color: 'var(--text-secondary)' }}>DI sudėtingumas: {Object.entries(stats.by_difficulty).map(([d, x]) => `${d} ${x.wins}/${x.n}`).join(' · ')}</div>
+                    <div className="text-[13px] mt-2" style={{ color: 'var(--text-secondary)' }}>DI sudėtingumas: {Object.entries(stats.by_difficulty).map(([d, x]) => `${d} ${x.wins}/${x.n}`).join(' · ')}</div>
                   )}
                 </div>
                 <div>
-                  <div className="text-[11px] mb-1" style={{ color: 'var(--text-muted)' }}>Žaidimo laikas per savaitę (12 sav.)</div>
+                  <div className="text-[12px] mb-1" style={{ color: 'var(--text-secondary)' }}>Žaidimo laikas per savaitę (12 sav.)</div>
                   <div className="flex items-end gap-1" style={{ height: 56 }}>
-                    {stats.weekly.length === 0 ? <span className="text-xs" style={{ color: 'var(--text-muted)' }}>—</span> : (() => { const mx = Math.max(1, ...stats.weekly.map((w) => w.seconds)); return stats.weekly.map((w) => (
+                    {stats.weekly.length === 0 ? <span className="text-[13px]" style={{ color: 'var(--text-secondary)' }}>—</span> : (() => { const mx = Math.max(1, ...stats.weekly.map((w) => w.seconds)); return stats.weekly.map((w) => (
                       <div key={w.week} title={`${w.week}: ${w.n} kovos · ${dur(w.seconds)}`} className="flex-1 rounded-t" style={{ height: `${Math.max(3, Math.round((w.seconds / mx) * 100))}%`, background: 'var(--gold)', opacity: 0.85 }} />
                     )) })()}
                   </div>
@@ -230,7 +230,7 @@ export function AdminPlayerProfile({ overview: o, matches, collection, bugs, isS
             </div>
             <div className="mt-3 flex flex-col gap-1.5">
               {Object.entries(m.by_mode ?? {}).sort((a, b) => b[1] - a[1]).map(([mode, cnt]) => (
-                <div key={mode} className="text-xs">
+                <div key={mode} className="text-[13px]">
                   <div className="flex justify-between"><span>{MODE_LABEL[mode] ?? mode}</span><span style={{ color: 'var(--text-secondary)' }}>{cnt} · perg. {pct(m.wins_by_mode?.[mode] ?? 0, cnt)}</span></div>
                   <Bar a={cnt} b={m.total} />
                 </div>
@@ -248,7 +248,7 @@ export function AdminPlayerProfile({ overview: o, matches, collection, bugs, isS
                 return days.map((x) => <div key={x.d} title={`${x.d}: ${x.n}`} className="flex-1 rounded-sm" style={{ height: `${Math.max(2, (x.n / max) * 100)}%`, background: x.n ? 'var(--gold)' : 'var(--bg-elevated)' }} />)
               })()}
             </div>
-            <div className="flex justify-between text-[10px] mt-1" style={{ color: 'var(--text-muted)' }}><span>prieš 60 d.</span><span>šiandien</span></div>
+            <div className="flex justify-between text-[12px] mt-1" style={{ color: 'var(--text-secondary)' }}><span>prieš 60 d.</span><span>šiandien</span></div>
             <div className="grid grid-cols-2 gap-3 mt-3">
               <Stat label="Prisijungimo serija" value={o.streak ? `${o.streak.current_streak} d.` : '—'} sub={o.streak ? `ilgiausia ${o.streak.longest_streak} · iš viso ${o.streak.total_checkins} · paskutinis ${fmtD(o.streak.last_checkin)}` : undefined} />
               <Stat label="Mėnesio atlygiai" value={`${o.monthly_login.this_month} šį mėn.`} sub={`iš viso ${o.monthly_login.total}`} />
@@ -266,9 +266,9 @@ export function AdminPlayerProfile({ overview: o, matches, collection, bugs, isS
               <Stat label="Pakilimai / kritimai" value={`${o.ranked.ups} / ${o.ranked.downs}`} />
               <Stat label="Pergalių serija dabar" value={n(p.ranked_win_streak)} />
             </div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider mt-4 mb-2" style={{ color: 'var(--text-muted)' }}>Dažniausi priešininkai</div>
-            {m.top_opponents.length === 0 ? <div className="text-xs" style={{ color: 'var(--text-muted)' }}>Su žmonėmis dar nežaidė</div> : m.top_opponents.map((x) => (
-              <div key={x.id} className="flex justify-between text-xs py-1" style={{ borderTop: '1px solid var(--bg-border)' }}>
+            <div className="text-[12px] font-semibold uppercase tracking-wider mt-4 mb-2" style={{ color: 'var(--text-secondary)' }}>Dažniausi priešininkai</div>
+            {m.top_opponents.length === 0 ? <div className="text-[13px]" style={{ color: 'var(--text-secondary)' }}>Su žmonėmis dar nežaidė</div> : m.top_opponents.map((x) => (
+              <div key={x.id} className="flex justify-between text-[13px] py-1" style={{ borderTop: '1px solid var(--bg-border)' }}>
                 <Link href={`/admin/users/${x.id}`} className="hover:underline" style={{ color: 'var(--text-primary)' }}>{x.name ?? x.username ?? x.id.slice(0, 8)}</Link>
                 <span style={{ color: 'var(--text-secondary)' }}>{x.n} kovos · laimėjo {x.wins}</span>
               </div>
@@ -276,8 +276,8 @@ export function AdminPlayerProfile({ overview: o, matches, collection, bugs, isS
           </Card>
 
           <Card title="Frakcijos kovose">
-            {m.factions.length === 0 ? <div className="text-xs" style={{ color: 'var(--text-muted)' }}>—</div> : m.factions.map((f) => (
-              <div key={f.faction} className="text-xs mb-2">
+            {m.factions.length === 0 ? <div className="text-[13px]" style={{ color: 'var(--text-secondary)' }}>—</div> : m.factions.map((f) => (
+              <div key={f.faction} className="text-[13px] mb-2">
                 <div className="flex justify-between"><span style={{ color: f.color ?? undefined }}>{f.faction}</span><span style={{ color: 'var(--text-secondary)' }}>{f.n} · perg. {pct(f.wins, f.n)}</span></div>
                 <Bar a={f.n} b={m.total} color={f.color} />
               </div>
@@ -290,7 +290,7 @@ export function AdminPlayerProfile({ overview: o, matches, collection, bugs, isS
               <Stat label="Kopijų iš viso" value={n(o.collection.copies)} />
             </div>
             {o.collection.by_rarity.map((r) => (
-              <div key={r.rarity} className="text-xs mb-2">
+              <div key={r.rarity} className="text-[13px] mb-2">
                 <div className="flex justify-between"><span style={{ color: r.color ?? undefined }}>{r.rarity}</span><span style={{ color: 'var(--text-secondary)' }}>{r.owned} / {r.total} · {r.copies} kop.</span></div>
                 <Bar a={r.owned} b={r.total} color={r.color} />
               </div>
@@ -314,14 +314,14 @@ export function AdminPlayerProfile({ overview: o, matches, collection, bugs, isS
 
       {tab === 'Kaladės' && (
         <Card title="Kaladės">
-          {o.decks.length === 0 ? <div className="text-xs" style={{ color: 'var(--text-muted)' }}>Kaladžių nėra</div> : (
-            <table className="w-full text-xs">
-              <thead><tr style={{ color: 'var(--text-muted)' }}><th className="text-left py-1">Pavadinimas</th><th className="text-left">Frakcija</th><th className="text-left">Kortų</th><th className="text-left">Matomumas</th><th className="text-left">Atnaujinta</th></tr></thead>
+          {o.decks.length === 0 ? <div className="text-[13px]" style={{ color: 'var(--text-secondary)' }}>Kaladžių nėra</div> : (
+            <table className="w-full text-[13px]">
+              <thead><tr style={{ color: 'var(--text-secondary)' }}><th className="text-left py-1">Pavadinimas</th><th className="text-left">Frakcija</th><th className="text-left">Kortų</th><th className="text-left">Matomumas</th><th className="text-left">Atnaujinta</th></tr></thead>
               <tbody>{o.decks.map((d) => (
                 <tr key={d.id} style={{ borderTop: '1px solid var(--bg-border)' }}>
-                  <td className="py-1.5">{d.name} {d.is_active && <span className="ml-1 px-1.5 rounded text-[10px]" style={{ background: 'rgba(240,180,41,.18)', color: 'var(--gold)' }}>aktyvi</span>}</td>
+                  <td className="py-1.5">{d.name} {d.is_active && <span className="ml-1 px-1.5 rounded text-[12px]" style={{ background: 'rgba(240,180,41,.18)', color: 'var(--gold)' }}>aktyvi</span>}</td>
                   <td style={{ color: d.color ?? undefined }}>{d.faction ?? '—'}</td>
-                  <td>{d.cards}</td><td>{d.visibility}</td><td style={{ color: 'var(--text-muted)' }}>{fmtDT(d.updated_at)}</td>
+                  <td>{d.cards}</td><td>{d.visibility}</td><td style={{ color: 'var(--text-secondary)' }}>{fmtDT(d.updated_at)}</td>
                 </tr>
               ))}</tbody>
             </table>
@@ -333,20 +333,20 @@ export function AdminPlayerProfile({ overview: o, matches, collection, bugs, isS
         <div className="grid md:grid-cols-2 gap-4">
           <Card title="Balansai ir grantai" className="md:col-span-2 xl:col-span-1">
             <div className="flex gap-4 text-sm font-bold mb-3">
-              <span style={{ color: 'var(--gold)' }}>🪙 {n(p.gold)}</span><span style={{ color: '#fca5a5' }}>◆ {n(p.rubies)}</span><span style={{ color: '#c4b5fd' }}>✦ {n(p.essence)}</span>
+              <span style={{ color: 'var(--gold)' }}>Sidabras {n(p.gold)}</span><span style={{ color: '#fca5a5' }}>Rubinai {n(p.rubies)}</span><span style={{ color: '#c4b5fd' }}>Esencija {n(p.essence)}</span>
             </div>
-            <div className="text-xs mb-3" style={{ color: 'var(--text-secondary)' }}>Pakuotės: {o.packs.length ? o.packs.map((x) => `${x.name} ×${x.qty}`).join(', ') : 'nėra'}</div>
+            <div className="text-[13px] mb-3" style={{ color: 'var(--text-secondary)' }}>Pakuotės: {o.packs.length ? o.packs.map((x) => `${x.name} ×${x.qty}`).join(', ') : 'nėra'}</div>
             <AdminGrantPanel userId={p.id} options={grantOptions ?? null} log={grantLog ?? []}
               balances={{ silver: p.gold, rubies: p.rubies, essence: p.essence }}
               cards={collection.map((c) => ({ id: c.id, name: c.name, card_number: c.card_number, faction: c.faction, rarity: c.rarity, owned: c.qty }))} />
           </Card>
           <Card title="Paskutiniai atlygiai (60)">
             <div className="max-h-[480px] overflow-y-auto">
-              {o.grants.length === 0 ? <div className="text-xs" style={{ color: 'var(--text-muted)' }}>—</div> : (
-                <table className="w-full text-xs">
+              {o.grants.length === 0 ? <div className="text-[13px]" style={{ color: 'var(--text-secondary)' }}>—</div> : (
+                <table className="w-full text-[13px]">
                   <tbody>{o.grants.map((g, i) => (
                     <tr key={i} style={{ borderTop: '1px solid var(--bg-border)' }}>
-                      <td className="py-1" style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{fmtDT(g.at)}</td>
+                      <td className="py-1" style={{ color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{fmtDT(g.at)}</td>
                       <td>{g.source}</td><td>{g.type}{g.card ? ` · ${g.card}` : ''}</td><td className="text-right">{g.amount ?? ''}</td>
                     </tr>
                   ))}</tbody>
@@ -359,13 +359,13 @@ export function AdminPlayerProfile({ overview: o, matches, collection, bugs, isS
 
       {tab === 'Klaidos' && (
         <Card title="Klaidų pranešimai">
-          {bugs.length === 0 ? <div className="text-xs" style={{ color: 'var(--text-muted)' }}>Pranešimų nėra</div> : (
-            <table className="w-full text-xs">
-              <thead><tr style={{ color: 'var(--text-muted)' }}><th className="text-left py-1">#</th><th className="text-left">Data</th><th className="text-left">Kategorija</th><th className="text-left">Rimtumas</th><th className="text-left">Pavadinimas</th><th className="text-left">Platforma</th><th className="text-left">Būsena</th></tr></thead>
+          {bugs.length === 0 ? <div className="text-[13px]" style={{ color: 'var(--text-secondary)' }}>Pranešimų nėra</div> : (
+            <table className="w-full text-[13px]">
+              <thead><tr style={{ color: 'var(--text-secondary)' }}><th className="text-left py-1">#</th><th className="text-left">Data</th><th className="text-left">Kategorija</th><th className="text-left">Rimtumas</th><th className="text-left">Pavadinimas</th><th className="text-left">Platforma</th><th className="text-left">Būsena</th></tr></thead>
               <tbody>{bugs.map((b) => (
                 <tr key={b.id} style={{ borderTop: '1px solid var(--bg-border)' }}>
                   <td className="py-1.5"><Link href={`/admin/bugs?id=${b.id}`} className="hover:underline" style={{ color: 'var(--gold)' }}>#{b.id}</Link></td>
-                  <td style={{ color: 'var(--text-muted)' }}>{fmtDT(b.created_at)}</td><td>{b.category}</td><td>{b.severity}</td><td>{b.title}</td>
+                  <td style={{ color: 'var(--text-secondary)' }}>{fmtDT(b.created_at)}</td><td>{b.category}</td><td>{b.severity}</td><td>{b.title}</td>
                   <td>{b.platform ?? '—'} v{b.app_version ?? '—'}</td><td>{b.status}</td>
                 </tr>
               ))}</tbody>
@@ -382,16 +382,16 @@ function MatchesTab({ matches }: { matches: PlayerMatch[] }) {
   return (
     <Card title={`Paskutinės kovos (${matches.length})`}>
       <div className="overflow-x-auto">
-        <table className="w-full text-xs">
-          <thead><tr style={{ color: 'var(--text-muted)' }}>
+        <table className="w-full text-[13px]">
+          <thead><tr style={{ color: 'var(--text-secondary)' }}>
             {['Data', 'Režimas', 'Priešininkas', 'Rezultatas', 'Trukmė', 'Ėjimai', 'Frakcija', 'Atlygis'].map((h) => <th key={h} className="text-left py-1 pr-3 whitespace-nowrap">{h}</th>)}
           </tr></thead>
           <tbody>{matches.map((x) => (
             <Fragment key={x.id}>
               <tr onClick={() => setOpen(open === x.id ? null : x.id)} className="cursor-pointer hover:opacity-80" style={{ borderTop: '1px solid var(--bg-border)' }}>
-                <td className="py-1.5 pr-3 whitespace-nowrap" style={{ color: 'var(--text-muted)' }}>{fmtDT(x.created_at)}</td>
+                <td className="py-1.5 pr-3 whitespace-nowrap" style={{ color: 'var(--text-secondary)' }}>{fmtDT(x.created_at)}</td>
                 <td className="pr-3">{MODE_LABEL[x.mode] ?? x.mode}</td>
-                <td className="pr-3">{x.opponent_type === 'bot' ? <span style={{ color: 'var(--text-muted)' }}>DI</span> : x.opponent_id ? <Link href={`/admin/users/${x.opponent_id}`} className="hover:underline" onClick={(e) => e.stopPropagation()}>{x.opponent_name ?? x.opponent_username ?? '?'}</Link> : '—'}</td>
+                <td className="pr-3">{x.opponent_type === 'bot' ? <span style={{ color: 'var(--text-secondary)' }}>DI</span> : x.opponent_id ? <Link href={`/admin/users/${x.opponent_id}`} className="hover:underline" onClick={(e) => e.stopPropagation()}>{x.opponent_name ?? x.opponent_username ?? '?'}</Link> : '—'}</td>
                 <td className="pr-3 font-bold" style={{ color: x.result === 'win' ? '#7bd389' : '#c65563' }}>{x.result === 'win' ? 'Pergalė' : 'Pralaimėjimas'}</td>
                 <td className="pr-3">{dur(x.duration_seconds)}</td>
                 <td className="pr-3">{x.turns_played ?? '—'}</td>
@@ -402,7 +402,7 @@ function MatchesTab({ matches }: { matches: PlayerMatch[] }) {
                 <tr><td colSpan={8} className="py-2 px-3" style={{ background: 'var(--bg-elevated)', color: 'var(--text-secondary)' }}>
                   <div className="grid grid-cols-3 md:grid-cols-6 gap-2">
                     {([['Padarai', x.creatures_played], ['Burtai', x.spells_played], ['Žala', x.damage_dealt], ['Žala veidui', x.face_damage], ['Nužudyta', x.creatures_killed], ['Ištraukta kortų', x.cards_drawn], ['Gydymas', x.heal_done], ['Liko HP', x.hp_remaining], ['Prarasta HP', x.hp_lost], ['Išleista aukso', x.gold_spent], ['Prakeiksmai', x.curses_activated], ['Čempiono geb.', x.champion_abilities], ['Veiksmai', x.player_actions_count], ['Priešo veiksmai', x.opponent_actions_count]] as [string, number | null][]).map(([l, v]) => (
-                      <div key={l}><span style={{ color: 'var(--text-muted)' }}>{l}:</span> {v ?? '—'}</div>
+                      <div key={l}><span style={{ color: 'var(--text-secondary)' }}>{l}:</span> {v ?? '—'}</div>
                     ))}
                   </div>
                 </td></tr>
@@ -410,7 +410,7 @@ function MatchesTab({ matches }: { matches: PlayerMatch[] }) {
             </Fragment>
           ))}</tbody>
         </table>
-        {matches.length === 0 && <div className="py-8 text-center text-xs" style={{ color: 'var(--text-muted)' }}>Kovų nėra</div>}
+        {matches.length === 0 && <div className="py-8 text-center text-[13px]" style={{ color: 'var(--text-secondary)' }}>Kovų nėra</div>}
       </div>
     </Card>
   )
@@ -427,7 +427,7 @@ function CollectionTab({ cards, byFaction }: { cards: PlayerCard[]; byFaction: P
       <Card title="Pagal frakciją">
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
           {byFaction.map((f) => (
-            <div key={f.faction} className="text-xs">
+            <div key={f.faction} className="text-[13px]">
               <div className="flex justify-between"><span style={{ color: f.color ?? undefined }}>{f.faction}</span><span style={{ color: 'var(--text-secondary)' }}>{f.owned}/{f.total}</span></div>
               <Bar a={f.owned} b={f.total} color={f.color} />
             </div>
@@ -436,19 +436,19 @@ function CollectionTab({ cards, byFaction }: { cards: PlayerCard[]; byFaction: P
       </Card>
       <Card title={`Kortos (${owned} / ${cards.length} turima)`}>
         <div className="flex gap-2 mb-3 flex-wrap items-center">
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ieškoti kortos…" className="text-xs px-3 py-1.5 rounded-lg outline-none" style={{ background: 'var(--bg-elevated)', border: '1px solid var(--bg-border)', color: 'var(--text-primary)', width: 220 }} />
-          <select value={faction} onChange={(e) => setFaction(e.target.value)} className="text-xs px-2 py-1.5 rounded-lg" style={{ background: 'var(--bg-elevated)', border: '1px solid var(--bg-border)', color: 'var(--text-secondary)' }}>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ieškoti kortos…" className="text-[13px] px-3 py-1.5 rounded-lg outline-none" style={{ background: 'var(--bg-elevated)', border: '1px solid var(--bg-border)', color: 'var(--text-primary)', width: 220 }} />
+          <select value={faction} onChange={(e) => setFaction(e.target.value)} className="text-[13px] px-2 py-1.5 rounded-lg" style={{ background: 'var(--bg-elevated)', border: '1px solid var(--bg-border)', color: 'var(--text-secondary)' }}>
             <option value="">Visos frakcijos</option>
             {byFaction.map((f) => <option key={f.faction} value={f.faction}>{f.faction}</option>)}
           </select>
-          <label className="text-xs flex items-center gap-1" style={{ color: 'var(--text-secondary)' }}><input type="checkbox" checked={onlyMissing} onChange={(e) => setOnlyMissing(e.target.checked)} /> tik trūkstamos</label>
-          <span className="text-xs" style={{ color: 'var(--text-muted)' }}>{list.length} kortų</span>
+          <label className="text-[13px] flex items-center gap-1" style={{ color: 'var(--text-secondary)' }}><input type="checkbox" checked={onlyMissing} onChange={(e) => setOnlyMissing(e.target.checked)} /> tik trūkstamos</label>
+          <span className="text-[13px]" style={{ color: 'var(--text-secondary)' }}>{list.length} kortų</span>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-x-4">
           {list.map((c) => (
-            <div key={c.id} className="flex items-center justify-between text-xs py-1" style={{ borderTop: '1px solid var(--bg-border)', opacity: c.qty ? 1 : 0.45 }}>
-              <span className="truncate"><span style={{ color: c.rarity_color ?? undefined }}>●</span> {c.card_number ? <span style={{ color: 'var(--text-muted)' }}>{c.card_number} </span> : null}{c.name}{c.is_champion ? ' ★' : ''}</span>
-              <span className="shrink-0 ml-2" style={{ color: c.faction_color ?? 'var(--text-muted)' }}>{c.faction} · <b style={{ color: 'var(--text-primary)' }}>×{c.qty}</b></span>
+            <div key={c.id} className="flex items-center justify-between text-[13px] py-1" style={{ borderTop: '1px solid var(--bg-border)', opacity: c.qty ? 1 : 0.45 }}>
+              <span className="truncate"><span style={{ color: c.rarity_color ?? undefined }}>●</span> {c.card_number ? <span style={{ color: 'var(--text-secondary)' }}>{c.card_number} </span> : null}{c.name}{c.is_champion ? ' ★' : ''}</span>
+              <span className="shrink-0 ml-2" style={{ color: c.faction_color ?? 'var(--text-secondary)' }}>{c.faction} · <b style={{ color: 'var(--text-primary)' }}>×{c.qty}</b></span>
             </div>
           ))}
         </div>

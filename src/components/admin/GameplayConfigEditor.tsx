@@ -27,12 +27,12 @@ import {
 import type { ChampionSkill } from '@/lib/game/types'
 
 const inputStyle: React.CSSProperties = {
-  width: '100%', padding: '0.4rem 0.5rem', borderRadius: '0.4rem', fontSize: '0.75rem',
+  width: '100%', padding: '0.45rem 0.6rem', borderRadius: '0.45rem', fontSize: '0.8125rem',
   background: 'var(--bg-elevated)', border: '1px solid var(--bg-border)', color: 'var(--text-primary)', outline: 'none',
 }
 const labelStyle: React.CSSProperties = {
-  display: 'block', fontSize: '0.6rem', fontWeight: 600, color: 'var(--text-muted)',
-  marginBottom: '0.2rem', textTransform: 'uppercase', letterSpacing: '0.05em',
+  display: 'block', fontSize: '0.75rem', fontWeight: 500, color: 'var(--text-secondary)',
+  marginBottom: '0.25rem',
 }
 
 const SOUND_OPTIONS = ['', 'attack', 'spellCast', 'impact', 'draw', 'curse', 'field', 'heal', 'freeze', 'death', 'summon', 'zmkFlip', 'championSkill', 'explosion']

@@ -53,7 +53,7 @@ const labelStyle = {
   display: 'block',
   fontSize: '0.75rem',
   fontWeight: 600,
-  color: 'var(--text-muted)',
+  color: 'var(--text-secondary)',
   marginBottom: '0.375rem',
   textTransform: 'uppercase' as const,
   letterSpacing: '0.05em',
@@ -84,6 +84,8 @@ export function CardForm({ cardId, initialData, factions, cardTypes, rarities, c
           </div>
         )}
 
+        <section className="rounded-xl p-4 space-y-4" style={{ background: 'var(--bg-surface)', border: '1px solid var(--bg-border)' }}>
+        <h2 style={{ margin: 0, fontSize: 12, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--gold)', fontWeight: 600 }}>1. Kortos duomenys</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Card number */}
           <div>
@@ -204,7 +206,7 @@ export function CardForm({ cardId, initialData, factions, cardTypes, rarities, c
 
           {/* Image URL — controlled, synced with upload */}
           <div>
-            <label style={labelStyle}>Image URL (nebut.)</label>
+            <label style={labelStyle}>Paveikslėlio URL (nebūtina)</label>
             <input
               name="image_url"
               value={imageUrl}
@@ -215,12 +217,25 @@ export function CardForm({ cardId, initialData, factions, cardTypes, rarities, c
           </div>
         </div>
 
+        {/* Champion */}
+        <div className="flex items-center gap-3">
+          <input type="checkbox" name="is_champion" id="is_champion"
+            defaultChecked={initialData?.is_champion ?? false}
+            className="w-4 h-4 accent-yellow-400" />
+          <label htmlFor="is_champion" className="text-sm cursor-pointer" style={{ color: 'var(--text-primary)' }}>
+            Čempionas
+          </label>
+        </div>
+        </section>
+
         {/* Tekstas matomas kortos paveiksle – nebeeditinamas, bet išsaugomas (paslėpti laukai) */}
         <input type="hidden" name="description" defaultValue={initialData?.description ?? ''} />
         <input type="hidden" name="effect_text" defaultValue={initialData?.effect_text ?? ''} />
         <input type="hidden" name="lore_text" defaultValue={initialData?.lore_text ?? ''} />
 
         {/* Virtualaus žaidimo gameplay konfigūracija (mapinimas) */}
+        <section className="rounded-xl p-4 space-y-4" style={{ background: 'var(--bg-surface)', border: '1px solid var(--bg-border)' }}>
+        <h2 style={{ margin: 0, fontSize: 12, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--gold)', fontWeight: 600 }}>2. Žaidimo nustatymai: garsai, vaizdo efektai ir efektų mapinimas</h2>
         <GameplayConfigEditor
           initial={initialData?.gameplay ?? null}
           cardId={cardId}
@@ -232,28 +247,19 @@ export function CardForm({ cardId, initialData, factions, cardTypes, rarities, c
           cardNames={cardNames}
           hasEffectText={!!(initialData?.effect_text ?? '').trim()}
         />
-
-        {/* Champion */}
-        <div className="flex items-center gap-3">
-          <input type="checkbox" name="is_champion" id="is_champion"
-            defaultChecked={initialData?.is_champion ?? false}
-            className="w-4 h-4 accent-yellow-400" />
-          <label htmlFor="is_champion" className="text-sm cursor-pointer" style={{ color: 'var(--text-secondary)' }}>
-            Čempionas (Champion)
-          </label>
-        </div>
+        </section>
 
         {/* Buttons */}
-        <div className="flex items-center gap-3 pt-2">
+        <div className="flex items-center gap-3 py-3 px-4 rounded-xl" style={{ position: 'sticky', bottom: 12, zIndex: 5, background: 'rgba(13,11,18,0.96)', border: '1px solid var(--bg-border)' }}>
           <button type="submit" disabled={isPending}
             className="px-6 py-2 rounded-lg font-semibold text-sm transition-opacity disabled:opacity-50 hover:opacity-90"
             style={{ background: 'var(--gold)', color: '#0a0a0f' }}>
-            {isPending ? 'Issaugoma...' : (cardId ? 'Issaugoti pakeitimus' : 'Sukurti korta')}
+            {isPending ? 'Išsaugoma…' : (cardId ? 'Išsaugoti pakeitimus' : 'Sukurti kortą')}
           </button>
           <button type="button" onClick={() => router.back()}
             className="px-4 py-2 rounded-lg text-sm transition-opacity hover:opacity-70"
-            style={{ color: 'var(--text-muted)', border: '1px solid var(--bg-border)' }}>
-            Atsaukti
+            style={{ color: 'var(--text-primary)', border: '1px solid var(--bg-border)' }}>
+            Atšaukti
           </button>
         </div>
       </form>

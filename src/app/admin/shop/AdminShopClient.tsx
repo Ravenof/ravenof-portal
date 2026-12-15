@@ -27,9 +27,9 @@ type Props = {
 }
 
 const card = { background: 'var(--bg-surface)', border: '1px solid var(--bg-border)' }
-const inp = 'w-full px-2.5 py-1.5 rounded-lg text-sm'
+const inp = 'w-full px-3 py-2 rounded-lg text-sm mt-1'
 const inpStyle = { background: 'var(--bg-elevated)', border: '1px solid var(--bg-border)', color: 'var(--text-primary)' } as const
-const btn = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-opacity hover:opacity-80'
+const btn = 'px-3 py-2 rounded-lg text-[13px] font-semibold transition-opacity hover:opacity-80'
 
 export function AdminShopClient(props: Props) {
   const router = useRouter()
@@ -42,11 +42,16 @@ export function AdminShopClient(props: Props) {
 
   return (
     <div className="space-y-4">
-      <div className="flex gap-2">
-        {([['cosmetics', '✨ Kosmetika'], ['avatars', '🦸 Avatarai'], ['packs', '🎁 Pakuotės'], ['starter', '🃏 Starter kaladės']] as const).map(([k, l]) => (
-          <button key={k} onClick={() => setTab(k)} className={btn}
-            style={{ background: tab === k ? 'rgba(240,180,41,0.15)' : 'var(--bg-surface)', border: '1px solid ' + (tab === k ? 'rgba(240,180,41,0.4)' : 'var(--bg-border)'), color: tab === k ? 'var(--gold)' : 'var(--text-muted)' }}>
-            {l}
+      <div role="tablist" aria-label="Parduotuvės skyriai" className="flex flex-wrap gap-1" style={{ borderBottom: '1px solid var(--bg-border)' }}>
+        {([
+          ['cosmetics', 'Kosmetika', props.cosmetics.filter((c) => c.kind !== 'avatar' && c.kind !== 'avatar_retired').length],
+          ['avatars', 'Avatarai', props.cosmetics.filter((c) => c.kind === 'avatar').length],
+          ['packs', 'Pakuotės', props.packs.length],
+          ['starter', 'Starter kaladės', props.starterDecks.length],
+        ] as const).map(([k, l, n]) => (
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className="px-4 text-sm"
+            style={{ minHeight: 42, marginBottom: -1, background: 'transparent', color: tab === k ? '#f0cf7a' : 'var(--text-secondary)', fontWeight: tab === k ? 600 : 400, borderBottom: '2px solid ' + (tab === k ? 'var(--gold)' : 'transparent') }}>
+            {l} <span style={{ color: 'var(--text-secondary)', fontWeight: 400 }}>· {n}</span>
           </button>
         ))}
       </div>
@@ -106,11 +111,40 @@ async function hideShopItem(supabase: ReturnType<typeof createClient>, cosmeticI
   await supabase.from('shop_items').update({ is_active: false, updated_at: new Date().toISOString() }).eq('slug', cosmeticId)
 }
 
+
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <fieldset className="rounded-lg p-3 space-y-2.5" style={{ border: '1px solid var(--bg-border)', margin: 0 }}>
+      <legend className="px-1.5 text-[11px] uppercase" style={{ letterSpacing: '0.1em', color: 'var(--text-secondary)' }}>{title}</legend>
+      {children}
+    </fieldset>
+  )
+}
+function ListBlock({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
+  return (
+    <section className="rounded-xl p-3 space-y-2" style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid var(--bg-border)' }}>
+      <h3 className="text-[11px] uppercase" style={{ margin: 0, letterSpacing: '0.1em', color: 'var(--gold)', fontWeight: 600 }}>{title} · {count}</h3>
+      {children}
+    </section>
+  )
+}
+const listLabel = { letterSpacing: '0.1em', color: 'var(--text-secondary)' } as const
+
 // ───────────────────────────── KOSMETIKA ─────────────────────────────
 function CosmeticsTab({ items, supabase, flash, reload }: { items: Cosmetic[] } & Common) {
   const blank: Cosmetic = { id: '', kind: 'card_back', name: '', description: '', price_gold: 500, css: '', emoji: '', image_url: '', sort_order: 0, is_active: true }
   const [form, setForm] = useState<Cosmetic>(blank)
   const [editing, setEditing] = useState(false)
+  const [q, setQ] = useState('')
+  const groups = useMemo(() => {
+    const nq = q.trim().toLowerCase()
+    const vis = items.filter((c) => c.kind !== 'avatar' && c.kind !== 'avatar_retired' && (!nq || (c.name + ' ' + c.id).toLowerCase().includes(nq)))
+    const defs: [string, string][] = [['card_back', 'Kortų nugarėlės'], ['avatar_frame', 'Avataro rėmeliai'], ['board', 'Lentos']]
+    const out = defs.map(([kind, label]) => [label, vis.filter((c) => c.kind === kind)] as [string, Cosmetic[]])
+    const rest = vis.filter((c) => !defs.some(([kind]) => kind === c.kind))
+    if (rest.length) out.push(['Kita', rest])
+    return out.filter(([, list]) => list.length > 0)
+  }, [items, q])
   const set = (k: keyof Cosmetic, v: any) => setForm((f) => ({ ...f, [k]: v }))
 
   const save = async () => {
@@ -136,34 +170,40 @@ function CosmeticsTab({ items, supabase, flash, reload }: { items: Cosmetic[] } 
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <div className="rounded-xl p-4 space-y-2.5" style={card}>
-        <p className="text-sm font-bold" style={{ color: 'var(--gold)' }}>{editing ? 'Redaguoti' : 'Nauja kosmetika'}</p>
-        <label className="block text-xs" style={{ color: 'var(--text-muted)' }}>ID (slug, pvz. cb_ember)
+    <div className="grid grid-cols-1 gap-4 items-start lg:grid-cols-[minmax(0,1.25fr)_minmax(340px,1fr)]">
+      <div className="rounded-xl p-4 space-y-3 lg:order-2" style={card}>
+        <p className="text-base font-bold" style={{ color: 'var(--gold)' }}>{editing ? 'Redaguoti' : 'Nauja kosmetika'}</p>
+        <Group title="Pagrindai">
+        <label className="block text-[13px]" style={{ color: 'var(--text-secondary)' }}>ID (slug, pvz. cb_ember)
           <input className={inp} style={{ ...inpStyle, opacity: editing ? 0.5 : 1 }} disabled={editing} value={form.id} onChange={(e) => set('id', e.target.value)} /></label>
-        <label className="block text-xs" style={{ color: 'var(--text-muted)' }}>Tipas
+        <label className="block text-[13px]" style={{ color: 'var(--text-secondary)' }}>Tipas
           <select className={inp} style={inpStyle} value={form.kind} onChange={(e) => set('kind', e.target.value)}>
-            <option value="card_back">Kortų nugarėlė</option><option value="board">Lenta</option><option value="avatar">Avataras</option><option value="avatar_frame">Avataro rėmelis (1080×1260 PNG su permatomu langu)</option>
+            <option value="card_back">Kortų nugarėlė</option><option value="board">Lenta</option><option value="avatar_frame">Avataro rėmelis (1080×1260 PNG su permatomu langu)</option>
           </select></label>
-        <label className="block text-xs" style={{ color: 'var(--text-muted)' }}>Pavadinimas
+        <label className="block text-[13px]" style={{ color: 'var(--text-secondary)' }}>Pavadinimas
           <input className={inp} style={inpStyle} value={form.name} onChange={(e) => set('name', e.target.value)} /></label>
-        <label className="block text-xs" style={{ color: 'var(--text-muted)' }}>Aprašymas
+        <label className="block text-[13px]" style={{ color: 'var(--text-secondary)' }}>Aprašymas
           <input className={inp} style={inpStyle} value={form.description ?? ''} onChange={(e) => set('description', e.target.value)} /></label>
+        </Group>
+        <Group title="Kaina ir eilė">
         <div className="grid grid-cols-2 gap-2">
-          <label className="block text-xs" style={{ color: 'var(--text-muted)' }}>Kaina (rubinai)
+          <label className="block text-[13px]" style={{ color: 'var(--text-secondary)' }}>Kaina (rubinai)
             <input type="number" className={inp} style={inpStyle} value={form.price_gold} onChange={(e) => set('price_gold', Number(e.target.value))} /></label>
-          <label className="block text-xs" style={{ color: 'var(--text-muted)' }}>Eilė
+          <label className="block text-[13px]" style={{ color: 'var(--text-secondary)' }}>Eilė
             <input type="number" className={inp} style={inpStyle} value={form.sort_order} onChange={(e) => set('sort_order', Number(e.target.value))} /></label>
         </div>
-        <label className="block text-xs" style={{ color: 'var(--text-muted)' }}>Paveikslėlis (arba CSS/emoji žemiau)</label>
+        </Group>
+        <Group title="Išvaizda">
+        <label className="block text-[13px]" style={{ color: 'var(--text-secondary)' }}>Paveikslėlis (arba CSS ar emoji žemiau)</label>
         <ShopImageUpload currentUrl={form.image_url} folder="cosmetics" onUpload={(u) => set('image_url', u)} />
         <div className="grid grid-cols-2 gap-2">
-          <label className="block text-xs" style={{ color: 'var(--text-muted)' }}>CSS (gradientas)
+          <label className="block text-[13px]" style={{ color: 'var(--text-secondary)' }}>CSS (gradientas)
             <input className={inp} style={inpStyle} value={form.css ?? ''} onChange={(e) => set('css', e.target.value)} placeholder="linear-gradient(...)" /></label>
-          <label className="block text-xs" style={{ color: 'var(--text-muted)' }}>Emoji
+          <label className="block text-[13px]" style={{ color: 'var(--text-secondary)' }}>Emoji
             <input className={inp} style={inpStyle} value={form.emoji ?? ''} onChange={(e) => set('emoji', e.target.value)} /></label>
         </div>
-        <label className="flex items-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
+        </Group>
+        <label className="flex items-center gap-2 text-[13px]" style={{ color: 'var(--text-primary)' }}>
           <input type="checkbox" checked={form.is_active} onChange={(e) => set('is_active', e.target.checked)} /> Aktyvus</label>
         <div className="flex gap-2 pt-1">
           <button className={btn} style={{ background: 'var(--gold)', color: '#0a0a0f' }} onClick={save}>Išsaugoti</button>
@@ -171,8 +211,11 @@ function CosmeticsTab({ items, supabase, flash, reload }: { items: Cosmetic[] } 
         </div>
       </div>
 
-      <div className="space-y-2">
-        {items.map((c) => (
+      <div className="space-y-3 lg:order-1">
+        <input className={inp} style={inpStyle} placeholder="Ieškoti pagal pavadinimą ar ID…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Ieškoti kosmetikos" />
+        {groups.map(([label, list]) => (
+          <ListBlock key={label} title={label} count={list.length}>
+          {list.map((c) => (
           <div key={c.id} className="flex items-center gap-2 rounded-xl p-2.5" style={card}>
             <div className="w-10 h-10 rounded overflow-hidden flex items-center justify-center shrink-0" style={{ background: c.css ?? '#0a0810' }}>
               {c.image_url
@@ -180,14 +223,16 @@ function CosmeticsTab({ items, supabase, flash, reload }: { items: Cosmetic[] } 
                 ? <img src={c.image_url} alt="" className="w-full h-full object-cover" /> : <span>{c.emoji}</span>}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium truncate" style={{ color: 'var(--text-primary)' }}>{c.name} <span className="text-xs" style={{ color: 'var(--text-muted)' }}>· {c.kind}</span></p>
-              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>💎 {c.price_gold} {c.is_active ? '' : '· paslėpta'}</p>
+              <p className="text-sm font-medium truncate" style={{ color: 'var(--text-primary)' }}>{c.name}</p>
+              <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{c.price_gold} rub. {c.is_active ? '' : '· paslėpta'}</p>
             </div>
             <button className={btn} style={{ background: 'var(--bg-elevated)', color: 'var(--text-secondary)' }} onClick={() => { setForm({ ...c, description: c.description ?? '', css: c.css ?? '', emoji: c.emoji ?? '', image_url: c.image_url ?? '' }); setEditing(true) }}>Redaguoti</button>
-            <button className={btn} style={{ background: 'rgba(239,68,68,0.1)', color: '#fca5a5' }} onClick={() => del(c.id)}>✕</button>
+            <button className={btn} style={{ background: 'rgba(239,68,68,0.1)', color: '#fca5a5' }} onClick={() => del(c.id)}>Trinti</button>
           </div>
+          ))}
+          </ListBlock>
         ))}
-        {items.length === 0 && <p className="text-sm" style={{ color: 'var(--text-muted)' }}>Kosmetikos nėra.</p>}
+        {groups.length === 0 && <p className="text-sm" style={{ color: 'var(--text-muted)' }}>Nieko nerasta.</p>}
       </div>
     </div>
   )
@@ -210,23 +255,29 @@ function PacksTab({ items, supabase, flash, reload }: { items: Pack[] } & Common
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <div className="rounded-xl p-4 space-y-2.5" style={card}>
-        <p className="text-sm font-bold" style={{ color: 'var(--gold)' }}>{editing ? 'Redaguoti pakuotę' : 'Nauja pakuotė'}</p>
-        <label className="block text-xs" style={{ color: 'var(--text-muted)' }}>Pavadinimas
+    <div className="grid grid-cols-1 gap-4 items-start lg:grid-cols-[minmax(0,1.25fr)_minmax(340px,1fr)]">
+      <div className="rounded-xl p-4 space-y-3 lg:order-2" style={card}>
+        <p className="text-base font-bold" style={{ color: 'var(--gold)' }}>{editing ? 'Redaguoti pakuotę' : 'Nauja pakuotė'}</p>
+        <Group title="Pagrindai">
+        <label className="block text-[13px]" style={{ color: 'var(--text-secondary)' }}>Pavadinimas
           <input className={inp} style={inpStyle} value={form.name} onChange={(e) => set('name', e.target.value)} /></label>
-        <label className="block text-xs" style={{ color: 'var(--text-muted)' }}>Aprašymas
+        <label className="block text-[13px]" style={{ color: 'var(--text-secondary)' }}>Aprašymas
           <input className={inp} style={inpStyle} value={form.description ?? ''} onChange={(e) => set('description', e.target.value)} /></label>
+        </Group>
+        <Group title="Kaina ir kiekis">
         <div className="grid grid-cols-3 gap-2">
-          <label className="block text-xs" style={{ color: 'var(--text-muted)' }}>Kaina
+          <label className="block text-[13px]" style={{ color: 'var(--text-secondary)' }}>Kaina
             <input type="number" className={inp} style={inpStyle} value={form.price_gold} onChange={(e) => set('price_gold', Number(e.target.value))} /></label>
-          <label className="block text-xs" style={{ color: 'var(--text-muted)' }}>Kortų sk.
+          <label className="block text-[13px]" style={{ color: 'var(--text-secondary)' }}>Kortų sk.
             <input type="number" className={inp} style={inpStyle} value={form.cards_per_pack} onChange={(e) => set('cards_per_pack', Number(e.target.value))} /></label>
-          <label className="block text-xs" style={{ color: 'var(--text-muted)' }}>Eilė
+          <label className="block text-[13px]" style={{ color: 'var(--text-secondary)' }}>Eilė
             <input type="number" className={inp} style={inpStyle} value={form.sort_order} onChange={(e) => set('sort_order', Number(e.target.value))} /></label>
         </div>
+        </Group>
+        <Group title="Paveikslėlis">
         <ShopImageUpload currentUrl={form.image_url} folder="packs" onUpload={(u) => set('image_url', u)} />
-        <label className="flex items-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
+        </Group>
+        <label className="flex items-center gap-2 text-[13px]" style={{ color: 'var(--text-primary)' }}>
           <input type="checkbox" checked={form.is_active} onChange={(e) => set('is_active', e.target.checked)} /> Aktyvi</label>
         <div className="flex gap-2 pt-1">
           <button className={btn} style={{ background: 'var(--gold)', color: '#0a0a0f' }} onClick={save}>Išsaugoti</button>
@@ -235,12 +286,13 @@ function PacksTab({ items, supabase, flash, reload }: { items: Pack[] } & Common
         <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>Pastaba: kortų retumo / frakcijų logika boosteriams nustatoma per DB (pack_factions). Čia keiti tik metaduomenis.</p>
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-2 lg:order-1">
+        <p className="text-[11px] uppercase" style={listLabel}>Visos pakuotės · {items.length}</p>
         {items.map((p) => (
           <div key={p.id} className="flex items-center gap-2 rounded-xl p-2.5" style={card}>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium truncate" style={{ color: 'var(--text-primary)' }}>{p.name}</p>
-              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>🪙 {p.price_gold} · {p.cards_per_pack} kortų {p.is_active ? '' : '· paslėpta'}</p>
+              <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Kaina {p.price_gold} · {p.cards_per_pack} kortų {p.is_active ? '' : '· paslėpta'}</p>
             </div>
             <button className={btn} style={{ background: 'var(--bg-elevated)', color: 'var(--text-secondary)' }} onClick={() => { setForm({ ...p, description: p.description ?? '', image_url: p.image_url ?? '' }); setEditing(true) }}>Redaguoti</button>
           </div>
@@ -378,32 +430,53 @@ function StarterTab({ decks, deckCards, factions, cards, supabase, flash, reload
 
   return (
     <div className="space-y-3">
+      {/* ── Esamos kaladės ── */}
+      <div className="rounded-xl p-4 space-y-3" style={card}>
+      <p className="text-base font-bold" style={{ color: 'var(--gold)' }}>1. Esamos starter kaladės · {decks.length}</p>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+        {decks.map((d) => {
+          const cnt = deckCards.filter((x) => x.starter_deck_id === d.id).reduce((a, b) => a + b.quantity, 0)
+          return (
+            <div key={d.id} className="flex items-center gap-2 rounded-xl p-2.5" style={card}>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium truncate" style={{ color: 'var(--text-primary)' }}>{d.name}</p>
+                <p className="text-xs" style={{ color: 'var(--text-muted)' }}>{cnt} kortų · 🪙 {d.price_gold} {d.is_active ? '' : '· paslėpta'}</p>
+              </div>
+              <button className={btn} style={{ background: 'var(--bg-elevated)', color: 'var(--text-secondary)' }} onClick={() => loadDeck(d)}>Redaguoti</button>
+              <button className={btn} style={{ background: 'rgba(239,68,68,0.1)', color: '#fca5a5' }} onClick={() => del(d.id)}>Trinti</button>
+            </div>
+          )
+        })}
+        {decks.length === 0 && <p className="text-sm" style={{ color: 'var(--text-muted)' }}>Starter kaladžių nėra.</p>}
+      </div>
+      </div>
       {/* ── Kaladės duomenys ── */}
       <div className="rounded-xl p-4 space-y-2.5" style={card}>
-        <p className="text-sm font-bold" style={{ color: 'var(--gold)' }}>{editing ? 'Redaguoti starter kaladę' : 'Nauja starter kaladė'}</p>
+        <p className="text-base font-bold" style={{ color: 'var(--gold)' }}>{editing ? '2. Redaguojama kaladė: duomenys' : '2. Nauja kaladė: duomenys'}</p>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-          <label className="block text-xs" style={{ color: 'var(--text-muted)' }}>Pavadinimas
+          <label className="block text-[13px]" style={{ color: 'var(--text-secondary)' }}>Pavadinimas
             <input className={inp} style={inpStyle} value={form.name} onChange={(e) => set('name', e.target.value)} /></label>
-          <label className="block text-xs" style={{ color: 'var(--text-muted)' }}>Aprašymas
+          <label className="block text-[13px]" style={{ color: 'var(--text-secondary)' }}>Aprašymas
             <input className={inp} style={inpStyle} value={form.description ?? ''} onChange={(e) => set('description', e.target.value)} /></label>
         </div>
         <div className="grid grid-cols-3 gap-2">
-          <label className="block text-xs" style={{ color: 'var(--text-muted)' }}>Frakcija
+          <label className="block text-[13px]" style={{ color: 'var(--text-secondary)' }}>Frakcija
             <select className={inp} style={inpStyle} value={form.faction_id ?? ''} onChange={(e) => set('faction_id', e.target.value ? Number(e.target.value) : null)}>
               <option value="">— bet kuri —</option>
               {factions.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
             </select></label>
-          <label className="block text-xs" style={{ color: 'var(--text-muted)' }}>Kaina
+          <label className="block text-[13px]" style={{ color: 'var(--text-secondary)' }}>Kaina
             <input type="number" className={inp} style={inpStyle} value={form.price_gold} onChange={(e) => set('price_gold', Number(e.target.value))} /></label>
-          <label className="block text-xs" style={{ color: 'var(--text-muted)' }}>Eilė
+          <label className="block text-[13px]" style={{ color: 'var(--text-secondary)' }}>Eilė
             <input type="number" className={inp} style={inpStyle} value={form.sort_order} onChange={(e) => set('sort_order', Number(e.target.value))} /></label>
         </div>
         <ShopImageUpload currentUrl={form.image_url} folder="starter" onUpload={(u) => set('image_url', u)} />
-        <label className="flex items-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
+        <label className="flex items-center gap-2 text-[13px]" style={{ color: 'var(--text-primary)' }}>
           <input type="checkbox" checked={form.is_active} onChange={(e) => set('is_active', e.target.checked)} /> Aktyvi</label>
       </div>
 
       {/* ── Kaladės kūrėjas: kairėje kortų fondas, dešinėje kaladė (kaip žaidime) ── */}
+      <p className="text-base font-bold" style={{ color: 'var(--gold)' }}>3. Kaladės kortos</p>
       <div className="grid gap-3" style={{ gridTemplateColumns: 'minmax(0,2.4fr) minmax(260px,1fr)' }}>
         <div className="rounded-xl p-3" style={card}>
           <div className="flex flex-wrap items-center gap-2 mb-2">
@@ -518,23 +591,6 @@ function StarterTab({ decks, deckCards, factions, cards, supabase, flash, reload
         </div>
       </div>
 
-      {/* ── Esamos kaladės ── */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-        {decks.map((d) => {
-          const cnt = deckCards.filter((x) => x.starter_deck_id === d.id).reduce((a, b) => a + b.quantity, 0)
-          return (
-            <div key={d.id} className="flex items-center gap-2 rounded-xl p-2.5" style={card}>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium truncate" style={{ color: 'var(--text-primary)' }}>{d.name}</p>
-                <p className="text-xs" style={{ color: 'var(--text-muted)' }}>{cnt} kortų · 🪙 {d.price_gold} {d.is_active ? '' : '· paslėpta'}</p>
-              </div>
-              <button className={btn} style={{ background: 'var(--bg-elevated)', color: 'var(--text-secondary)' }} onClick={() => loadDeck(d)}>Redaguoti</button>
-              <button className={btn} style={{ background: 'rgba(239,68,68,0.1)', color: '#fca5a5' }} onClick={() => del(d.id)}>✕</button>
-            </div>
-          )
-        })}
-        {decks.length === 0 && <p className="text-sm" style={{ color: 'var(--text-muted)' }}>Starter kaladžių nėra.</p>}
-      </div>
     </div>
   )
 }
@@ -578,34 +634,40 @@ function AvatarsTab({ items, supabase, flash, reload }: { items: Cosmetic[] } & 
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <div className="rounded-xl p-4 space-y-2.5" style={card}>
-        <p className="text-sm font-bold" style={{ color: 'var(--gold)' }}>{editing ? 'Redaguoti avatarą' : 'Naujas avataras'}</p>
-        <label className="block text-xs" style={{ color: 'var(--text-muted)' }}>ID (slug, pvz. av_nekronautas)
+    <div className="grid grid-cols-1 gap-4 items-start lg:grid-cols-[minmax(0,1.25fr)_minmax(340px,1fr)]">
+      <div className="rounded-xl p-4 space-y-3 lg:order-2" style={card}>
+        <p className="text-base font-bold" style={{ color: 'var(--gold)' }}>{editing ? 'Redaguoti avatarą' : 'Naujas avataras'}</p>
+        <Group title="Pagrindai">
+        <label className="block text-[13px]" style={{ color: 'var(--text-secondary)' }}>ID (slug, pvz. av_nekronautas)
           <input className={inp} style={{ ...inpStyle, opacity: editing ? 0.5 : 1 }} disabled={editing} value={form.id} onChange={(e) => set('id', e.target.value)} /></label>
-        <label className="block text-xs" style={{ color: 'var(--text-muted)' }}>Pavadinimas
+        <label className="block text-[13px]" style={{ color: 'var(--text-secondary)' }}>Pavadinimas
           <input className={inp} style={inpStyle} value={form.name} onChange={(e) => set('name', e.target.value)} /></label>
-        <label className="block text-xs" style={{ color: 'var(--text-muted)' }}>Aprašymas
+        <label className="block text-[13px]" style={{ color: 'var(--text-secondary)' }}>Aprašymas
           <input className={inp} style={inpStyle} value={form.description} onChange={(e) => set('description', e.target.value)} /></label>
+        </Group>
+        <Group title="Kaina ir būsena">
         <div className="grid grid-cols-3 gap-2">
-          <label className="block text-xs" style={{ color: 'var(--text-muted)' }}>Kaina (rubinai)
+          <label className="block text-[13px]" style={{ color: 'var(--text-secondary)' }}>Kaina (rubinai)
             <input type="number" min={0} className={inp} style={inpStyle} value={form.price_gold} onChange={(e) => set('price_gold', Number(e.target.value))} /></label>
-          <label className="block text-xs" style={{ color: 'var(--text-muted)' }}>Retumas
+          <label className="block text-[13px]" style={{ color: 'var(--text-secondary)' }}>Retumas
             <select className={inp} style={inpStyle} value={form.rarity} onChange={(e) => set('rarity', e.target.value)}>
               <option value="common">common</option><option value="rare">rare</option><option value="epic">epic</option><option value="legendary">legendary</option></select></label>
-          <label className="block text-xs" style={{ color: 'var(--text-muted)' }}>Būsena
+          <label className="block text-[13px]" style={{ color: 'var(--text-secondary)' }}>Būsena
             <select className={inp} style={inpStyle} value={form.status} onChange={(e) => set('status', e.target.value)}>
               <option value="active">active</option><option value="hidden">hidden</option><option value="draft">draft</option></select></label>
         </div>
-        <label className="block text-xs" style={{ color: 'var(--text-muted)' }}>Portretas (kvadratinis)</label>
+        </Group>
+        <Group title="Portretas">
+        <label className="block text-[13px]" style={{ color: 'var(--text-secondary)' }}>Portretas (kvadratinis)</label>
         <ShopImageUpload currentUrl={form.image_url} folder="avatars" onUpload={(u) => set('image_url', u)} />
         <div className="grid grid-cols-2 gap-2">
-          <label className="block text-xs" style={{ color: 'var(--text-muted)' }}>Emoji (fallback)
+          <label className="block text-[13px]" style={{ color: 'var(--text-secondary)' }}>Emoji (fallback)
             <input className={inp} style={inpStyle} value={form.emoji} onChange={(e) => set('emoji', e.target.value)} /></label>
-          <label className="block text-xs" style={{ color: 'var(--text-muted)' }}>Eilė
+          <label className="block text-[13px]" style={{ color: 'var(--text-secondary)' }}>Eilė
             <input type="number" className={inp} style={inpStyle} value={form.sort_order} onChange={(e) => set('sort_order', Number(e.target.value))} /></label>
         </div>
-        <label className="flex items-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
+        </Group>
+        <label className="flex items-center gap-2 text-[13px]" style={{ color: 'var(--text-primary)' }}>
           <input type="checkbox" checked={form.owned_by_default} onChange={(e) => set('owned_by_default', e.target.checked)} /> Turimas pagal nutylėjimą (nemokamas)</label>
         <div className="flex gap-2 pt-1">
           <button className={btn} style={{ background: 'var(--gold)', color: '#0a0a0f' }} onClick={save}>Išsaugoti</button>
@@ -616,7 +678,8 @@ function AvatarsTab({ items, supabase, flash, reload }: { items: Cosmetic[] } & 
         {editing && (form.image_url || form.emoji) && <AdminAvatarFit avatarId={form.id} imageUrl={form.image_url} supabase={supabase} flash={flash} />}
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-2 lg:order-1">
+        <p className="text-[11px] uppercase" style={listLabel}>Visi avatarai · {items.length}</p>
         {items.map((c: any) => (
           <div key={c.id} className="flex items-center gap-2 rounded-xl p-2.5" style={card}>
             <div className="w-10 h-10 rounded-full overflow-hidden flex items-center justify-center shrink-0" style={{ background: '#0a0810', border: '1px solid rgba(240,180,41,0.4)' }}>
@@ -626,11 +689,11 @@ function AvatarsTab({ items, supabase, flash, reload }: { items: Cosmetic[] } & 
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium truncate" style={{ color: 'var(--text-primary)' }}>{c.name} <span className="text-xs" style={{ color: 'var(--text-muted)' }}>· {c.rarity ?? 'common'}</span></p>
-              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>💎 {c.price_gold} · {c.status ?? (c.is_active ? 'active' : 'hidden')}{c.owned_by_default ? ' · nemokamas' : ''}</p>
+              <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{c.price_gold} rub. · {c.status ?? (c.is_active ? 'active' : 'hidden')}{c.owned_by_default ? ' · nemokamas' : ''}</p>
             </div>
             <button className={btn} style={{ background: 'var(--bg-elevated)', color: 'var(--text-secondary)' }}
               onClick={() => { setForm({ id: c.id, name: c.name, description: c.description ?? '', price_gold: c.price_gold, rarity: c.rarity ?? 'common', status: c.status ?? (c.is_active ? 'active' : 'hidden'), owned_by_default: !!c.owned_by_default, image_url: c.image_url ?? '', emoji: c.emoji ?? '', sort_order: c.sort_order }); setEditing(true) }}>Redaguoti</button>
-            <button className={btn} style={{ background: 'rgba(239,68,68,0.1)', color: '#fca5a5' }} onClick={() => del(c.id)}>✕</button>
+            <button className={btn} style={{ background: 'rgba(239,68,68,0.1)', color: '#fca5a5' }} onClick={() => del(c.id)}>Trinti</button>
           </div>
         ))}
         {items.length === 0 && <p className="text-sm" style={{ color: 'var(--text-muted)' }}>Avatarų nėra.</p>}
@@ -686,7 +749,7 @@ function AdminAvatarAudio({ avatarId, supabase, flash }: { avatarId: string; sup
                 <audio src={r.file_url} controls preload="none" style={{ height: 26, flex: 1, minWidth: 0 }} />
                 <input type="number" min={1} value={r.weight} onChange={(e) => patch(r.id, { weight: Math.max(1, Number(e.target.value)) })} title="Svoris (random)" className="w-12 px-1 py-0.5 rounded text-[11px]" style={inpStyle} />
                 <label className="text-[10px] flex items-center gap-1" style={{ color: 'var(--text-muted)' }}><input type="checkbox" checked={r.enabled} onChange={(e) => patch(r.id, { enabled: e.target.checked })} />on</label>
-                <button className="text-[11px] px-1.5 py-0.5 rounded" style={{ background: 'rgba(239,68,68,0.12)', color: '#fca5a5' }} onClick={() => remove(r.id)}>✕</button>
+                <button className="text-[11px] px-1.5 py-0.5 rounded" style={{ background: 'rgba(239,68,68,0.12)', color: '#fca5a5' }} onClick={() => remove(r.id)}>Trinti</button>
               </div>
             ))}
           </div>
@@ -836,7 +899,7 @@ function AdminAvatarFit({ avatarId, imageUrl, supabase, flash }: { avatarId: str
             <div key={e.key} className="rounded-lg p-2 space-y-1" style={{ background: 'var(--bg-elevated)' }}>
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold" style={{ color: 'var(--text-primary)' }}>{e.label}</span>
-                {emotions[e.key] && <button className="text-[10px] px-1.5 py-0.5 rounded" style={{ background: 'rgba(239,68,68,0.12)', color: '#fca5a5' }} onClick={() => void saveEmotion(e.key, null)}>✕</button>}
+                {emotions[e.key] && <button className="text-[10px] px-1.5 py-0.5 rounded" style={{ background: 'rgba(239,68,68,0.12)', color: '#fca5a5' }} onClick={() => void saveEmotion(e.key, null)}>Trinti</button>}
               </div>
               <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{e.hint}</p>
               <ShopImageUpload currentUrl={emotions[e.key] ?? null} folder="avatars/emotions" onUpload={(u) => void saveEmotion(e.key, u)} />
