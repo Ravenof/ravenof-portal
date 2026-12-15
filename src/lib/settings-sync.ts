@@ -1,6 +1,7 @@
 // ── Nustatymų sinchronizavimas su DB (per vartotoją, kad išliktų kitur) ───────
 import { createClient } from '@/lib/supabase/client'
-import { getSettings, hydrateSettings, type DigitalSettings } from '@/lib/settings'
+import { getSettings, hydrateSettings, getVoiceLocale, setVoiceLocale, type DigitalSettings } from '@/lib/settings'
+import { subscribeExplicitLocale } from '@/lib/i18n/core'
 
 /** Užkrauna vartotojo nustatymus iš profilio ir pritaiko (jei prisijungęs). */
 export async function loadDigitalSettings(): Promise<void> {
@@ -26,4 +27,12 @@ export function saveDigitalSettings(): void {
       await supabase.rpc('rvn_save_digital_settings', { p_settings: getSettings() as unknown as Record<string, unknown> })
     } catch { /* tyliai */ }
   }, 600)
+}
+
+// 862: žaidėjui pakeitus UI kalbą, balsų kalba grįžta į 'auto' (seka UI kalbą),
+// kitaip anksčiau pasirinkta LT/EN likdavo ir balsai „nepersijungdavo".
+if (typeof window !== 'undefined') {
+  subscribeExplicitLocale(() => {
+    if (getVoiceLocale() !== 'auto') { setVoiceLocale('auto'); saveDigitalSettings() }
+  })
 }

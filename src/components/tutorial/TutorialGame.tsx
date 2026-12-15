@@ -76,7 +76,7 @@ import { getCachedVideoUrl, preloadAvatarVideos } from '@/lib/game/avatarVideoCa
 import { getCosmetics, getAvatarAudio, getAvatarFrame } from '@/lib/cosmetics'
 import { setAvatarAudioMap, resetAvatarAudio, playAvatarAudio, stopAvatarAudio, playAvatarSequence, markAvatarAudioFired, isAvatarVoiceBusy, playAvatarClip, avatarClipVariants } from '@/lib/game/avatarAudio'
 import { startBattleMusic, startMenuMusic } from '@/lib/game/musicManager'
-import { isSummonFxEnabled, isSummonCinematicsEnabled, isChampionSkillCinematicsEnabled, isSceneFxEnabled, isReducedMotionEnabled } from '@/lib/settings'
+import { isSummonFxEnabled, isSummonCinematicsEnabled, isChampionSkillCinematicsEnabled, isSceneFxEnabled, isReducedMotionEnabled, subscribeSettings } from '@/lib/settings'
 import { avatarFxFor, packVoiceMap, packDialogue, EMOTE_KEYS, EMOTE_DEF, isEmoteKey, avatarLine, avatarLineCount, avatarPackName, type EmoteKey } from '@/lib/game/avatarPacks'
 import type { AvatarAudioEvent } from '@/lib/cosmetics'
 import { fetchVoOverrides, applyVoOverrides } from '@/lib/game/avatarVoOverrides'
@@ -111,7 +111,7 @@ import { ZmkSpecial, ZmkReshuffleFlash, type ZmkSpecialKind } from '@/components
 import { reportMatchStats } from '@/lib/progression/client'
 import { ReactionChainLayer, type ReactionChainHandle, type ReactionChainVariant } from './ReactionChainLayer'
 import { DECKS_VISIBLE_OR } from '@/lib/game/hiddenFactions'
-import { getLocale } from '@/lib/i18n/core'
+import { getLocale, subscribe as subscribeLocale } from '@/lib/i18n/core'
 import { tContent } from '@/lib/i18n/content'
 
 export type PvPNet = { isHost: boolean; mySide: Side; matchId: string; opponentId?: string; resume?: boolean; /** server-authoritative: abu klientai – „svečiai“ prie apps/server (žr. lib/pvp/serverChannel) */ server?: boolean
@@ -1381,6 +1381,28 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
     return () => { alive = false; stopAvatarAudio() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [net?.opponentId])
+  // 862: balsų kalba (UI kalba arba nustatymas) – pasikeitus kovos metu, balsai persijungia iškart
+  const [voiceLoc, setVoiceLoc] = useState(() => voiceLocale())
+  useEffect(() => {
+    const upd = () => setVoiceLoc(voiceLocale())
+    const u1 = subscribeLocale(upd), u2 = subscribeSettings(upd)
+    return () => { u1(); u2() }
+  }, [])
+  // 862: pasikeitus balsų kalbai kovos metu – perskaičiuojam avatarų balsų žemėlapį
+  const voiceLocSeenRef = useRef(voiceLoc)
+  useEffect(() => {
+    if (voiceLocSeenRef.current === voiceLoc) return
+    voiceLocSeenRef.current = voiceLoc
+    const ids = [youAvIdRef.current, enemyAvIdRef.current]
+    if (!ids[0] && !ids[1]) return
+    let alive = true
+    ;(async () => {
+      const [map, , voFix] = await Promise.all([getAvatarAudio(ids), loadVoices('avatar', ids), fetchVoOverrides(ids, voiceLoc)])
+      if (!alive) return
+      setAvatarAudioMap({ ...avatarMapFor(ids, map), ...applyVoOverrides(packVoiceMap(ids, voiceLoc), voFix) })
+    })()
+    return () => { alive = false }
+  }, [voiceLoc])
   // fightStart: dabartinio ėjimo savininkas pirmas
   useEffect(() => {
     if (!game || fightStartedRef.current || !youAvIdRef.current) return
@@ -1638,7 +1660,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
   useEffect(() => {
     const ids = [...(deckCards ?? []), ...(oppCards ?? [])].map((c) => c.id)
     if (ids.length) void loadVoices('card', ids)
-  }, [deckCards, oppCards])
+  }, [deckCards, oppCards, voiceLoc])
 
   const step: TutStep | null = stepIdx < GUIDED_STEPS.length ? GUIDED_STEPS[stepIdx] : null
   const activeTip: TipKey | null = !step && tipQueue.length > 0 ? tipQueue[0] : null

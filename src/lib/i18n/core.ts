@@ -35,6 +35,7 @@ export function __resetFallbacks(): void { fallbacks.clear() }
 let _locale: SupportedLocale | null = null
 let _explicitThisSession = false
 const listeners = new Set<() => void>()
+const explicitListeners = new Set<(locale: SupportedLocale) => void>()   // tik kai žaidėjas pats pakeičia kalbą
 
 // ── Skaitymas iš persistencijos (sinchroniškai, prieš pirmą render) ──────────
 function readPersisted(): SupportedLocale | null {
@@ -93,6 +94,7 @@ export function setLocale(locale: SupportedLocale, opts?: { explicit?: boolean; 
   if (typeof document !== 'undefined') document.documentElement.lang = locale
   if (opts?.syncProfile !== false && explicit) void persistToProfile(locale)
   listeners.forEach((fn) => { try { fn() } catch { /* ignore */ } })
+  if (explicit) explicitListeners.forEach((fn) => { try { fn(locale) } catch { /* ignore */ } })
 }
 
 /** Po prisijungimo: taiko profilio kalbą, jei šioje sesijoje nebuvo aiškaus pasirinkimo. */
@@ -113,6 +115,12 @@ export async function loadProfileLocale(): Promise<void> {
     const { data } = await supabase.from('profiles').select('preferred_locale').eq('id', user.id).maybeSingle()
     applyProfileLocale((data as { preferred_locale?: string } | null)?.preferred_locale)
   } catch { /* tyliai */ }
+}
+
+/** Iškviečiama tik kai žaidėjas pats pakeičia UI kalbą (ne po prisijungimo / profilio). */
+export function subscribeExplicitLocale(fn: (locale: SupportedLocale) => void): () => void {
+  explicitListeners.add(fn)
+  return () => { explicitListeners.delete(fn) }
 }
 
 export function subscribe(fn: () => void): () => void {
