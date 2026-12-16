@@ -57,9 +57,9 @@ const d2 = Object.entries(dup).filter(([, v]) => v.length > 1); if (d2.length) c
 if (!DO) { console.log('\nTai tik patikra. Įkelti: node scripts/ikelti-kortu-balsus.mjs --ikelti'); process.exit(0) }
 
 let ok = 0
-for (const k of new Set(rows.map((r) => r.card.id + "|" + r.e.kalba))) { const [id, loc] = k.split("|"); await sb.from("localized_audio").delete().eq("owner_type", "card").eq("owner_id", id).eq("locale", loc).eq("trigger", "summon").like("url", "%/voice/el-%") }
+for (const k of new Set(rows.map((r) => r.card.id + "|" + r.e.kalba))) { const [id, loc] = k.split("|"); await sb.from("localized_audio").delete().eq("owner_type", "card").eq("owner_id", id).eq("locale", loc).eq("trigger", "summon").like("url", "%/voice/el%") }
 for (const { e, file, card } of rows) {
-  const p = `cards/${card.card_number || card.id}/voice/el-${e.kalba}-${path.basename(file)}`.replace(/[^A-Za-z0-9/._-]/g, '_')
+  const p = `cards/${card.card_number || card.id}/voice/el2-${e.kalba}-${path.basename(file)}`.replace(/[^A-Za-z0-9/._-]/g, '_')
   const buf = fs.readFileSync(path.join(BASE, file))
   const up = await sb.storage.from('card-audio').upload(p, buf, { contentType: 'audio/mpeg', upsert: true, cacheControl: '31536000' })
   if (up.error) { console.log('KLAIDA upload', p, up.error.message); continue }
