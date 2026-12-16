@@ -88,5 +88,28 @@
   "newOnlyShort": "Naujos ({{count}})",
   "markAllSeen": "Pažymėti visas kaip matytas",
   "disenchantConfirmCta": "PATVIRTINTI IŠARDYMĄ",
-  "disenchantWarn": "Tai ne dublikatas – liks {{left}}/{{limit}} kopijų. Kaladės su šia korta gali tapti nepilnos. Spausk dar kartą, kad patvirtintum."
+  "disenchantWarn": "Tai ne dublikatas – liks {{left}}/{{limit}} kopijų. Kaladės su šia korta gali tapti nepilnos. Spausk dar kartą, kad patvirtintum.",
+  "finish": {
+    "title": "Kortos efektas",
+    "none": "Paprasta",
+    "name": {
+      "silver": "Sidabrinė",
+      "gold": "Auksinė",
+      "reverse": "Reverse holo",
+      "holo": "Holo",
+      "prism": "Prizminė"
+    },
+    "applyCta": "+ {{name}} (rinkinių: {{n}})",
+    "confirmCta": "Patvirtinti: {{name}}",
+    "confirmWarn": "Rinkinys bus sunaudotas, o efektas šiai kortai atrakintas visam laikui. Spausk dar kartą, kad patvirtintum.",
+    "hint": "Efektą gali ištraukti iš boosterio arba uždėti rinkiniu iš parduotuvės (skiltis „Kortų efektai\").",
+    "err": {
+      "no_kit": "Neturi šio rinkinio.",
+      "already_owned": "Šį efektą šiai kortai jau turi.",
+      "rarity_too_low": "Efektus galima dėti tik ant Unikalių ir retesnių kortų.",
+      "card_not_owned": "Šios kortos neturi.",
+      "not_owned": "Šio efekto šiai kortai neturi.",
+      "generic": "Nepavyko. Bandyk dar kartą."
+    }
+  }
 }

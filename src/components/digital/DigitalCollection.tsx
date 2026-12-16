@@ -17,6 +17,7 @@ import { useT, useContent, useGameContent } from '@/lib/i18n/react'
 import { getActivePacks, getPackInventory, markCollectionSeen, type Pack } from '@/lib/economy'
 import { requestOpenStore, emitWalletChanged } from '@/lib/digital/native'
 import { GameCard } from '@/components/ui/GameCard'
+import { CardFinishFor } from '@/components/ui/CardFinishLayer'
 import { PackOpen } from './PackOpen'
 import { PackChooser } from './PackChooser'
 import { SmartImg } from '@/components/ui/SmartImg'
@@ -538,6 +539,7 @@ function RavenofCardCell({ c, onClick, notOwnedLabel, isNew, newLabel, desk = fa
             : <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 px-1 text-center" style={{ background: 'linear-gradient(160deg,#1a1325,#0a0810)', filter: owned ? undefined : 'grayscale(1) brightness(0.7)' }}>
                 <span className="text-xl">🎴</span><span style={{ fontSize: desk ? 13 : 9, lineHeight: 1.1, color: '#fff' }}>{c.name}</span>
               </span>}
+          <CardFinishFor cardId={c.id} show={owned} />
           {isNew && (
             <span className="absolute" style={{ top: desk ? 8 : 4, left: desk ? 8 : 4, zIndex: 2, font: desk ? '800 12px var(--ravenof-font-display)' : '800 8px var(--ravenof-font-display)', letterSpacing: 0.8, textTransform: 'uppercase', color: '#1a1206', background: 'linear-gradient(135deg,#ffe9a8,#f0b429)', padding: desk ? '3px 8px' : '2px 5px', borderRadius: 3, boxShadow: '0 2px 8px rgba(240,180,41,.55)' }}>{newLabel}</span>
           )}

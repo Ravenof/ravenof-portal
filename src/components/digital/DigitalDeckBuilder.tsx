@@ -22,6 +22,8 @@ import { useFeatureLock } from '@/lib/digital/unlocks'
 import type { CardWithRelations, Faction, CollectionMap, DeckVisibility } from '@/types'
 import { SmartImg } from '@/components/ui/SmartImg'
 import { GameCard } from '@/components/ui/GameCard'
+import { CardFinishFor } from '@/components/ui/CardFinishLayer'
+import { CardFinishPicker } from './CardFinishPicker'
 import { useT, useContent, useCardI18n } from '@/lib/i18n/react'
 import { useDesktopUi } from './ui/useDesktopUi'
 import { DT, deskGrid } from './ui/deskTokens'
@@ -770,6 +772,7 @@ function AlbumTile({ c, owned, deckQty, dragging, dragProps, onAdd, onPreview, o
               : <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 px-1 text-center" style={{ background: 'linear-gradient(160deg,#1a1325,#0a0810)', filter: has ? undefined : 'grayscale(1) brightness(0.7)' }}>
                   <span className="text-xl">🎴</span><span style={{ fontSize: desktop ? 12 : 9, lineHeight: 1.1, color: '#fff' }}>{c.name}</span>
                 </span>}
+            <CardFinishFor cardId={c.id} show={has} />
             {/* kaina (viršuje kairėje) */}
             <span className="absolute flex items-center justify-center rounded-full tabular-nums" style={{ top: 4, left: 4, zIndex: 2, width: desktop ? 24 : 18, height: desktop ? 24 : 18, fontSize: desktop ? 12 : 9.5, fontWeight: 800, background: `rgba(${GOLD},0.95)`, color: '#1a0f04', boxShadow: '0 1px 4px rgba(0,0,0,.6)' }}>{c.gold_cost}</span>
             {/* kiek kaladėje (viršuje dešinėje) */}
@@ -851,6 +854,7 @@ function BuilderPreview({ c, owned, deckQty, onAdd, onClose, desktop = false }: 
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src={c.image_url} alt={c.name} onError={() => setBad(true)} draggable={false} className={`absolute inset-0 w-full h-full ${desktop ? 'object-contain' : 'object-cover'}`} style={{ filter: owned > 0 ? undefined : 'grayscale(1) brightness(0.6)' }} />
             : <div className="absolute inset-0 flex items-center justify-center text-5xl">🎴</div>}
+          <CardFinishFor cardId={c.id} mode="full" show={owned > 0} />
           {owned <= 0 && <span className="absolute inset-0 flex items-center justify-center"><Lock className="w-9 h-9" style={{ color: 'rgba(255,255,255,0.75)' }} /></span>}
         </div>
         <div className={`flex-1 min-w-0 flex flex-col overflow-y-auto ${desktop ? 'p-6 gap-3' : 'p-4 gap-2'}`} style={desktop ? { paddingRight: 56 } : undefined}>
@@ -862,6 +866,7 @@ function BuilderPreview({ c, owned, deckQty, onAdd, onClose, desktop = false }: 
             <span>🪙 {c.gold_cost}</span>{c.attack != null && <span>⚔️ {c.attack}</span>}{c.health != null && <span>❤️ {c.health}</span>}{c.faction?.name && <span>· {c.faction.name}</span>}{c.card_type?.name && <span>· {c.card_type.name}</span>}
           </div>
           {(c.effect_text || c.description) && <p className={desktop ? 'leading-snug' : 'text-xs leading-snug'} style={{ fontSize: desktop ? DT.fs.body : undefined, color: 'var(--ravenof-text-secondary)' }}>{c.effect_text || c.description}</p>}
+          <CardFinishPicker cardId={c.id} rarity={c.rarity?.name} owned={owned} desktop={desktop} />
           <p className={desktop ? 'font-semibold mt-auto' : 'text-[11px] font-semibold mt-auto'} style={{ fontSize: desktop ? DT.fs.help : undefined, color: owned > 0 ? '#7fbf82' : '#c65563' }}>{owned > 0 ? t('deckBuilder.ownedInDeck', { owned, qty: deckQty, max: Math.min(limit, owned) }) : t('deckBuilder.notOwnedYet')}</p>
           <button onClick={() => { onAdd() }} disabled={addDisabled} className="w-full px-4 rounded-xl text-sm font-bold disabled:opacity-40" style={{ minHeight: desktop ? DT.cta : 42, background: 'rgba(79,158,82,0.18)', border: '1px solid rgba(79,158,82,0.5)', color: '#7fbf82', fontFamily: 'var(--rvn-font-display)' }}>{t('deckBuilder.addToDeck')}</button>
         </div>

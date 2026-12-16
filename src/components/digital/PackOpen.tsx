@@ -10,6 +10,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { animate, motion, useMotionValue, useTransform, type MotionValue } from 'framer-motion'
 import { openPack, type OpenedCard } from '@/lib/economy'
+import { CardFinishLayer } from '@/components/ui/CardFinishLayer'
+import { FINISH_COLOR, finishNameKey } from '@/lib/cardFinish'
 import { reportQuestEvent } from '@/lib/gamification/quests'
 import { rarityColor, rarityLevel } from '@/lib/digital/rarity'
 import { playUiClick, playSuccess, playCardFlip, playDiscovery, playCardPick, playImpact } from '@/lib/ui-sound'
@@ -199,7 +201,7 @@ function PackArt({ packImage, packName, bad, onBad, offsetY = 0, showName, shimm
   )
 }
 
-function CardArt({ card }: { card: OpenedCard }) {
+function CardArt({ card, fx = 'lite' }: { card: OpenedCard; fx?: 'lite' | 'full' }) {
   const [bad, setBad] = useState(false)
   const cx = useCardI18n()
   const col = rarityColor(card.rarity)
@@ -207,7 +209,10 @@ function CardArt({ card }: { card: OpenedCard }) {
   const cardName = cx.name(card.id, card.name)
   if (cardImg && !bad) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={cardImg} alt={cardName} onError={() => setBad(true)} className="absolute inset-0 w-full h-full object-cover" draggable={false} />
+    return (<>
+      <img src={cardImg} alt={cardName} onError={() => setBad(true)} className="absolute inset-0 w-full h-full object-cover" draggable={false} />
+      {card.finish && <CardFinishLayer finish={card.finish} mode={fx} seed={card.id} />}
+    </>)
   }
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 px-2 text-center" style={{ background: 'linear-gradient(160deg, #1a1325, #0a0810)' }}>
@@ -229,6 +234,23 @@ function NewBadge({ label, small }: { label: string; small?: boolean }) {
       boxShadow: '0 2px 8px rgba(240,180,41,.6), 0 0 0 1px rgba(255,255,255,.35) inset',
       textTransform: 'uppercase',
     }}>{label}</span>
+  )
+}
+
+/** Kortos efekto ženklas (AUKSINĖ / HOLO…) – viršuje dešinėje; dublikatui rodo gautą esenciją. */
+function FinishBadge({ card, small }: { card: OpenedCard; small?: boolean }) {
+  const t = useT()
+  if (!card.finish) return null
+  const col = FINISH_COLOR[card.finish]
+  return (
+    <span className="absolute pointer-events-none" style={{
+      top: small ? 4 : 6, right: small ? 4 : 6, zIndex: 4,
+      font: `800 ${small ? 7.5 : 10}px var(--ravenof-font-display)`, letterSpacing: small ? 0.6 : 1.2,
+      color: '#0b0910', background: `linear-gradient(135deg,#ffffff,${col})`,
+      padding: small ? '2px 5px' : '3px 8px', borderRadius: 3,
+      boxShadow: `0 2px 10px ${col}99, 0 0 0 1px rgba(255,255,255,.5) inset`,
+      textTransform: 'uppercase', whiteSpace: 'nowrap',
+    }}>✦ {t(finishNameKey(card.finish))}{card.finishDup && card.finishEssence ? ` · +${card.finishEssence} ◈` : ''}</span>
   )
 }
 
@@ -589,8 +611,9 @@ export function PackOpen({ packId, packName, packImage, onClose, onOpened }: {
               <div className="absolute inset-0" style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}><CardBack /></div>
               {/* veidas */}
               <div className="absolute inset-0 rounded-[10px] overflow-hidden" style={{ backfaceVisibility: 'hidden', border: `${2 + Math.min(2, L)}px solid ${col}`, boxShadow: `0 0 ${18 + L * 10}px ${col}${L >= 2 ? 'cc' : '88'}` }}>
-                <CardArt card={current} />
+                <CardArt card={current} fx="full" />
                 {current.isNew && <NewBadge label={t('collection.pack.newBadge')} />}
+                <FinishBadge card={current} />
                 <div className="absolute bottom-0 left-0 right-0 px-2 py-1.5 text-center" style={{ background: 'linear-gradient(to top, rgba(0,0,0,.92), rgba(0,0,0,.4) 70%, transparent)' }}>
                   <p className="text-[12px] font-bold leading-tight truncate" style={{ color: '#fff' }}>{cx.name(current.id, current.name)}</p>
                   <p className="text-[8.5px] font-bold uppercase" style={{ color: col, letterSpacing: 2 }}>{current.rarity ?? ''}</p>
@@ -640,6 +663,7 @@ function CarouselCard({ c, i, n, rot, radius, onTap, newLabel }: {
         style={{ aspectRatio: '2.5 / 3.5', border: `2px solid ${cc}`, boxShadow: `0 10px 26px rgba(0,0,0,0.6), 0 0 14px ${cc}55` }}>
         <CardArt card={c} />
         {c.isNew && <NewBadge label={newLabel} small />}
+        <FinishBadge card={c} small />
       </button>
     </motion.div>
   )
@@ -716,8 +740,9 @@ function CardCarousel({ cards, onClose }: { cards: OpenedCard[]; onClose: () => 
         <div className="fixed inset-0 z-[190] flex items-center justify-center p-6" style={{ background: 'rgba(4,3,8,0.88)' }} onClick={() => setZoom(null)}>
           <motion.div initial={{ scale: 0.55, opacity: 0.4 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 22 }}
             className="relative rounded-lg overflow-hidden" style={{ width: 'min(300px, 74vw, 60vh)', aspectRatio: '2.5 / 3.5', border: `3px solid ${rarityColor(cards[zoom].rarity)}`, boxShadow: `0 0 34px ${rarityColor(cards[zoom].rarity)}aa` }}>
-            <CardArt card={cards[zoom]} />
+            <CardArt card={cards[zoom]} fx="full" />
             {cards[zoom].isNew && <NewBadge label={t('collection.pack.newBadge')} />}
+            <FinishBadge card={cards[zoom]} />
             <div className="absolute bottom-0 left-0 right-0 px-2 py-1.5 text-center" style={{ background: 'rgba(0,0,0,0.8)' }}>
               <p className="text-[13px] leading-tight" style={{ color: '#fff' }}>{cx.name(cards[zoom].id, cards[zoom].name)}</p>
               <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: rarityColor(cards[zoom].rarity) }}>{cards[zoom].rarity ?? ''}</p>

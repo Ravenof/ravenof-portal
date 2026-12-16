@@ -29,6 +29,9 @@ import { DT } from '@/components/digital/ui/deskTokens'
 import { useDialogFocus } from '@/components/digital/ui/DeskKit'
 import { X } from 'lucide-react'
 import { PackOpenFlow } from './PackChooser'
+import { CardFinishLayer } from '@/components/ui/CardFinishLayer'
+import { isCardFinish, useCardFinishStore, type CardFinish } from '@/lib/cardFinish'
+import { DEFAULT_CARD_BACK_SRC } from '@/lib/digital/cosmeticsStore'
 import { RubyPacks } from './shop/RubyPacks'
 import { AvatarPackStage, AvatarPackControls, AVATAR_PREVIEW_IDLE, isAvatarPack, type AvatarPreviewState } from './shop/AvatarPackPreview'
 
@@ -132,6 +135,7 @@ export function ShopModal({ onClose, onPurchased }: { onClose: () => void; onPur
       const got = r.quantity ?? n
       flash(got > 1 ? t('shop.purchasedN', { name: shopName(it), count: got }) : t('shop.purchased', { name: shopName(it) }))
       onPurchased?.(); refresh()
+      if (it.itemType === 'card_finish_kit') void useCardFinishStore.getState().load(true)   // naujas rinkinys iškart matomas kortos peržiūroje
     }
     else if (r && 'error' in r) flash(PURCHASE_ERR_KEY[r.error] ? t(PURCHASE_ERR_KEY[r.error]) : t('shop.buyFailed'), true)
     setBusy(false)
@@ -192,6 +196,19 @@ export function ShopModal({ onClose, onPurchased }: { onClose: () => void; onPur
     const pid = (it.payload[0] as { item_id?: string } | undefined)?.item_id
     return pid ?? null
   }
+  const finishKits = useCardFinishStore((st) => st.kits)
+  useEffect(() => { void useCardFinishStore.getState().load() }, [])
+  // Kortų efektų rinkiniai: vizualas = numatytoji nugarėlė + pats efektas (kodu, be paveikslėlių)
+  const kitFinishOf = (it: ShopItem): CardFinish | null => {
+    if (it.itemType !== 'card_finish_kit') return null
+    const pid = (it.payload[0] as { item_id?: string } | undefined)?.item_id
+    return isCardFinish(pid) ? pid : null
+  }
+  const kitArt = (f: CardFinish, mode: 'lite' | 'full') => (
+    <span className="absolute inset-0 overflow-hidden" style={{ background: `#0d0a14 url('${DEFAULT_CARD_BACK_SRC}') center / cover no-repeat` }}>
+      <CardFinishLayer finish={f} mode={mode} seed={f} />
+    </span>
+  )
   const visOf = (it: ShopItem) => { const id = cosIdOf(it); return id ? cosVis[id] ?? null : null }
   const packImgOf = (it: ShopItem): string | null => {
     if (it.itemType !== 'pack') return null
@@ -299,6 +316,8 @@ export function ShopModal({ onClose, onPurchased }: { onClose: () => void; onPur
     if (selShop) {
       name = shopName(selShop); sub = shopDesc(selShop)
       heroSrc = packImgOf(selShop) ?? visOf(selShop)?.imageUrl ?? null
+      const selKit = kitFinishOf(selShop)
+      if (selKit) heroNode = kitArt(selKit, 'full')
       const avId = selShop.itemType === 'player_avatar' ? cosIdOf(selShop) : null
       const avPack = avId && isAvatarPack(avId) ? avId : null
       const avEmo = avPack ? cosStore.items.find((c) => c.id === avPack)?.emotions ?? null : null
@@ -310,10 +329,16 @@ export function ShopModal({ onClose, onPurchased }: { onClose: () => void; onPur
             {sectionTitle(t('shop.detail.contents'))}
             <div className="flex flex-col" style={{ gap: 4 }}>
               {selShop.payload.map((pl, pi) => (
-                <span key={pi} className="px-2 py-1" style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid var(--ravenof-border-hairline)', padding: D ? '8px 12px' : undefined }}><RewardChip it={pl} size={f(15, 20)} textSize={f(10.5, 15)} /></span>
+                <span key={pi} className="px-2 py-1" style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid var(--ravenof-border-hairline)', padding: D ? '8px 12px' : undefined }}>{selShop.itemType === 'card_finish_kit' ? <span style={{ font: `500 ${f(10.5, 15)}px var(--ravenof-font-body)`, color: 'var(--ravenof-text-primary)' }}>{t('shop.finishKit.contents')}</span> : <RewardChip it={pl} size={f(15, 20)} textSize={f(10.5, 15)} />}</span>
               ))}
             </div>
           </div>
+          {selShop.itemType === 'card_finish_kit' && (
+            <p style={{ margin: '12px 0 0', font: `400 ${f(10.5, 14)}px var(--ravenof-font-body)`, color: 'var(--ravenof-text-secondary)', lineHeight: 1.6 }}>
+              {t('shop.finishKit.howTo')}{' '}
+              <strong style={{ color: 'var(--ravenof-text-primary)' }}>{t('shop.finishKit.have', { n: finishKits[kitFinishOf(selShop) ?? 'silver'] ?? 0 })}</strong>
+            </p>
+          )}
           {selShop.itemType === 'pack' && (
             <div style={{ marginTop: 12 }}>
               {sectionTitle(t('shop.detail.packRules'))}
@@ -441,7 +466,7 @@ export function ShopModal({ onClose, onPurchased }: { onClose: () => void; onPur
       || (selDeal && !selDeal.bought && bal.silver < selDeal.priceGold)
       || (selStarter && !selStarter.claimed && selStarter.priceGold > 0 && bal.silver < selStarter.priceGold))
 
-    if (selShop && heroNode) {
+    if (selShop && heroNode && selShop.itemType === 'player_avatar') {
       const avId2 = cosIdOf(selShop) as string
       details = <>{details}<AvatarPackControls id={avId2} base={heroSrc} emotions={cosStore.items.find((c) => c.id === avId2)?.emotions ?? null} onState={setAvPv} desktop={D} /></>
     }
@@ -611,7 +636,10 @@ export function ShopModal({ onClose, onPurchased }: { onClose: () => void; onPur
                     const owned = ownedShopItem(it)
                     const cid = cosIdOf(it)
                     const equipped = !!cid && equippedIds.has(cid)
-                    const art = packImg
+                    const kitF = kitFinishOf(it)
+                    const art = kitF
+                      ? kitArt(kitF, 'lite')
+                      : packImg
                       ? artFull(packImg, 340)
                       : vis?.imageUrl
                         ? artFull(vis.imageUrl, 340)

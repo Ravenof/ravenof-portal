@@ -9,7 +9,7 @@ import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import { getMediaManifest, diffMissing, downloadMedia, cachedMediaInfo, clearMediaCache, fmtMB, type ManifestEntry, type DlProgress, type DlHandle } from '@/lib/digital/mediaDownloader'
 import {
-  getMusicVolume, getSfxVolume, isSummonFxEnabled, isSceneFxEnabled, setSceneFxEnabled,
+  getMusicVolume, getSfxVolume, isSummonFxEnabled, isSceneFxEnabled, setSceneFxEnabled, isCardFinishFxEnabled, setCardFinishFxEnabled,
   setMusicVolume, setSfxVolume, setSummonFxEnabled,
   isBgFxEnabled, setBgFxEnabled,
   isPremiumCinematicsEnabled, isSummonCinematicsEnabled, isChampionSkillCinematicsEnabled,
@@ -145,6 +145,7 @@ export function SettingsModal({ onClose, profile }: { onClose: () => void; profi
   const [scale, setScale] = useState(1)
   const [voiceFb, setVoiceFb] = useState(true)
   const [sceneFx, setSceneFx] = useState(true)
+  const [finishFx, setFinishFx] = useState(true)
   const [email, setEmail] = useState<string | null>(null)
   const [emailVerified, setEmailVerified] = useState(false)
   // Svečio (anoniminė) paskyra – rodom „išsaugok progresą" kortelę ir saugom atsijungimą
@@ -156,7 +157,7 @@ export function SettingsModal({ onClose, profile }: { onClose: () => void; profi
     setCine(isPremiumCinematicsEnabled()); setCineSummon(isSummonCinematicsEnabled()); setCineSkill(isChampionSkillCinematicsEnabled())
     setReminders(remindersEnabled()); setNative(isNativeApp()); setBgFx(isBgFxEnabled())
     setVoiceLoc(getVoiceLocale()); setVoiceFb(isVoiceFallbackLtEnabled())
-    setRedMotion(getSettings().reducedMotion); setScale(getUiScale()); setSceneFx(isSceneFxEnabled())
+    setRedMotion(getSettings().reducedMotion); setScale(getUiScale()); setSceneFx(isSceneFxEnabled()); setFinishFx(isCardFinishFxEnabled())
     createClient().auth.getUser().then(({ data }) => {
       setEmail(data.user?.email ?? null)
       setEmailVerified(!!data.user?.email_confirmed_at)
@@ -170,6 +171,7 @@ export function SettingsModal({ onClose, profile }: { onClose: () => void; profi
   const onMusic = (v: number) => { setMusic(v); setMusicVolume(v); saveDigitalSettings() }
   const onSfx = (v: number) => { setSfx(v); setSfxVolume(v); saveDigitalSettings() }
   const onSummon = (v: boolean) => { playUiClick(); setSummon(v); setSummonFxEnabled(v); saveDigitalSettings() }
+  const onFinishFx = (v: boolean) => { playUiClick(); setFinishFx(v); setCardFinishFxEnabled(v) }
   const onSceneFx = (v: boolean) => { playUiClick(); setSceneFx(v); setSceneFxEnabled(v); saveDigitalSettings() }
   const onCine = (v: boolean) => { playUiClick(); setCine(v); setPremiumCinematicsEnabled(v); saveDigitalSettings() }
   const onCineSummon = (v: boolean) => { playUiClick(); setCineSummon(v); setSummonCinematicsEnabled(v); saveDigitalSettings() }
@@ -297,6 +299,7 @@ export function SettingsModal({ onClose, profile }: { onClose: () => void; profi
               <SectionLabel>{t('settings.cat.visual')}</SectionLabel>
               <ToggleRow label={t('settings.summonFx')} on={summon} onToggle={onSummon} />
               <ToggleRow label={t('settings.sceneFx')} on={sceneFx} onToggle={onSceneFx} hint={t('settings.sceneFxHint')} />
+              <ToggleRow label={t('settings.cardFinishFx')} on={finishFx} onToggle={onFinishFx} hint={t('settings.cardFinishFxHint')} />
               <ToggleRow label={t('settings.bgFx')} on={bgFx} onToggle={onBgFx} />
               <ToggleRow label={t('settings.cinematics')} on={cine} onToggle={onCine} hint={t('settings.cinematicsHint')} />
               <div className={cine ? 'flex flex-col' : 'flex flex-col opacity-40 pointer-events-none'} style={{ gap: DT.sp.sm, paddingLeft: DT.sp.xl }}>
@@ -386,6 +389,7 @@ export function SettingsModal({ onClose, profile }: { onClose: () => void; profi
           <SectionLabel>{t('settings.cat.visual')}</SectionLabel>
           <ToggleRow label={t('settings.summonFx')} on={summon} onToggle={onSummon} />
           <ToggleRow label={t('settings.sceneFx')} on={sceneFx} onToggle={onSceneFx} hint={t('settings.sceneFxHint')} />
+              <ToggleRow label={t('settings.cardFinishFx')} on={finishFx} onToggle={onFinishFx} hint={t('settings.cardFinishFxHint')} />
           <ToggleRow label={t('settings.bgFx')} on={bgFx} onToggle={onBgFx} />
           <ToggleRow label={t('settings.cinematics')} on={cine} onToggle={onCine} hint={t('settings.cinematicsHint')} />
           <div className={cine ? 'flex flex-col' : 'flex flex-col opacity-40 pointer-events-none'} style={{ gap: 6 }}>

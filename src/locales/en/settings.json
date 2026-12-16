@@ -85,5 +85,7 @@
     "hint": "Auto follows the connected controller. If a PlayStation pad shows up as Xbox (e.g. through Steam), pick it manually.",
     "none": "No controller connected",
     "cat": "Controller"
-  }
+  },
+  "cardFinishFx": "Card finishes in battle",
+  "cardFinishFxHint": "Shine of silver, gold, holo and other finished cards in hand and on the battlefield. Turn off if battles stutter."
 }

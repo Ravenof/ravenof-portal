@@ -102,9 +102,15 @@
     "decks": "Decks",
     "packs": "Packs",
     "rubies": "Rubies",
-    "starter": "🃏 Decks"
+    "starter": "🃏 Decks",
+    "finishes": "Card Finishes"
   },
   "starterInfo": "Cards are added to your collection and a ready-made deck is created automatically.",
   "title": "SHOP",
-  "useCta": "Use"
+  "useCta": "Use",
+  "finishKit": {
+    "contents": "1 finish kit",
+    "howTo": "After buying, open one of your cards in the collection or deck builder and choose \"Card finish\". The finish is unlocked for that card permanently – every copy, in every deck. Works on Unique, Epic and Legendary cards only.",
+    "have": "Owned: {{n}}"
+  }
 }

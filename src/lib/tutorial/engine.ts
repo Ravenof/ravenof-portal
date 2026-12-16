@@ -83,6 +83,8 @@ export type TutCard = {
   needsMapping?: boolean
   /** resurrectSelf su oncePerGame: ar prisikėlimas jau panaudotas šiame žaidime */
   _resurrectUsed?: boolean
+  /** Kosmetinis kortos efektas (silver/gold/reverse/holo/prism) – taisyklių NEVEIKIA; keliauja su korta per PvP state. */
+  finish?: 'silver' | 'gold' | 'reverse' | 'holo' | 'prism'
 }
 
 export const PERMANENT = 9999

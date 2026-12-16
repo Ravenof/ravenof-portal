@@ -105,9 +105,15 @@
     "decks": "Kaladės",
     "packs": "Pakuotės",
     "rubies": "Rubinai",
-    "starter": "🃏 Kaladės"
+    "starter": "🃏 Kaladės",
+    "finishes": "Kortų efektai"
   },
   "starterInfo": "Kortos pridedamos į kolekciją ir automatiškai sukuriama paruošta kaladė.",
   "title": "PARDUOTUVĖ",
-  "useCta": "Naudoti"
+  "useCta": "Naudoti",
+  "finishKit": {
+    "contents": "1 efekto rinkinys",
+    "howTo": "Nusipirkęs atsidaryk savo kortą kolekcijoje arba kaladžių kūrime ir pasirink „Kortos efektas\". Efektas atrakinamas tai kortai visam laikui – visoms jos kopijoms, visose kaladėse. Tinka tik Unikalioms, Epiškoms ir Legendinėms kortoms.",
+    "have": "Turi: {{n}}"
+  }
 }

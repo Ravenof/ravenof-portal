@@ -4,6 +4,7 @@
 import { createClient } from '@/lib/supabase/client'
 import { tContent, loadContentTranslations } from '@/lib/i18n/content'
 import type { AiDifficulty } from '@/lib/tutorial/ai'
+import { isCardFinish, useCardFinishStore, type CardFinish } from '@/lib/cardFinish'
 
 export type GoldReason = 'pve_easy' | 'pve_normal' | 'pve_hard' | 'pve_loss' | 'pvp_unranked' | 'pvp_loss' | 'ranked_win' | 'ranked_loss'
 
@@ -188,14 +189,31 @@ export type OpenedCard = {
   faction: string | null
   /** true = šios kortos žaidėjas dar neturėjo (pirma kopija iš šios pakuotės). */
   isNew?: boolean
+  /** Kortos efektas (silver/gold/reverse/holo/prism), jei iškrito – tik Unikalus+ kortoms. */
+  finish?: CardFinish | null
+  /** Šį efektą šiai kortai žaidėjas jau turėjo → vietoj jo gavo esencijos. */
+  finishDup?: boolean
+  finishEssence?: number
 }
 
 /** Atplėšia pakuotę: RPC sunaudoja pakuotę ir grąžina kortų ID; detales paimam atskirai. */
 export async function openPack(packId: string): Promise<OpenedCard[] | { error: string }> {
   const supabase = createClient()
-  const { data, error } = await supabase.rpc('rvn_open_pack_v3', { p_pack_id: packId })
-  if (error) return { error: error.message }
-  const ids = (data as string[]) ?? []
+  // v4 = v3 (retumo logika nepakeista) + efekto kauliukas Unikalus+ kortoms.
+  // Jei migracija 20261216 dar nepaleista – tyliai grįžtam prie v3 (be efektų).
+  type Drop = { card_id: string; finish: string | null; dup?: boolean; essence?: number }
+  let drops: Drop[] = []
+  const v4 = await supabase.rpc('rvn_open_pack_v4', { p_pack_id: packId })
+  if (!v4.error) {
+    drops = ((v4.data as Drop[] | null) ?? []).filter((d) => d && typeof d.card_id === 'string')
+  } else if (/rvn_open_pack_v4|PGRST202|does not exist|schema cache/i.test(v4.error.message)) {
+    const { data, error } = await supabase.rpc('rvn_open_pack_v3', { p_pack_id: packId })
+    if (error) return { error: error.message }
+    drops = ((data as string[]) ?? []).map((id) => ({ card_id: id, finish: null }))
+  } else {
+    return { error: v4.error.message }
+  }
+  const ids = drops.map((d) => d.card_id)
   if (ids.length === 0) return []
   const uniq = Array.from(new Set(ids))
   const uid = (await supabase.auth.getUser()).data.user?.id ?? null
@@ -219,9 +237,12 @@ export async function openPack(packId: string): Promise<OpenedCard[] | { error: 
   type Row = { id: string; name: string; image_url: string | null; faction: { name: string } | null; rarity: { name: string; color_hex: string; sort_order: number } | null }
   const byId = new Map<string, Row>()
   for (const r of ((rows as unknown as Row[]) ?? [])) byId.set(r.id, r)
-  const cards: OpenedCard[] = ids.map((id) => {
+  const cards: OpenedCard[] = drops.map((d) => {
+    const id = d.card_id
     const r = byId.get(id)
+    const finish = isCardFinish(d.finish) ? d.finish : null
     return {
+      finish, finishDup: !!finish && !!d.dup, finishEssence: finish && d.dup ? Number(d.essence ?? 0) : 0,
       id,
       name: r?.name ?? '?',
       image_url: r?.image_url ?? null,
@@ -232,6 +253,8 @@ export async function openPack(packId: string): Promise<OpenedCard[] | { error: 
       isNew: newIds.has(id),
     }
   })
-  cards.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))  // dažnos pirma, rečiausios paskutinės
+  cards.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || Number(!!a.finish) - Number(!!b.finish))  // dažnos pirma, rečiausios paskutinės; su efektu – po paprastų
+  // nauji efektai iškart matomi kolekcijoje / kovoje (be papildomos užklausos)
+  useCardFinishStore.getState().mergeDrops(cards.filter((c) => c.finish && !c.finishDup).map((c) => ({ cardId: c.id, finish: c.finish as CardFinish })))
   return cards
 }

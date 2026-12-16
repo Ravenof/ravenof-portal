@@ -109,6 +109,17 @@ export function isSceneFxEnabled(): boolean {
   if (_sceneFx === null) _sceneFx = readBool(K_SCENE_FX, DEFAULT_SCENE_FX)
   return _sceneFx
 }
+// ── Kortų efektai kovoje (silver/gold/holo… blizgesys rankoje ir lauke) – tik šiame įrenginyje ──
+const K_CARD_FINISH_FX = 'rvn-card-finish-fx'
+let _cardFinishFx: boolean | null = null
+export function isCardFinishFxEnabled(): boolean {
+  if (_cardFinishFx === null) _cardFinishFx = readBool(K_CARD_FINISH_FX, true)
+  return _cardFinishFx
+}
+export function setCardFinishFxEnabled(v: boolean): void {
+  _cardFinishFx = !!v
+  try { window.localStorage.setItem(K_CARD_FINISH_FX, _cardFinishFx ? '1' : '0') } catch { /* */ }
+}
 export function setSceneFxEnabled(v: boolean): void {
   _sceneFx = !!v
   try { window.localStorage.setItem(K_SCENE_FX, _sceneFx ? '1' : '0') } catch { /* */ }

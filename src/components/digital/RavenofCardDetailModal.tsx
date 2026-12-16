@@ -17,6 +17,8 @@ import {
 import { useDesktopUi } from './ui/useDesktopUi'
 import { DT } from './ui/deskTokens'
 import { DeskDialog } from './ui/DeskKit'
+import { CardFinishFor } from '@/components/ui/CardFinishLayer'
+import { CardFinishPicker } from './CardFinishPicker'
 
 export type RavenofCardDetail = {
   id: string; name: string; image: string | null
@@ -147,6 +149,7 @@ export function RavenofCardDetailModal({ c, onClose, onPrev, onNext, onChanged }
               // eslint-disable-next-line @next/next/no-img-element
               ? <img src={c.image} alt="" onError={() => setBad(true)} draggable={false} className="absolute inset-0 w-full h-full" style={{ objectFit: 'contain' }} />
               : <span className="absolute inset-0 flex items-center justify-center" style={{ fontSize: 56 }}>🎴</span>}
+            <CardFinishFor cardId={c.id} mode="full" show={ownedNow > 0} />
           </div>
           <div className="flex-1 min-w-0 flex flex-col" style={{ gap: DT.sp.lg }}>
             <div className="flex flex-wrap" style={{ gap: DT.sp.sm }}>
@@ -158,6 +161,7 @@ export function RavenofCardDetailModal({ c, onClose, onPrev, onNext, onChanged }
             <div data-testid="card-effect" style={{ background: 'var(--ravenof-bg-surface-2)', border: '1px solid var(--ravenof-border-hairline)', padding: '16px 18px', font: `400 ${DT.fs.body}px/1.6 var(--ravenof-font-body)`, color: 'var(--ravenof-text-primary)', whiteSpace: 'pre-line' }}>
               {c.effect || <span style={{ color: 'var(--ravenof-text-secondary)' }}>—</span>}
             </div>
+            <CardFinishPicker cardId={c.id} rarity={c.rarity} owned={ownedNow} desktop />
             {confirmDust && <p role="status" data-testid="disenchant-warn" style={{ margin: 0, font: `500 ${DT.fs.help}px var(--ravenof-font-body)`, color: 'var(--ravenof-gold)', lineHeight: 1.45 }}>{t('collection.disenchantWarn', { left: ownedNow - 1, limit: c.copyLimit })}</p>}
             {msg && <p role="alert" style={{ margin: 0, font: `500 ${DT.fs.help}px var(--ravenof-font-body)`, color: 'var(--ravenof-danger-bright)' }}>{msg}</p>}
           </div>
@@ -176,11 +180,12 @@ export function RavenofCardDetailModal({ c, onClose, onPrev, onNext, onChanged }
 
       {/* Kortos vaizdas */}
       <div className="relative flex items-center shrink-0" style={{ padding: '14px 0' }} onClick={(e) => e.stopPropagation()}>
-        <div role="img" aria-label={c.name} style={{ height: 'min(340px, calc(100dvh - 50px))', aspectRatio: '1044 / 1416', background: c.image && !bad ? `url('${c.image}') no-repeat center / contain` : 'linear-gradient(160deg,#1a1325,#0a0810)', borderRadius: 8, border: '1px solid var(--ravenof-border-strong)', boxShadow: '0 20px 60px rgba(0,0,0,.7)' }}>
+        <div role="img" aria-label={c.name} style={{ position: 'relative', overflow: 'hidden', height: 'min(340px, calc(100dvh - 50px))', aspectRatio: '1044 / 1416', background: c.image && !bad ? `url('${c.image}') no-repeat center / contain` : 'linear-gradient(160deg,#1a1325,#0a0810)', borderRadius: 8, border: '1px solid var(--ravenof-border-strong)', boxShadow: '0 20px 60px rgba(0,0,0,.7)' }}>
           {c.image && !bad && (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={c.image} alt="" onError={() => setBad(true)} style={{ display: 'none' }} />
           )}
+          <CardFinishFor cardId={c.id} mode="full" show={ownedNow > 0} />
         </div>
       </div>
 
@@ -226,6 +231,8 @@ export function RavenofCardDetailModal({ c, onClose, onPrev, onNext, onChanged }
           {confirmDust && <p role="status" style={{ marginTop: 8, font: '500 11px var(--ravenof-font-body)', color: 'var(--ravenof-gold)', lineHeight: 1.4 }}>{t('collection.disenchantWarn', { left: ownedNow - 1, limit: c.copyLimit })}</p>}
           {msg && <p style={{ marginTop: 8, font: '500 11px var(--ravenof-font-body)', color: 'var(--ravenof-danger-bright)' }}>{msg}</p>}
         </div>
+
+        <div className="shrink-0" style={{ marginTop: 8 }}><CardFinishPicker cardId={c.id} rarity={c.rarity} owned={ownedNow} /></div>
 
         <div className="flex items-center shrink-0" style={{ gap: 8, marginTop: 10 }}>
           {/* Audit #18: „SUKURTI · 0" prieštaravimų nebėra — kol konfigas kraunasi,

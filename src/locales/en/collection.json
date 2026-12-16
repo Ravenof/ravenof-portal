@@ -88,5 +88,28 @@
   "newOnlyShort": "New ({{count}})",
   "markAllSeen": "Mark all as seen",
   "disenchantConfirmCta": "CONFIRM DISENCHANT",
-  "disenchantWarn": "This isn't a duplicate – you'll have {{left}}/{{limit}} copies left. Decks using this card may become incomplete. Press again to confirm."
+  "disenchantWarn": "This isn't a duplicate – you'll have {{left}}/{{limit}} copies left. Decks using this card may become incomplete. Press again to confirm.",
+  "finish": {
+    "title": "Card finish",
+    "none": "Standard",
+    "name": {
+      "silver": "Silver",
+      "gold": "Gold",
+      "reverse": "Reverse holo",
+      "holo": "Holo",
+      "prism": "Prism"
+    },
+    "applyCta": "+ {{name}} (kits: {{n}})",
+    "confirmCta": "Confirm: {{name}}",
+    "confirmWarn": "The kit will be used up and the finish unlocked for this card permanently. Tap again to confirm.",
+    "hint": "Pull a finish from a booster or apply one with a kit from the shop (Card Finishes section).",
+    "err": {
+      "no_kit": "You do not have this kit.",
+      "already_owned": "You already have this finish for this card.",
+      "rarity_too_low": "Finishes can only be applied to Unique or rarer cards.",
+      "card_not_owned": "You do not own this card.",
+      "not_owned": "You do not have this finish for this card.",
+      "generic": "Something went wrong. Try again."
+    }
+  }
 }

@@ -86,5 +86,7 @@
     "hint": "Auto parenka pagal prijungtą valdiklį. Jei PlayStation valdiklis rodomas kaip Xbox (pvz. per Steam) – pasirink rankiniu būdu.",
     "none": "Valdiklis neprijungtas",
     "cat": "Valdiklis"
-  }
+  },
+  "cardFinishFx": "Kortų efektai kovoje",
+  "cardFinishFxHint": "Sidabrinių, auksinių, holo ir kitų kortų blizgesys rankoje ir kovos lauke. Išjunk, jei kova stringa."
 }

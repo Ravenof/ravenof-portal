@@ -10,6 +10,8 @@ import { registerPadBattle, type PadBattleApi } from '@/lib/gamepad/battleBridge
 import { getPadState, subscribePad } from '@/lib/gamepad/core'
 import { snapTurn, uploadBotMatchLog, type TurnSnap } from '@/lib/game/botMatchLog'
 import { StatGem, gemSize } from './StatGem'
+import { CardFinishLayer } from '@/components/ui/CardFinishLayer'
+import { myEquippedFinishes, fetchEquippedFinishesOf, stampFinishes } from '@/lib/cardFinish'
 import { RollingNumber } from './RollingNumber'
 import { BugIcon, RotateIcon, EyeIcon } from './BattleIcons'
 import { createServerChannel, isServerChannel, pvpServerUrl } from '@/lib/pvp/serverChannel'
@@ -827,6 +829,7 @@ export function MiniCard({ c, w, dim, faceDown, readable, costNow, dmgBonus }: {
           {readable && c.effectText && <span className="leading-snug px-0.5 mt-0.5" style={{ fontSize: textSize, color: 'var(--text-muted)', display: '-webkit-box', WebkitLineClamp: 5, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{c.effectText}</span>}
         </div>
       )}
+      {c.finish && <CardFinishLayer finish={c.finish} mode={readable ? 'full' : 'lite'} seed={c.uid} battle />}
       {(!readable || !c.image) && (<>
         {(() => {
           const cheaper = costNow != null && costNow < c.gold
@@ -923,6 +926,7 @@ export function UnitTile({ g, u, w, selected, targetable, picked, canAct, dimmed
             <span className="text-[8px] leading-tight font-semibold" style={{ color: 'var(--text-secondary)' }}>{u.card.name}</span>
           </div>
         )}
+        {u.card.finish && <CardFinishLayer finish={u.card.finish} mode="lite" seed={u.uid} battle />}
         {/* stat juosta */}
         <div className="absolute bottom-0 inset-x-0 flex justify-between items-end px-0.5 pb-0.5" style={{ lineHeight: 0 }}>
           {!u.isChampion ? (
@@ -1868,10 +1872,15 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
         const rows = data as unknown as DbRow[]
         const mainRows = rows.filter((r) => !r.is_side_deck)
         const sideRows = rows.filter((r) => r.is_side_deck)
-        setDeckCards(rowsToDeck(mainRows, 'p'))
-        // Prakeiksmų side deck – tik tos kortos, kurias žaidėjas pasirinko (Demonai)
-        setCurseCards(rowsToDeck(sideRows, 'cu'))
-        setLoading(false)
+        // Kortų efektai (kosmetika): žaidėjo uždėti efektai prisegami kortoms – matosi rankoje ir lauke,
+        // o per PvP state / 'deck' broadcast juos mato ir varžovas. Laukiam ne ilgiau 1,5 s.
+        void myEquippedFinishes().then((fin) => {
+          if (!alive) return
+          setDeckCards(stampFinishes(rowsToDeck(mainRows, 'p'), fin))
+          // Prakeiksmų side deck – tik tos kortos, kurias žaidėjas pasirinko (Demonai)
+          setCurseCards(stampFinishes(rowsToDeck(sideRows, 'cu'), fin))
+          setLoading(false)
+        })
       })
     return () => { alive = false }
   }, [deckId])
@@ -2003,7 +2012,14 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
           const built = rowsToDeck(rows, 'o')
           // PvP host: jei DB negrąžina kortų (privati varžovo kaladė – RLS), NElaikom tuščios –
           // laukiam, kol svečias atsiųs savo kaladę per realtime (broadcast 'deck').
-          if (built.length > 0) setOppCards(built)
+          if (built.length > 0) {
+            setOppCards(built)
+            // Varžovo uždėti kortų efektai (kosmetika) – prisegam, kai atsako serveris (iki kovos pradžios).
+            if (net?.opponentId) void fetchEquippedFinishesOf(net.opponentId).then((fin) => {
+              if (!alive || !Object.keys(fin).length) return
+              setOppCards((cur) => (cur === built ? stampFinishes(built, fin) : cur))
+            })
+          }
           else if (!(net && isHost)) setOppCards([])
         } catch { if (!(net && isHost)) setOppCards([]) }
       }, () => { if (alive && !(net && isHost)) setOppCards([]) })
