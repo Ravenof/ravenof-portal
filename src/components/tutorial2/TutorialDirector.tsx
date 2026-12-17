@@ -504,6 +504,13 @@ export function TutorialDirector({ lesson, onExit, starters }: { lesson: LessonR
     setAttempt((x) => x + 1); setStepIdx(0); setDialogueIdx(0); setStuck(false); setPhase('play')
   }, [])
 
+  // ── V4: skyriaus įžangos komikso kadrai (public/tutorial/v4/cN-{a,b,c}.webp), rodomi per pirmą žingsnį ──
+  const introPanels = useMemo(() => {
+    const m = /^tut-v4-(c\d)$/.exec(lesson.seed_key ?? '')
+    return m ? (['a', 'b', 'c'] as const).map((k) => `/tutorial/v4/${m[1]}-${k}.webp`) : null
+  }, [lesson.seed_key])
+  useEffect(() => { for (const u of introPanels ?? []) { const im = new Image(); im.src = u } }, [introPanels])
+
   // ── overlay data ──
   const pointerFine = useMemo(() => isPointerFine(), [])
   const objective = useMemo(() => {
@@ -617,8 +624,48 @@ export function TutorialDirector({ lesson, onExit, starters }: { lesson: LessonR
           onExit={() => { stopTutorialVoice(); onExit(false) }}
         />
       )}
+      {phase === 'play' && stepIdx === 0 && introPanels && (
+        <IntroPanels panels={introPanels} lineIdx={dialogueIdx} lineCount={steps[0]?.dialogue?.length ?? 1} />
+      )}
       {phase === 'reward' && <RewardScreen title={lessonText(lesson.title, locale, false)} subtitle={lessonText(lesson.subtitle, locale, false)} reward={reward} onDone={() => onExit(true)} />}
     </>
+  )
+}
+
+/**
+ * V4 — skyriaus įžanga: trys komikso kadrai (3:1 vieta, 2:1 veikėjas, 3:4 grėsmė) po vieną per visą
+ * ekraną, po Korvo / priešo replikų burbulu. Kadrai paskirstomi replikoms; jei replikų mažiau nei
+ * kadrų – toje pačioje replikoje kadras pasikeičia pats po kelių sekundžių.
+ */
+function IntroPanels({ panels, lineIdx, lineCount }: { panels: string[]; lineIdx: number; lineCount: number }) {
+  const plan = useMemo(() => {
+    if (lineCount >= 3) return Array.from({ length: lineCount }, (_, i) => [Math.min(i, 2)])
+    if (lineCount === 2) return [[0, 1], [2]]
+    return [[0, 1, 2]]
+  }, [lineCount])
+  const cur = plan[Math.min(lineIdx, plan.length - 1)] ?? [2]
+  const [sub, setSub] = useState(0)
+  useEffect(() => {
+    setSub(0)
+    if (cur.length < 2) return
+    const iv = window.setInterval(() => setSub((x) => Math.min(x + 1, cur.length - 1)), 2600)
+    return () => window.clearInterval(iv)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lineIdx])
+  const active = cur[Math.min(sub, cur.length - 1)]
+  const AR = [3, 2, 0.75]
+  if (typeof document === 'undefined') return null
+  return createPortal(
+    <div aria-hidden style={{ position: 'fixed', inset: 0, zIndex: 345, background: 'rgba(4,3,7,0.94)', pointerEvents: 'none', display: 'grid', placeItems: 'center', paddingBottom: 'min(150px, 30vh)' }}>
+      <style>{`@keyframes rvnTutPanelIn { from { opacity: 0; transform: scale(1.06) translateX(14px); } to { opacity: 1; transform: none; } } @keyframes rvnTutPanelDrift { from { transform: scale(1); } to { transform: scale(1.05); } }`}</style>
+      {panels.map((src, i) => i === active && (
+        <div key={src} style={{ aspectRatio: String(AR[i]), height: `min(calc(100vh - min(150px, 30vh) - 24px), calc(96vw / ${AR[i]}))`, clipPath: 'polygon(1.6% 0, 100% 0, 98.4% 100%, 0 100%)', overflow: 'hidden', animation: 'rvnTutPanelIn 0.45s cubic-bezier(.2,.8,.2,1) both', filter: 'drop-shadow(0 0 18px rgba(240,180,41,0.25))' }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={src} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover', animation: 'rvnTutPanelDrift 7s ease-out both' }} />
+        </div>
+      ))}
+    </div>,
+    document.body,
   )
 }
 
