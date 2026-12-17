@@ -44,7 +44,6 @@ import '@/components/digital/ui/desktop-ui.css'
 import { useT, I18nBoot, useLocale, setLocale } from '@/lib/i18n/react'
 import { formatNumber } from '@/lib/i18n/core'
 import { LANGUAGE_OPTIONS } from '@/lib/i18n/config'
-import { FormatSwitch } from '@/components/digital/ui/FormatSwitch'
 
 type NavItem = { key: string; labelKey: string; icon: React.ComponentType<{ className?: string }>; href?: string; action?: 'store' }
 const NAV: NavItem[] = [
@@ -305,9 +304,8 @@ export default function DigitalLayout({ children }: { children: React.ReactNode 
                 )}
               </span>
             </button>
-            {/* Kovos formatas (ŽMK / Klasika) — tarp žaidėjo ir valiutų, tik pradžios ekrane */}
+            {/* Tarpas tarp žaidėjo ir valiutų. Formato perjungiklis (ŽMK / Klasika) rodomas tik režimų ekranuose (869). */}
             <div className="flex-1 flex items-center justify-center min-w-0" style={{ padding: '0 6px' }}>
-              {pathname === '/digital' && <FormatSwitch variant={deskUi ? 'tabs' : 'chip'} />}
             </div>
             {/* Balansai: kol nežinomi — „—" (niekada ne 0). Fiksuoti matmenys — be layout shift. */}
             <RavenofResourcePill icon={`${RAVENOF_ASSET}/currencies/cur-silver.png?v=2`} value={balances ? formatNumber(balances.silver) : '—'} />

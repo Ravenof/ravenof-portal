@@ -54,7 +54,10 @@ export function computeDesktopSizes(vw: number, vh: number): DesktopSizes {
 export function isDesktopEnv(): boolean {
   if (typeof window === 'undefined') return false
   const fine = window.matchMedia?.('(hover: hover) and (pointer: fine)').matches ?? false
-  return fine && window.innerWidth >= 1024
+  // (869) Planšetė (lietimas, bet didelis ekranas) irgi gauna šį išdėstymą – ta pati riba kaip meniu
+  // (useDesktopUi: plotis ≥ 1024 ir aukštis ≥ 600). Telefono išdėstymas ten buvo per smulkus.
+  const big = window.innerWidth >= 1024 && window.innerHeight >= 600
+  return (fine && window.innerWidth >= 1024) || big
 }
 
 /** Reaktyvus desktop režimas + dydžiai (perskaičiuojama keičiant lango dydį / mastelį). */

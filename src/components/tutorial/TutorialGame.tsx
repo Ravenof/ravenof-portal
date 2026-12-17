@@ -1769,6 +1769,10 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
   // Rezultato / level-up ekranų mastelis desktope (dydžiai projektuoti telefonui → zoom ~1.5–1.9)
   const endK = desktopLayout && typeof window !== 'undefined' ? Math.max(1.5, Math.min(1.9, Math.min(window.innerWidth / 1000, window.innerHeight / 560))) : 1
   const hMobile = useHLayout && !desktopLayout && typeof window !== 'undefined' && window.innerHeight < 640  // landscape/žemas ekranas: kompaktiški dydžiai (nesiremiam isTouch – webview'e nepatikimas)
+  // (869) Lietimas + mažas ekranas: telefono dydžiai. Planšetė su desktop išdėstymu gauna didesnius (desktop) dydžius.
+  const touchS = isTouch && !desktopLayout
+  // Lietimas: bakstelėjimas į ranką ją išskleidžia / sutraukia, žaidžiama tempiant (telefone ir planšetėje).
+  const tapExpands = hMobile || (desktopLayout && isTouch)
   const handW = deskSizes ? (handExpanded ? deskSizes.handWBig : deskSizes.handW) : hMobile ? 48 : isTouch ? 80 : 124
   const unitW = deskSizes ? deskSizes.unitW : hMobile ? 57 : isTouch ? 50 : 92
   // Mažas ekranas – pop-up'ai rodomi kaip bottom sheet, kad tilptų
@@ -3160,7 +3164,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
         if (popAt && !tgt.uid && tgt.side) {
           const ar = document.querySelector(`[data-player="${tgt.side}"]`)?.getBoundingClientRect()
           if (ar) {
-            const pw = isTouch ? 66 : 84
+            const pw = touchS ? 66 : 84
             const x = tgt.side === 'ai' ? ar.right + pw / 2 + 10 : ar.left - pw / 2 - 10
             popAt = { x: Math.max(pw / 2 + 4, Math.min(window.innerWidth - pw / 2 - 4, x)), y: Math.max(48, ar.top + ar.height * 0.2) }
           }
@@ -4727,7 +4731,7 @@ doAction({ t: 'endTurn', actor: 'you' })
       const sx0 = e.clientX, sy0 = e.clientY
       const up0 = (ev: PointerEvent) => {
         window.removeEventListener('pointerup', up0)
-        if (Math.hypot(ev.clientX - sx0, ev.clientY - sy0) < 12 && hMobile) { playUiClick(); setHandExpanded((v) => !v) }
+        if (Math.hypot(ev.clientX - sx0, ev.clientY - sy0) < 12 && tapExpands) { playUiClick(); setHandExpanded((v) => !v) }
       }
       window.addEventListener('pointerup', up0)
       return
@@ -4809,7 +4813,7 @@ doAction({ t: 'endTurn', actor: 'you' })
         if (inspected) return  // atleidimas po long-press perziuros: nieko nedarom (perziura uzsidaro bakstelejus)
         if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 12) {
           if (selKind === 'discard') { onHandCardClick(card); return }
-          if (!hMobile) { onHandCardClick(card); return }  // desktop: bakstelėjimas = žaisti/pasirinkti
+          if (!tapExpands) { onHandCardClick(card); return }  // pelė: bakstelėjimas = žaisti/pasirinkti
           // Kompaktiška ranka: 1-as bakst = išsiskleisti; 2-as bakst = tik sutraukti (žaidžiama TIK tempiant aukštyn – drag&drop)
           if (!handExpanded) { playUiClick(); setHandExpanded(true) }
           else { playUiClick(); setHandExpanded(false) }
@@ -4983,7 +4987,7 @@ doAction({ t: 'endTurn', actor: 'you' })
   const renderPile = (label: string, count: number, opts?: { tut?: string; faceUp?: boolean; cards?: TutCard[]; pileKey?: string; back?: 'plain' | 'curse' | 'zmk'; big?: boolean; w?: number }) => {
     const interactive = !!opts?.cards && count > 0
     const open = () => opts?.cards && setPileView({ title: label, cards: opts.cards })
-    const pw = opts?.w ?? (opts?.big ? (isTouch ? 56 : 96) : (isTouch ? 34 : 52))
+    const pw = opts?.w ?? (opts?.big ? (touchS ? 56 : 96) : (touchS ? 34 : 52))
     const ph = Math.round(pw * 4 / 3)
     const topCard = opts?.faceUp && opts?.cards && opts.cards.length > 0 ? opts.cards[opts.cards.length - 1] : null
     const hasArt = !!topCard || (!!opts?.back && count > 0)
@@ -5094,7 +5098,7 @@ doAction({ t: 'endTurn', actor: 'you' })
               onTouchMove={() => { if (lpRef.current) { clearTimeout(lpRef.current); lpRef.current = null } }}
               className="relative rounded-md overflow-hidden"
               style={{
-                width: hMobile ? 42 : isTouch ? 40 : 60, height: hMobile ? 56 : isTouch ? 54 : 72,
+                width: hMobile ? 42 : touchS ? 40 : 60, height: hMobile ? 56 : touchS ? 54 : 72,
                 border: pickedKeys.has('artifact:' + a.uid) ? '2px solid #22c55e' : targetSet.has('artifact:' + a.uid) ? '2px solid #ef4444' : '1px solid rgba(240,180,41,0.4)',
               }}>
               {pickedKeys.has('artifact:' + a.uid) && (
@@ -5106,11 +5110,11 @@ doAction({ t: 'endTurn', actor: 'you' })
                 // eslint-disable-next-line @next/next/no-img-element
                 ? <img src={a.card.image} alt={a.card.name} className="absolute inset-0 w-full h-full object-cover" />
                 : <div className="absolute inset-0 flex items-center justify-center text-sm" style={{ background: 'rgba(240,180,41,0.07)' }}>⭐</div>}
-              <StatGem kind={a.hp < (a.card.health ?? a.hp) ? 'hpDmg' : 'hp'} size={hMobile || isTouch ? 15 : 18} className="absolute" style={{ right: 1, bottom: 1 }}>{a.hp}</StatGem>
+              <StatGem kind={a.hp < (a.card.health ?? a.hp) ? 'hpDmg' : 'hp'} size={hMobile || touchS ? 15 : 18} className="absolute" style={{ right: 1, bottom: 1 }}>{a.hp}</StatGem>
             </button>
           ) : (
             <div key={side + '-art-' + i} className="rounded-md flex items-center justify-center"
-              style={{ width: hMobile ? 42 : isTouch ? 40 : 64, height: hMobile ? 56 : isTouch ? 54 : 76, border: '1px solid rgba(205,160,70,0.3)', background: 'linear-gradient(160deg, rgba(34,27,16,0.8), rgba(12,9,6,0.9))', boxShadow: 'inset 0 2px 8px rgba(0,0,0,0.6)' }}>{slotTypeIcon('artifact', hMobile ? 22 : isTouch ? 20 : 28, '⬗', '#cda046')}</div>
+              style={{ width: hMobile ? 42 : touchS ? 40 : 64, height: hMobile ? 56 : touchS ? 54 : 76, border: '1px solid rgba(205,160,70,0.3)', background: 'linear-gradient(160deg, rgba(34,27,16,0.8), rgba(12,9,6,0.9))', boxShadow: 'inset 0 2px 8px rgba(0,0,0,0.6)' }}>{slotTypeIcon('artifact', hMobile ? 22 : touchS ? 20 : 28, '⬗', '#cda046')}</div>
           ))}
         </div>
       </div>
@@ -5130,7 +5134,7 @@ doAction({ t: 'endTurn', actor: 'you' })
                 onClick={() => { playUiClick(); setPileView({ title: 'Tavo reakcijos (matai tik tu)', cards: p.reactions.filter((x): x is NonNullable<typeof x> => !!x).map((x) => x.card) }) }}
                 title={t('battle.game.reactionsTip')}
                 className="relative rounded-md overflow-hidden cursor-pointer"
-                style={{ width: hMobile ? 42 : isTouch ? 40 : 60, height: hMobile ? 56 : isTouch ? 54 : 72, background: 'linear-gradient(145deg, #241a38, #0d0a14)', border: '1px solid rgba(139,92,246,0.7)' }}>
+                style={{ width: hMobile ? 42 : touchS ? 40 : 60, height: hMobile ? 56 : touchS ? 54 : 72, background: 'linear-gradient(145deg, #241a38, #0d0a14)', border: '1px solid rgba(139,92,246,0.7)' }}>
                 <span className="absolute inset-0 flex items-center justify-center text-sm opacity-70">⚡</span>
                 <PileBack kind="curse" />
                 <span className="absolute bottom-0 left-0 right-0 flex justify-center" style={{ color: 'rgba(167,139,250,0.9)', lineHeight: 0 }}><EyeIcon size={9} /></span>
@@ -5139,7 +5143,7 @@ doAction({ t: 'endTurn', actor: 'you' })
               </button>
             ) : (
               <div key={r.uid} className="relative rounded-md overflow-hidden"
-                style={{ width: hMobile ? 42 : isTouch ? 40 : 60, height: hMobile ? 56 : isTouch ? 54 : 72, background: 'linear-gradient(145deg, #1a1325, #0d0a14)', border: '1px solid rgba(139,92,246,0.5)' }}>
+                style={{ width: hMobile ? 42 : touchS ? 40 : 60, height: hMobile ? 56 : touchS ? 54 : 72, background: 'linear-gradient(145deg, #1a1325, #0d0a14)', border: '1px solid rgba(139,92,246,0.5)' }}>
                 <span className="absolute inset-0 flex items-center justify-center text-sm opacity-50">⚡</span>
                 <PileBack kind="curse" />
                 <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-full text-[11px] font-extrabold inline-flex items-center gap-0.5"
@@ -5148,7 +5152,7 @@ doAction({ t: 'endTurn', actor: 'you' })
             )
           ) : (
             <div key={side + '-rea-' + i} className="rounded-md flex items-center justify-center"
-              style={{ width: hMobile ? 42 : isTouch ? 40 : 56, height: hMobile ? 56 : isTouch ? 54 : 70, border: '1px solid rgba(139,92,246,0.4)', background: 'linear-gradient(160deg, rgba(26,19,40,0.85), rgba(10,8,16,0.92))', boxShadow: 'inset 0 2px 8px rgba(0,0,0,0.6)' }}>{slotTypeIcon('reaction', hMobile ? 22 : isTouch ? 20 : 26, '⚡', '#a78bfa')}</div>
+              style={{ width: hMobile ? 42 : touchS ? 40 : 56, height: hMobile ? 56 : touchS ? 54 : 70, border: '1px solid rgba(139,92,246,0.4)', background: 'linear-gradient(160deg, rgba(26,19,40,0.85), rgba(10,8,16,0.92))', boxShadow: 'inset 0 2px 8px rgba(0,0,0,0.6)' }}>{slotTypeIcon('reaction', hMobile ? 22 : touchS ? 20 : 26, '⚡', '#a78bfa')}</div>
           ))}
         </div>
       </div>
@@ -6644,7 +6648,7 @@ doAction({ t: 'endTurn', actor: 'you' })
             <div key={'pop' + pp.id} className="absolute" style={{ left: pp.x, top: pp.y, transform: 'translateX(-50%)' }}>
               <motion.div initial={{ opacity: 0, scale: 0.5, y: 0 }} animate={{ opacity: [0, 1, 1, 0], scale: [0.5, 1, 1, 0.92], y: [0, -20, -28, -42] }} transition={{ duration: 1.2, ease: 'easeOut', times: [0, 0.25, 0.7, 1] }} className="flex flex-col items-center gap-1">
                 {pp.tag && <span className="px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap" style={{ background: 'rgba(8,6,12,0.92)', border: '1px solid ' + pp.color, color: pp.color, fontFamily: 'var(--rvn-font-display)' }}>{pp.tag}</span>}
-                {pp.card ? <div style={{ outline: '2px solid ' + pp.color, borderRadius: 10, filter: 'drop-shadow(0 8px 18px rgba(0,0,0,0.7))' }}><MiniCard c={pp.card} w={isTouch ? 66 : 84} /></div> : null}
+                {pp.card ? <div style={{ outline: '2px solid ' + pp.color, borderRadius: 10, filter: 'drop-shadow(0 8px 18px rgba(0,0,0,0.7))' }}><MiniCard c={pp.card} w={touchS ? 66 : 84} /></div> : null}
               </motion.div>
             </div>
           ))}
@@ -6956,7 +6960,7 @@ doAction({ t: 'endTurn', actor: 'you' })
         ) : (
           <div ref={dragGhostRef} className="fixed z-[210] pointer-events-none rvn-drag-pickup" style={{ left: 0, top: 0, willChange: 'transform', transform: `translate3d(${(dragRef.current ?? drag).x}px, ${(dragRef.current ?? drag).y}px, 0) translate(-50%, -50%) rotate(-4deg)` }}>
             <div style={{ filter: 'drop-shadow(0 10px 20px rgba(0,0,0,0.65))' }}>
-              <MiniCard c={drag.card} w={isTouch ? 96 : desktopLayout ? Math.round((deskSizes?.handW ?? 120) * 1.05) : 120} />
+              <MiniCard c={drag.card} w={touchS ? 96 : desktopLayout ? Math.round((deskSizes?.handW ?? 120) * 1.05) : 120} />
             </div>
           </div>
         ),
@@ -7037,7 +7041,7 @@ doAction({ t: 'endTurn', actor: 'you' })
               <div className="flex flex-wrap gap-2 justify-center max-w-[80vw]">
                 {millShow.cards.map((c, i) => (
                   <motion.div key={c.uid + '-mill-' + i} initial={{ y: -10, opacity: 0 }} animate={{ y: 24, opacity: [0, 1, 1, 0.3] }} transition={{ duration: 1.8, delay: i * 0.12 }}>
-                    <MiniCard c={c} w={isTouch ? 54 : 66} />
+                    <MiniCard c={c} w={touchS ? 54 : 66} />
                   </motion.div>
                 ))}
               </div>
@@ -7097,7 +7101,7 @@ doAction({ t: 'endTurn', actor: 'you' })
                           style={{ background: idx === 0 ? 'rgba(240,180,41,0.25)' : 'rgba(255,255,255,0.08)', color: idx === 0 ? 'var(--gold)' : 'var(--text-muted)' }}>
                           {idx + 1}
                         </span>
-                        <MiniCard c={c} w={isTouch ? 64 : 78} />
+                        <MiniCard c={c} w={touchS ? 64 : 78} />
                         <div className="flex gap-1">
                           <button onClick={() => move(idx, -1)} disabled={idx === 0}
                             aria-label={t('battle.game.arrangeUp')}
@@ -7161,7 +7165,7 @@ doAction({ t: 'endTurn', actor: 'you' })
                 <div className="flex flex-wrap gap-2 justify-center">
                   {pileView.cards.map((c, i) => (
                     <button key={c.uid + '-pv-' + i} onClick={() => { playCardFlip(); setInspect(c) }} title={c.name} className="transition-transform hover:scale-105">
-                      <MiniCard c={c} w={isTouch ? 58 : 66} />
+                      <MiniCard c={c} w={touchS ? 58 : 66} />
                     </button>
                   ))}
                 </div>
@@ -7285,7 +7289,7 @@ doAction({ t: 'endTurn', actor: 'you' })
                 <div className="flex flex-wrap items-center justify-center gap-2 max-w-[94vw]">
                   {cardFlash.cards.map((c, ci) => (
                     <div key={ci} style={{ filter: 'drop-shadow(0 10px 24px rgba(0,0,0,0.7))', outline: '2px solid ' + cardFlash.color, borderRadius: 12 }}>
-                      {c ? <MiniCard c={c} w={isTouch ? 72 : 96} /> : <div className="px-3 py-2 rounded-lg text-xs" style={{ background: 'rgba(8,6,12,0.95)', border: '1px solid ' + cardFlash.color, color: 'var(--text-primary)' }}>?</div>}
+                      {c ? <MiniCard c={c} w={touchS ? 72 : 96} /> : <div className="px-3 py-2 rounded-lg text-xs" style={{ background: 'rgba(8,6,12,0.95)', border: '1px solid ' + cardFlash.color, color: 'var(--text-primary)' }}>?</div>}
                     </div>
                   ))}
                 </div>

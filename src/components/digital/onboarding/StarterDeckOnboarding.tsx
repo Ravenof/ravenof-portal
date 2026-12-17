@@ -572,7 +572,7 @@ export function StarterDeckOnboarding() {
                   </div>
                 )}
                 <div className="flex items-center flex-wrap" style={{ gap: 10, justifyContent: portrait ? 'center' : 'flex-start', marginTop: shortVp ? 2 : 4 }}>
-                  <RavenofBannerButton onClick={nextFromDeck} disabled={!cur || busy || opening} style={{ width: portrait ? 'min(260px, 80vw)' : 'clamp(170px, 20vw, 240px)', padding: shortVp ? '9px 12px' : '11px 14px' }}>
+                  <RavenofBannerButton onClick={nextFromDeck} disabled={!cur || busy || opening} style={{ width: 'auto', minWidth: portrait ? 'min(260px, 80vw)' : 'clamp(170px, 20vw, 240px)', maxWidth: '100%', whiteSpace: 'nowrap', padding: shortVp ? '9px 28px' : '11px 30px' }}>
                     {busy ? t('onboarding.saving') : opening ? '…' : t('onboarding.ob.pickDeck')}
                   </RavenofBannerButton>
                   <button onClick={() => { playUiClick(); setDetailOpen(true) }} className="ravenof-press" style={{ font: '600 11.5px var(--ravenof-font-body)', color: 'var(--ravenof-gold)', background: 'none', border: 'none', padding: 0, cursor: 'pointer', textDecoration: 'underline' }}>{t('onboarding.inspectDeck')}</button>
