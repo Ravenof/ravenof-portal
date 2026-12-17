@@ -38,7 +38,6 @@ import { WRONG_VOICE_IDS, GOOD_VOICE_IDS } from '@/data/tutorialLessons/systemVo
 import { useT, useLocale } from '@/lib/i18n/react'
 import { V4_RETRY, V4_LEAVE } from '@/data/tutorialLessons/v4'
 import { tutorialLessonSeeds } from '@/data/tutorialLessons/lessonSeeds'
-import { playComic, type ComicSpec, type ComicKit, type ComicTemplate } from '@/lib/game/comicStage'
 import type { StarterDeck } from '@/lib/starterDecks'
 
 /** Finalo priešininkas: Demonų orda; jei žaidėjas pats žaidžia demonais – Mirties maršas. */
@@ -513,15 +512,12 @@ export function TutorialDirector({ lesson, onExit, starters }: { lesson: LessonR
 
   // ── V4: skyriaus įžanga – tas pats komikso variklis kaip legendinių iškvietimuose (kadrai trenkiasi ir LIEKA,
   //    kol skaitomos replikos), po jos – skyriaus pavadinimo kortelė ir tik tada kova ──
-  const introSpec = useMemo<ComicSpec | null>(() => {
+  const introSpec = useMemo<{ panels: [string, string, string]; rgb: string } | null>(() => {
     const m = /^tut-v4-c(\d)$/.exec(lesson.seed_key ?? '')
     if (!m) return null
-    const look = INTRO_LOOK[Number(m[1])] ?? INTRO_LOOK[0]
-    return { level: 'full', kind: 'summon', hold: true, template: look.tpl, kit: look.kit, rgb: look.rgb,
-      closeup: `/tutorial/v4/c${m[1]}-a.webp`, action: `/tutorial/v4/c${m[1]}-b.webp`, hero: `/tutorial/v4/c${m[1]}-c.webp`,
-      title: lessonText(lesson.title, locale, false) ?? '' }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return { panels: [`/tutorial/v4/c${m[1]}-a.webp`, `/tutorial/v4/c${m[1]}-b.webp`, `/tutorial/v4/c${m[1]}-c.webp`], rgb: INTRO_RGB[Number(m[1])] ?? INTRO_RGB[0] }
   }, [lesson.seed_key])
+  useEffect(() => { introSpec?.panels.forEach((src) => { const im = new Image(); im.src = src }) }, [introSpec])
   const [titleCard, setTitleCard] = useState(false)
   const leftIntro = useRef(false)
   useEffect(() => {
@@ -645,51 +641,68 @@ export function TutorialDirector({ lesson, onExit, starters }: { lesson: LessonR
           onExit={() => { stopTutorialVoice(); onExit(false) }}
         />
       )}
-      {phase === 'play' && introSpec && stepIdx <= 1 && <IntroComic key={attempt} spec={introSpec} leaving={stepIdx > 0} />}
+      {phase === 'play' && introSpec && stepIdx <= 1 && <IntroStory key={attempt} panels={introSpec.panels} rgb={introSpec.rgb} leaving={stepIdx > 0}
+        lineIdx={stepIdx > 0 ? 99 : dialogueIdx} lineCount={steps[0]?.dialogue?.length ?? 1} />}
       {titleCard && <TitleCard title={lessonText(lesson.title, locale, false) ?? ''} subtitle={lessonText(lesson.subtitle, locale, false) ?? ''} />}
       {phase === 'reward' && <RewardScreen title={lessonText(lesson.title, locale, false)} subtitle={lessonText(lesson.subtitle, locale, false)} reward={reward} onDone={() => onExit(true)} />}
     </>
   )
 }
 
-/** Skyrių įžangų išvaizda: komikso šablonas, efektų rinkinys ir švytėjimo spalva (pagal kadrų akcentą). */
-const INTRO_LOOK: { tpl: ComicTemplate; kit: ComicKit; rgb: string }[] = [
-  { tpl: 'zaibas', kit: 'inferno', rgb: '240,140,40' },   // 0 laužas
-  { tpl: 'sukes', kit: 'sea', rgb: '230,200,90' },        // 1 tiltas
-  { tpl: 'plysys', kit: 'grave', rgb: '90,220,120' },     // 2 pelkė
-  { tpl: 'kryzius', kit: 'storm', rgb: '90,170,255' },    // 3 archimagas
-  { tpl: 'zaibas', kit: 'holy', rgb: '240,200,110' },     // 4 koplyčia
-  { tpl: 'sukes', kit: 'arcane', rgb: '110,200,255' },    // 5 šaltis
-  { tpl: 'plysys', kit: 'inferno', rgb: '230,60,50' },    // 6 sutartis
-  { tpl: 'kryzius', kit: 'holy', rgb: '245,200,100' },    // 7 vartai
-]
+/** Skyrių įžangų rėmelio švytėjimo spalva (pagal kadrų akcentą). */
+const INTRO_RGB = ['240,140,40', '230,200,90', '90,220,120', '90,170,255', '240,200,110', '110,200,255', '230,60,50', '245,200,100']
+const INTRO_AR = [3, 2, 0.75]   // a = 3:1, b = 2:1, c = 3:4
 
 /**
- * V4 — skyriaus įžanga komikso varikliu (lib/game/comicStage, `hold`): trys kadrai trenkiasi kaip
- * legendinio iškvietimo intarpe ir LIEKA ekrane, kol žaidėjas skaito pasakotojo, Korvo ir priešo
- * replikas (burbulas – virš šio sluoksnio). `leaving` → kadrai išslysta įprasta intarpo pabaiga.
+ * V4 — skyriaus įžanga: kadrai rodomi PALAIPSNIUI pagal pasakojimą, po vieną (pabaigoje – du greta),
+ * visada VISAS paveikslas (nekarpomas), ramus perėjimas (išblukimas + slinktis), jokio kapojimo.
+ *   1 etapas: platus kadras a · 2 etapas: kadras b · 3 etapas: b pasislenka į kairę, šalia – herojaus kadras c
  */
-function IntroComic({ spec, leaving }: { spec: ComicSpec; leaving: boolean }) {
-  const rootRef = useRef<HTMLDivElement | null>(null)
-  const handle = useRef<{ destroy: () => void; exit: () => void } | null>(null)
+function IntroStory({ panels, rgb, lineIdx, lineCount, leaving }: { panels: string[]; rgb: string; lineIdx: number; lineCount: number; leaving: boolean }) {
+  const [vp, setVp] = useState({ w: 800, h: 360 })
   const [gone, setGone] = useState(false)
   useEffect(() => {
-    const root = rootRef.current
-    if (!root) return
-    handle.current = playComic(root, spec, () => setGone(true))
-    return () => { handle.current?.destroy(); handle.current = null }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const upd = () => setVp({ w: window.innerWidth, h: window.innerHeight })
+    upd(); window.addEventListener('resize', upd)
+    return () => window.removeEventListener('resize', upd)
   }, [])
   useEffect(() => {
     if (!leaving) return
-    handle.current?.exit()
-    const tm = window.setTimeout(() => setGone(true), 1400)   // saugiklis, jei rAF sustotų
+    const tm = window.setTimeout(() => setGone(true), 900)
     return () => window.clearTimeout(tm)
   }, [leaving])
   if (gone || typeof document === 'undefined') return null
+  const beat = Math.min(2, Math.floor((Math.max(0, lineIdx) * 3) / Math.max(1, lineCount)))
+  const visible = beat === 0 ? [0] : beat === 1 ? [1] : [1, 2]
+  const gap = 12
+  const W = vp.w - 32
+  const H = vp.h - Math.min(130, vp.h * 0.27) - 20          // apačia paliekama replikos burbului
+  const sumAr = visible.reduce((n, i) => n + INTRO_AR[i], 0)
+  const h = Math.max(60, Math.min(H, (W - gap * (visible.length - 1)) / sumAr))
+  const total = h * sumAr + gap * (visible.length - 1)
+  const top = 10 + (H - h) / 2
+  let x = (vp.w - total) / 2
+  const box: Record<number, { left: number; width: number }> = {}
+  for (const i of visible) { box[i] = { left: x, width: h * INTRO_AR[i] }; x += h * INTRO_AR[i] + gap }
   return createPortal(
-    <div style={{ position: 'fixed', inset: 0, zIndex: 345, background: leaving ? 'transparent' : '#040307', transition: 'background 0.5s ease' }}>
-      <div ref={rootRef} aria-hidden style={{ position: 'absolute', inset: 0, bottom: 'min(120px, 24vh)', overflow: 'hidden' }} />
+    <div aria-hidden style={{ position: 'fixed', inset: 0, zIndex: 345, background: '#040307', opacity: leaving ? 0 : 1, transition: 'opacity 0.8s ease', overflow: 'hidden' }}>
+      <style>{`@keyframes rvnTutStoryDrift { from { transform: scale(1); } to { transform: scale(1.045); } }`}</style>
+      {panels.map((src, i) => {
+        const on = !!box[i]
+        // paslėptas kadras laukia šalia: dar nerodytas – dešinėje, jau rodytas – kairėje
+        const w = on ? box[i].width : h * INTRO_AR[i]
+        const left = on ? box[i].left : (visible[0] > i ? -w * 0.12 + (vp.w - w) / 2 : w * 0.12 + (vp.w - w) / 2)
+        return (
+          <div key={src} style={{ position: 'absolute', top, left, width: w, height: h, opacity: on ? 1 : 0,
+            transition: 'left 0.9s cubic-bezier(.22,.8,.26,1), width 0.9s cubic-bezier(.22,.8,.26,1), height 0.9s ease, top 0.9s ease, opacity 0.9s ease',
+            borderRadius: 4, overflow: 'hidden', border: '3px solid #0b090d',
+            boxShadow: `0 0 0 1px rgba(${rgb},0.55), 0 0 34px rgba(${rgb},0.22), 0 14px 40px rgba(0,0,0,0.7)` }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={src} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block',
+              animation: on ? 'rvnTutStoryDrift 9s ease-out both' : 'none' }} />
+          </div>
+        )
+      })}
     </div>,
     document.body,
   )
