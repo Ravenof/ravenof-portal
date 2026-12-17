@@ -140,6 +140,19 @@ export function TutorialOverlay(p: TutorialOverlayProps) {
   const [inspecting, setInspecting] = useState(false)
   // Dialogo burbulas keliauja Į VIRŠŲ, kai rodomas objektas yra po juo (QA 2026-08-18).
   const [bubbleTop, setBubbleTop] = useState(false)
+  // Priešo portreto vieta (ekrano viršuje per vidurį) – tikslo juosta dedama ŠALIA jo, ne ant jo.
+  const [foe, setFoe] = useState<Rect | null>(null)
+  useEffect(() => {
+    const read = () => {
+      const el = document.querySelector('[data-tut="hp-ai"]')
+      const r = el?.getBoundingClientRect()
+      const next = r && r.width > 0 && r.top < 160 ? { x: r.left, y: r.top, w: r.width, h: r.height } : null
+      setFoe((cur) => (sameRect(cur, next) ? cur : next))
+    }
+    read()
+    const iv = window.setInterval(read, 400)
+    return () => window.clearInterval(iv)
+  }, [])
   const bubbleTopRef = useRef(false)
   const raf = useRef(0)
   const prevHs = useRef<Rect[]>([])
@@ -355,6 +368,23 @@ export function TutorialOverlay(p: TutorialOverlayProps) {
       )}
 
       {/* Viršutinė juosta: žingsnis · tikslas · praleisti pamoką (viena vieta, neužstoja kovos kampų) */}
+      {foe ? (
+        <>
+          {/* 873+: juosta NEBEDENGIA priešo portreto – tikslas kairėje nuo jo, „praleisti" dešinėje */}
+          {p.objective && (
+            <div className="rvn-tut-obj rvn-tut-obj-split" style={{ left: 'auto', right: Math.max(8, vp.w - foe.x + 8), transform: 'none', maxWidth: Math.max(140, Math.min(360, foe.x - 16)) }}>
+              <span className="rvn-tut-obj-main" style={{ alignItems: 'flex-end', textAlign: 'right' }}>
+                <span style={{ opacity: 0.7, fontSize: 9, letterSpacing: '0.18em' }}>{p.labels.objective} · {p.step}/{p.total}</span>
+                <span style={{ fontWeight: 800, fontSize: 12.5, lineHeight: 1.2 }}>{p.objective}</span>
+              </span>
+            </div>
+          )}
+          <div className="rvn-tut-obj rvn-tut-obj-split" style={{ left: foe.x + foe.w + 8, transform: 'none', padding: '3px 10px' }}>
+            {!p.objective && <span className="rvn-tut-obj-step">{p.step}/{p.total}</span>}
+            <button type="button" onClick={() => setConfirmSkip(true)} className="rvn-tut-obj-skip" style={{ borderLeft: p.objective ? 0 : undefined, paddingLeft: p.objective ? 0 : undefined }}>{p.labels.skipLesson}</button>
+          </div>
+        </>
+      ) : (
       <div className="rvn-tut-obj">
         <span className="rvn-tut-obj-step">{p.step}/{p.total}</span>
         {p.objective && (
@@ -365,6 +395,7 @@ export function TutorialOverlay(p: TutorialOverlayProps) {
         )}
         <button type="button" onClick={() => setConfirmSkip(true)} className="rvn-tut-obj-skip">{p.labels.skipLesson}</button>
       </div>
+      )}
 
       {/* Dialogue bubble (+ titrai) */}
       {p.dialogue && (
