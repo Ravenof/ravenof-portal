@@ -181,6 +181,24 @@ export const LINES = {
   'c7-09': L('Manęs tau nebereikia. Bet jei pasiilgsi seno varno – žinai, kur mane rasti. Sėkmės, vade.', 'You no longer need me. But should you miss an old raven – you know where to find me. Good luck, commander.'),
   'c7-e6': L('Pasiūlymas dar galioja. Pagalvok.', 'The offer still stands. Think it over.'),
   'c7-10': L('Dar ne aušra, vade. Kelkis – jis nelaimėjo, kol tu nepasidavei. Dar kartą.', 'It is not dawn yet, commander. Get up – he has not won until you give up. Once more.'),
+
+  // ── Pasakotojo įžangos (skyriaus komikso metu) ──
+  'c0-n1': L('Trečia naktis kelyje į Varngradą. Vienas vežimas, viena užantspauduota skrynia ir įsakymas, kurio niekas nepaaiškino: nugabenti ją iki vartų prieš aušrą.', 'The third night on the road to Varngradas. One wagon, one sealed chest, and an order nobody explained: deliver it to the gates before dawn.'),
+  'c0-n2': L('Tau pirmą kartą patikėtas būrys. Šalia joja Senasis Korvas – žvalgas, kuris šiuo keliu ėjo dar tada, kai jis turėjo kitą vardą.', 'It is the first time you have been trusted with a squad. Beside you rides Old Korvas – a scout who walked this road back when it had a different name.'),
+  'c1-n1': L('Miškas baigėsi prie tarpeklio. Per jį – vienintelis tiltas penkių dienų kelio spinduliu, ir visi šiose apylinkėse žino, kas jame renka muitą.', 'The forest ended at a gorge. Across it lies the only bridge within five days’ ride, and everyone in these parts knows who collects the toll there.'),
+  'c1-n2': L('Korvas sulėtino žirgą dar nepamatęs žibinto. Kardą jis paliko makštyje – kol kas.', 'Korvas slowed his horse before the lantern even came into view. He left his sword in its sheath – for now.'),
+  'c2-n1': L('Už tilto kelias leidosi žemyn, į rūką. Žemėlapiuose ši vieta pažymėta tuščia dėme – kartografai čia negrįžta pasitikslinti.', 'Beyond the bridge the road sloped down into fog. On the maps this place is a blank patch – cartographers do not come back to double-check.'),
+  'c2-n2': L('Vežimo ratai ėmė klimpti. Vanduo abipus kelio buvo juodas ir visiškai ramus. Per daug ramus.', 'The wagon wheels began to sink. The water on both sides of the road was black and perfectly still. Too still.'),
+  'c3-n1': L('Pelkė paleido juos tik prie kalvos. Jos viršūnėje stovėjo akmenų ratas, senesnis už Varngradą ir už visus jo valdovus.', 'The marsh let them go only at the foot of a hill. On its top stood a ring of stones older than Varngradas and all its rulers.'),
+  'c3-n2': L('Sakoma, kad audros naktį akmenys atsiliepia tam, kas šaukiasi pagalbos. Korvas tuo netikėjo. Iki šios nakties.', 'They say that on a stormy night the stones answer whoever calls for help. Korvas never believed it. Until tonight.'),
+  'c4-n1': L('Nuo kalvos jie leidosi jau trise. Archimagas tylėjo, Korvas skaičiavo valandas iki aušros, o skrynia vežime kartkartėmis tyliai subraškėdavo.', 'They came down the hill as three. The archmage kept silent, Korvas counted the hours until dawn, and the chest in the wagon creaked softly now and then.'),
+  'c4-n2': L('Ant uolos stūksojo apleista koplyčia. Viename jos lange degė šviesa – vadinasi, kažkas ten vis dar budėjo.', 'On a rock stood an abandoned chapel. A light burned in one of its windows – so someone was still keeping watch.'),
+  'c5-n1': L('Dangus rytuose ėmė mėlti, kai kelias susiaurėjo į tarpeklį. Ant uolų kabojo totemai, ir kiekvienas iš jų žiūrėjo į kelią.', 'The eastern sky was turning blue when the road narrowed into a gorge. Totems hung from the rocks, and every one of them faced the road.'),
+  'c5-n2': L('Goblinų žemė. Tie prie laužo buvo tik vaikai – dabar ateis ta, kuri juos užaugino.', 'Goblin land. The ones at the campfire were only children – now comes the one who raised them.'),
+  'c6-n1': L('Iki vartų liko valanda kelio. Kryžkelėje, ant senojo mylios akmens, kažkas sėdėjo taip ramiai, lyg lauktų būtent jų.', 'An hour’s ride remained to the gates. At the crossroads, on the old milestone, someone sat as calmly as if waiting for them and no one else.'),
+  'c6-n2': L('Jis neturėjo nei ginklo, nei palydos. Tik ritinį, plunksną ir šypseną to, kuris dar niekada nepralaimėjo derybų.', 'He had no weapon and no escort. Only a scroll, a quill, and the smile of one who has never lost a negotiation.'),
+  'c7-n1': L('Varngrado sienos iškilo iš rūko kartu su pirmąja šviesa. Vartai buvo uždaryti – jie atsidaro tik saulei patekėjus, nė akimirka anksčiau.', 'The walls of Varngradas rose out of the fog with the first light. The gates were shut – they open only at sunrise, not a moment sooner.'),
+  'c7-n2': L('Korvas nulipo nuo žirgo, priėjo prie vežimo ir pirmą kartą per tris dienas palietė skrynios antspaudus.', 'Korvas dismounted, walked up to the wagon and, for the first time in three days, touched the seals on the chest.'),
 } satisfies Record<string, V4Line>
 
 export type V4LineId = keyof typeof LINES

@@ -18,6 +18,9 @@ const KORVAS = tr('Senasis Korvas', 'Old Korvas')
 
 /** Korvo replika. */
 const K = (id: V4LineId): Dialogue => ({ id, speaker: 'guide', name: KORVAS, text: LINES[id].lt })
+/** Pasakotojo eilutė (skyriaus įžangos komikso metu). */
+const NARR = tr('Naktis prieš Varngradą', 'The Night Road')
+const N = (id: V4LineId): Dialogue => ({ id, speaker: 'narrator', name: NARR, text: LINES[id].lt })
 /** Priešo replika: vardas + portretas iš jo kortos art'o. */
 const enemy = (name: string, card: string) => (id: V4LineId): Dialogue =>
   ({ id, speaker: 'enemy', name, text: LINES[id].lt, portraitCard: card })
@@ -48,7 +51,7 @@ const HOK = 'Hokieg’as'
 const GOB = 'Goblinas žvalgas'
 
 const C0_STEPS: LessonStep[] = [
-  { id: 'c0-intro', dialogue: [K('c0-01'), TYK('c0-e1'), K('c0-02')], complete: { on: 'next' } },
+  { id: 'c0-intro', dialogue: [N('c0-n1'), N('c0-n2'), K('c0-01'), TYK('c0-e1'), K('c0-02')], complete: { on: 'next' } },
 
   { id: 'c0-gold', dialogue: [K('c0-03')], ...show(anchor('gold'), tr('Auksas', 'Gold')), complete: { on: 'next' } },
   { id: 'c0-cost', dialogue: [K('c0-04')], ...show(hand(SCOUT), tr('Kaina', 'Cost')), complete: { on: 'next' } },
@@ -133,7 +136,7 @@ const RIDER = 'Piratas raitelis'
 const MAROD = 'Piratas Marodierius'
 
 const C1_STEPS: LessonStep[] = [
-  { id: 'c1-intro', dialogue: [KER('c1-e1'), K('c1-01')], complete: { on: 'next' } },
+  { id: 'c1-intro', dialogue: [N('c1-n1'), N('c1-n2'), KER('c1-e1'), K('c1-01')], complete: { on: 'next' } },
 
   // ── kortos anatomija ──
   { id: 'c1-star', dialogue: [K('c1-02')], showCard: SHI, complete: { on: 'next' } },
@@ -233,7 +236,7 @@ const TRAP = 'Paslėpta galia'
 const ZGUARD = 'Zombis sargas'
 
 const C2_STEPS: LessonStep[] = [
-  { id: 'c2-intro', dialogue: [K('c2-01'), VAE('c2-e1')], complete: { on: 'next' } },
+  { id: 'c2-intro', dialogue: [N('c2-n1'), N('c2-n2'), K('c2-01'), VAE('c2-e1')], complete: { on: 'next' } },
   { id: 'c2-spell-intro', dialogue: [K('c2-02')], ...show(hand(BURST), tr('Burtas', 'Spell')), complete: { on: 'next' } },
   { id: 'c2-spell', objective: tr('Sudegink zombį Ugnies pliūpsniu', 'Burn a zombie with the Fire Burst'),
     dialogue: [K('c2-03')], ...drag(hand(BURST), foe('Zombis')),
@@ -299,7 +302,7 @@ const LISV = (id: V4LineId): Dialogue => ({ id, speaker: 'narrator', name: LIS, 
 const CHAMP = anchor('champion-you')
 
 const C3_STEPS: LessonStep[] = [
-  { id: 'c3-intro', dialogue: [VAE('c3-e1'), K('c3-01')], highlight: [foe('Mirties baronė Vaela')], complete: { on: 'next' } },
+  { id: 'c3-intro', dialogue: [N('c3-n1'), N('c3-n2'), VAE('c3-e1'), K('c3-01')], highlight: [foe('Mirties baronė Vaela')], complete: { on: 'next' } },
   { id: 'c3-champ', dialogue: [K('c3-02')], showCard: LIS, complete: { on: 'next' } },
   { id: 'c3-tribute', dialogue: [K('c3-03')], showCard: LIS, complete: { on: 'next' } },
   { id: 'c3-summon', objective: tr('Iškviesk čempioną ir paaukok dvi kortas', 'Summon the champion and offer two cards'),
@@ -361,7 +364,7 @@ const SHIELDED = 'Ordino pėstininkas'
 const DORYS = 'Liucijus Dorys'
 
 const C4_STEPS: LessonStep[] = [
-  { id: 'c4-intro', dialogue: [K('c4-01'), MAD('c4-e1'), K('c4-02')], complete: { on: 'next' } },
+  { id: 'c4-intro', dialogue: [N('c4-n1'), N('c4-n2'), K('c4-01'), MAD('c4-e1'), K('c4-02')], complete: { on: 'next' } },
   { id: 'c4-art-intro', dialogue: [K('c4-03')], showCard: HEART, complete: { on: 'next' } },
   { id: 'c4-art', objective: tr('Padėk artefaktą', 'Place the artifact'),
     dialogue: [K('c4-04')], ...drag(hand(HEART), anchor('artifacts-you')), label: tr('Artefaktai', 'Artifacts'),
@@ -432,7 +435,7 @@ const MARG = 'Margareta'
 const NIGHT = 'Nakties tarnas'
 
 const C5_STEPS: LessonStep[] = [
-  { id: 'c5-intro', dialogue: [GOR('c5-e1'), K('c5-01')], complete: { on: 'next' } },
+  { id: 'c5-intro', dialogue: [N('c5-n1'), N('c5-n2'), GOR('c5-e1'), K('c5-01')], complete: { on: 'next' } },
   { id: 'c5-freeze', objective: tr('Sušaldyk vadą Ledo spinduliu', 'Freeze the chief with the Ice Ray'),
     dialogue: [K('c5-02')], ...drag(hand(ICE), foe(CHIEF)),
     allow: [{ kind: 'play-spell', cardName: ICE }], wrongHint: HINT_GLOW,
@@ -501,7 +504,7 @@ const KHEM = 'Khem’as'
 const CURSE = 'Kraujo skola'
 
 const C6_STEPS: LessonStep[] = [
-  { id: 'c6-intro', dialogue: [OGL('c6-e1'), K('c6-01')], complete: { on: 'next' } },
+  { id: 'c6-intro', dialogue: [N('c6-n1'), N('c6-n2'), OGL('c6-e1'), K('c6-01')], complete: { on: 'next' } },
   { id: 'c6-gift', apply: { seedYouDeckTop: [CURSE] },
     dialogue: [OGL('c6-e2'), K('c6-02')], ...show(anchor('deck-you'), tr('Tavo kaladė', 'Your deck')), complete: { on: 'next' } },
   endStep('c6-end1'),
@@ -549,7 +552,7 @@ const chapter6: LessonSeed = {
 // 7 SKYRIUS — FINALAS: VARNGRADO VARTAI (tikra kova savo starter kalade)
 // ════════════════════════════════════════════════════════════════════════════
 const C7_STEPS: LessonStep[] = [
-  { id: 'c7-intro', dialogue: [K('c7-01'), K('c7-02'), OGL('c7-e1')], complete: { on: 'next' } },
+  { id: 'c7-intro', dialogue: [N('c7-n1'), N('c7-n2'), K('c7-01'), K('c7-02'), OGL('c7-e1')], complete: { on: 'next' } },
   { id: 'c7-coin', dialogue: [K('c7-03')], highlight: [anchor('coin')], complete: { on: 'next' } },
   { id: 'c7-mulligan', objective: tr('Pakeisk brangias pradines kortas arba pasilik visas', 'Swap costly opening cards or keep them all'),
     dialogue: [K('c7-04'), K('c7-05')], allow: [{ kind: 'mulligan' }],

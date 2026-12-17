@@ -53,6 +53,8 @@ export type ComicSpec = {
   /** Pakartotinis gebėjimas toje pačioje kovoje – trumpa versija be pavadinimo. */
   rep?: boolean
   title: string
+  /** Mokymų įžanga: kadrai NEišslysta patys ir bakstelėjimas jų nepraleidžia – išeinama per grąžintą `exit()`. */
+  hold?: boolean
   /** Frakcijos švytėjimo spalva „r,g,b". */
   rgb: string
   focus?: { closeup?: ComicFocus; action?: ComicFocus; hero?: ComicFocus }
@@ -187,7 +189,7 @@ const S = {
  * Sugroja intarpą `root` elemente (turi dengti visą ekraną). `onDone` – kai kadrai išslydo.
  * Bakstelėjimas po 0,4 s praleidžia. `destroy()` nutraukia be `onDone`.
  */
-export function playComic(root: HTMLElement, spec: ComicSpec, onDone: () => void): { destroy: () => void } {
+export function playComic(root: HTMLElement, spec: ComicSpec, onDone: () => void): { destroy: () => void; exit: () => void } {
   const low = isLow()
   const VW = root.clientWidth || window.innerWidth, VH = root.clientHeight || window.innerHeight
   const SW = Math.min(VW, VH * 16 / 9), SH = SW * 9 / 16, OX = (VW - SW) / 2, OY = (VH - SH) / 2
@@ -439,7 +441,8 @@ export function playComic(root: HTMLElement, spec: ComicSpec, onDone: () => void
     tw(D, { a: 0 }, 300, lin, 40)
     at(comicExitMs(spec), finish)
   }
-  function onTap() { if (!exiting && performance.now() - t0wall > 400) exit() }
+  function onTap() { if (!spec.hold && !exiting && performance.now() - t0wall > 400) exit() }
+  const autoExit = () => { if (!spec.hold) exit() }
   root.addEventListener('pointerdown', onTap)
   const titleIn = (s: number, d: number) => { Ti.a = 1; Ti.s = s; tw(Ti, { s: 1 }, d, ei) }
 
@@ -449,7 +452,7 @@ export function playComic(root: HTMLElement, spec: ComicSpec, onDone: () => void
     tw(D, { a: rep ? 0.6 : 0.8 }, 90); slash(FLAT, 90, 200); S.zap()
     at(rep ? 0 : 90, () => { enter(p, from, 0); S.whoosh(); LN.cx = 50; LN.cy = 50; tw(LN, { a: 0.45 }, 80); zoom(p, { z: 1.08 }, 700) })
     at(rep ? 150 : 280, () => { hold = rep ? 30 : 60; flash(spec.soft ? 0.18 : 0.3, 220); if (spec.soft) S.chime(); else S.hit(120, 0.9); if (!rep) titleIn(1.6, 140) })
-    at(rep ? 330 : 680, exit)
+    at(rep ? 330 : 680, autoExit)
   } else if (kind === 'ult') {
     tw(D, { a: 0.88 }, 110); slash([[0, 18], [100, 82]], 130, 300); S.zap(); S.coin()
     at(70, () => { slash([[0, 82], [100, 18]], 130, 300); S.zap() })
@@ -459,13 +462,13 @@ export function playComic(root: HTMLElement, spec: ComicSpec, onDone: () => void
     at(t + 190, () => { const u = P.Ul; hold = 110; shake(24); flash(0.5, 340); burst(50, 62, 90, 1.2); S.bell(); S.stab(); S.hit(80, 1); S.coin()
       if (u) { u.f = 1; tw(u, { f: 0 }, 280); u.s = 1.05; tw(u, { s: 1 }, 260, eob); tw(u, { z: 1.03 }, 900, lin) }
       LN.cx = 50; LN.cy = 62; LN.a = 0.6; tw(LN, { a: 0.25 }, 500, lin); titleIn(2.4, 170) })
-    at(rep ? 760 : 1500, exit)
+    at(rep ? 760 : 1500, autoExit)
   } else if (lvl === 'full' && tpl === 'sukes') {
     S.riser(1.05); tw(D, { a: 0.86 }, 140); slash([[31, 0], [36, 48], [27, 58], [30, 100]], 140, 260); S.zap()
     at(60, () => slash([[70, 100], [64, 52], [73, 42], [69, 0]], 140, 260))
     at(150, () => drop(P.ShL, -125, 18, 150)); at(480, () => drop(P.ShR, 125, 84, 190))
     at(900, () => { const h = P.ShC; tw(LN, { a: 0 }, 100); if (h) { h.a = 1; h.s = 0.25; h.rot = -8; h.z = 1.15; tw(h, { s: 1, rot: 0 }, 200, ei) } S.whoosh() })
-    at(1100, () => slamFx(P.ShC, 50, 50)); at(1750, exit)
+    at(1100, () => slamFx(P.ShC, 50, 50)); at(1750, autoExit)
   } else if (lvl === 'full' && tpl === 'plysys') {
     S.riser(0.35); tw(D, { a: 0.86 }, 140); slash([[30, 0], [26, 46], [33, 56], [28, 100]], 150, 280); S.zap()
     at(150, () => { const h = P.PlH; if (h) { h.a = 1; h.s = 1.7; h.z = 1.2; tw(h, { s: 1 }, 200, ei) } S.whoosh() })
@@ -474,7 +477,7 @@ export function playComic(root: HTMLElement, spec: ComicSpec, onDone: () => void
     at(800, () => { enter(P.PlE, 115, 0); zoom(P.PlE, { z: 1.08 }, 1200); S.whoosh(); S.hit(170, 0.7); LN.cx = 75; LN.cy = 25 })
     at(1080, () => { enter(P.PlA, 115, 0); zoom(P.PlA, { z: 1.06 }, 1000); S.whoosh(); S.hit(200, 0.8); LN.cy = 72 })
     at(1400, () => { hold = 70; shake(14); flash(0.3, 260); S.bell(); S.stab(); titleIn(2.2, 160); tw(LN, { a: 0.2 }, 400, lin) })
-    at(1950, exit)
+    at(1950, autoExit)
   } else if (lvl === 'full' && tpl === 'kryzius') {
     S.riser(0.95); tw(D, { a: 0.88 }, 130); slash([[0, 6], [100, 94]], 130, 300); S.zap()
     at(70, () => { slash([[0, 94], [100, 6]], 130, 300); S.zap() })
@@ -486,24 +489,24 @@ export function playComic(root: HTMLElement, spec: ComicSpec, onDone: () => void
       LN.cx = 50; LN.cy = 50; tw(LN, { a: 0.5 }, 80) })
     at(900, () => { if (P.KrT) tw(P.KrT, { y: -5 }, 160); if (P.KrB) tw(P.KrB, { y: 5 }, 160); tw(LN, { a: 0 }, 100)
       const h = P.KrH; if (h) { h.a = 1; h.s = 0.2; h.rot = -14; h.z = 1.15; tw(h, { s: 1, rot: 0 }, 200, ei) } S.whoosh() })
-    at(1100, () => slamFx(P.KrH, 50, 50)); at(1750, exit)
+    at(1100, () => slamFx(P.KrH, 50, 50)); at(1750, autoExit)
   } else if (lvl === 'full') {
     S.riser(1.25); tw(D, { a: 0.86 }, 140); slash(ZIG, 150, 280); S.zap()
     at(150, () => { enter(P.A, 115, 0); zoom(P.A, { z: 1.06 }, 1800); S.whoosh(); S.hit(150, 0.7); LN.cx = 50; LN.cy = 28; tw(LN, { a: 0.5 }, 80) })
     at(600, () => { enter(P.B, -115, 0); zoom(P.B, { z: 1.05, ix: -1.5 }, 1500); S.whoosh(); S.hit(190, 0.8); LN.cy = 72 })
-    heroSlam(1100); at(1900, exit)
+    heroSlam(1100); at(1900, autoExit)
   } else if (lvl === 'medium') {
     S.riser(0.75); tw(D, { a: 0.86 }, 120); slash(FLAT, 120, 240); S.zap()
     at(120, () => { enter(P.Wd, 115, 0); zoom(P.Wd, { z: 1.08 }, 1000); S.whoosh(); S.hit(150, 0.7); LN.cx = 50; LN.cy = 50; tw(LN, { a: 0.5 }, 80) })
-    heroSlam(560); at(1150, exit)
+    heroSlam(560); at(1150, autoExit)
   } else if (lvl === 'short') {
     tw(D, { a: 0.8 }, 90); slash(FLAT, 100, 220); S.zap()
     at(100, () => { enter(P.Wd, 115, 0); zoom(P.Wd, { z: 1.1 }, 600); S.whoosh(); LN.cx = 50; LN.cy = 50; tw(LN, { a: 0.5 }, 80) })
     at(300, () => { hold = 60; flash(0.3, 220); S.hit(110, 0.9); S.bell() })
-    at(650, exit)
+    at(650, autoExit)
   } else {
     tw(D, { a: 0.8 }, 160); if (P.Hr) { P.Hr.z = 1; tw(P.Hr, { a: 1 }, 180, lin) } Ti.a = 1
-    at(COMIC_TIMES.static.exitAt, exit)
+    at(COMIC_TIMES.static.exitAt, autoExit)
   }
 
   let mistSprite: HTMLCanvasElement | null = null
@@ -649,5 +652,5 @@ export function playComic(root: HTMLElement, spec: ComicSpec, onDone: () => void
     raf = requestAnimationFrame(frame)
   }
   last = performance.now(); raf = requestAnimationFrame(frame)
-  return { destroy: () => { if (!finished) { finished = true; cleanup() } } }
+  return { destroy: () => { if (!finished) { finished = true; cleanup() } }, exit }
 }

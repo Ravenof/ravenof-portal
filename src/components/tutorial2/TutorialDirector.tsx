@@ -37,6 +37,8 @@ import type { GrantedReward } from '@/lib/progression/types'
 import { WRONG_VOICE_IDS, GOOD_VOICE_IDS } from '@/data/tutorialLessons/systemVoice'
 import { useT, useLocale } from '@/lib/i18n/react'
 import { V4_RETRY, V4_LEAVE } from '@/data/tutorialLessons/v4'
+import { tutorialLessonSeeds } from '@/data/tutorialLessons/lessonSeeds'
+import { playComic, type ComicSpec, type ComicKit, type ComicTemplate } from '@/lib/game/comicStage'
 import type { StarterDeck } from '@/lib/starterDecks'
 
 /** Finalo priešininkas: Demonų orda; jei žaidėjas pats žaidžia demonais – Mirties maršas. */
@@ -67,7 +69,10 @@ export function TutorialDirector({ lesson, onExit, starters }: { lesson: LessonR
   const [pool, setPool] = useState<CardPool | null>(null)
   // Kol pool'as kraunasi (phase='loading') – originalus config'as; užsikrovus – TUT kortų vardai
   // perrašyti tikrų kolekcijos kortų vardais (žr. CardPool.rewriteLesson).
-  const cfg = useMemo(() => (pool ? pool.rewriteLesson(lesson.config) : lesson.config), [pool, lesson.config])
+  // V4: scenarijus imamas iš KODO seed'o (DB eilutė reikalinga tik id / progresui / atlygiui) –
+  // tekstų ir žingsnių pakeitimams nebereikia admin „Įkelti iš kodo".
+  const baseCfg = useMemo(() => tutorialLessonSeeds.find((sd) => sd.seedKey === lesson.seed_key)?.config ?? lesson.config, [lesson.seed_key, lesson.config])
+  const cfg = useMemo(() => (pool ? pool.rewriteLesson(baseCfg) : baseCfg), [pool, baseCfg])
   const steps = useMemo(() => cfg.steps ?? [], [cfg])
   const [stepIdx, setStepIdx] = useState(0)
   const [dialogueIdx, setDialogueIdx] = useState(0)
@@ -191,7 +196,9 @@ export function TutorialDirector({ lesson, onExit, starters }: { lesson: LessonR
       const res = await playTutorialVoice(d.voiceId)
       if (seq !== voiceSeq.current) return
       setVoicePlaying(false)
-      const wait = res.played ? AFTER_VOICE_MS : estimateReadMs(d.voiceText ?? d.text)
+      // Be balso: aiškinamuose žingsniuose („Toliau") skaitytojas pats sprendžia, kada tęsti
+      if (!res.played && s?.complete.on === 'next') return
+      const wait = res.played ? AFTER_VOICE_MS : Math.round(estimateReadMs(d.voiceText ?? d.text) * 1.5)
       timer = window.setTimeout(() => { if (seq === voiceSeq.current) advanceDialogue() }, wait)
     })()
     return () => { window.clearTimeout(timer) }
@@ -504,12 +511,26 @@ export function TutorialDirector({ lesson, onExit, starters }: { lesson: LessonR
     setAttempt((x) => x + 1); setStepIdx(0); setDialogueIdx(0); setStuck(false); setPhase('play')
   }, [])
 
-  // ── V4: skyriaus įžangos komikso kadrai (public/tutorial/v4/cN-{a,b,c}.webp), rodomi per pirmą žingsnį ──
-  const introPanels = useMemo(() => {
-    const m = /^tut-v4-(c\d)$/.exec(lesson.seed_key ?? '')
-    return m ? (['a', 'b', 'c'] as const).map((k) => `/tutorial/v4/${m[1]}-${k}.webp`) : null
+  // ── V4: skyriaus įžanga – tas pats komikso variklis kaip legendinių iškvietimuose (kadrai trenkiasi ir LIEKA,
+  //    kol skaitomos replikos), po jos – skyriaus pavadinimo kortelė ir tik tada kova ──
+  const introSpec = useMemo<ComicSpec | null>(() => {
+    const m = /^tut-v4-c(\d)$/.exec(lesson.seed_key ?? '')
+    if (!m) return null
+    const look = INTRO_LOOK[Number(m[1])] ?? INTRO_LOOK[0]
+    return { level: 'full', kind: 'summon', hold: true, template: look.tpl, kit: look.kit, rgb: look.rgb,
+      closeup: `/tutorial/v4/c${m[1]}-a.webp`, action: `/tutorial/v4/c${m[1]}-b.webp`, hero: `/tutorial/v4/c${m[1]}-c.webp`,
+      title: lessonText(lesson.title, locale, false) ?? '' }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lesson.seed_key])
-  useEffect(() => { for (const u of introPanels ?? []) { const im = new Image(); im.src = u } }, [introPanels])
+  const [titleCard, setTitleCard] = useState(false)
+  const leftIntro = useRef(false)
+  useEffect(() => {
+    if (!introSpec || phase !== 'play' || stepIdx !== 1 || leftIntro.current) return
+    leftIntro.current = true
+    setTitleCard(true)
+    const tm = window.setTimeout(() => setTitleCard(false), 3400)
+    return () => window.clearTimeout(tm)
+  }, [introSpec, phase, stepIdx])
 
   // ── overlay data ──
   const pointerFine = useMemo(() => isPointerFine(), [])
@@ -624,46 +645,69 @@ export function TutorialDirector({ lesson, onExit, starters }: { lesson: LessonR
           onExit={() => { stopTutorialVoice(); onExit(false) }}
         />
       )}
-      {phase === 'play' && stepIdx === 0 && introPanels && (
-        <IntroPanels panels={introPanels} lineIdx={dialogueIdx} lineCount={steps[0]?.dialogue?.length ?? 1} />
-      )}
+      {phase === 'play' && introSpec && stepIdx <= 1 && <IntroComic key={attempt} spec={introSpec} leaving={stepIdx > 0} />}
+      {titleCard && <TitleCard title={lessonText(lesson.title, locale, false) ?? ''} subtitle={lessonText(lesson.subtitle, locale, false) ?? ''} />}
       {phase === 'reward' && <RewardScreen title={lessonText(lesson.title, locale, false)} subtitle={lessonText(lesson.subtitle, locale, false)} reward={reward} onDone={() => onExit(true)} />}
     </>
   )
 }
 
+/** Skyrių įžangų išvaizda: komikso šablonas, efektų rinkinys ir švytėjimo spalva (pagal kadrų akcentą). */
+const INTRO_LOOK: { tpl: ComicTemplate; kit: ComicKit; rgb: string }[] = [
+  { tpl: 'zaibas', kit: 'inferno', rgb: '240,140,40' },   // 0 laužas
+  { tpl: 'sukes', kit: 'sea', rgb: '230,200,90' },        // 1 tiltas
+  { tpl: 'plysys', kit: 'grave', rgb: '90,220,120' },     // 2 pelkė
+  { tpl: 'kryzius', kit: 'storm', rgb: '90,170,255' },    // 3 archimagas
+  { tpl: 'zaibas', kit: 'holy', rgb: '240,200,110' },     // 4 koplyčia
+  { tpl: 'sukes', kit: 'arcane', rgb: '110,200,255' },    // 5 šaltis
+  { tpl: 'plysys', kit: 'inferno', rgb: '230,60,50' },    // 6 sutartis
+  { tpl: 'kryzius', kit: 'holy', rgb: '245,200,100' },    // 7 vartai
+]
+
 /**
- * V4 — skyriaus įžanga: trys komikso kadrai (3:1 vieta, 2:1 veikėjas, 3:4 grėsmė) po vieną per visą
- * ekraną, po Korvo / priešo replikų burbulu. Kadrai paskirstomi replikoms; jei replikų mažiau nei
- * kadrų – toje pačioje replikoje kadras pasikeičia pats po kelių sekundžių.
+ * V4 — skyriaus įžanga komikso varikliu (lib/game/comicStage, `hold`): trys kadrai trenkiasi kaip
+ * legendinio iškvietimo intarpe ir LIEKA ekrane, kol žaidėjas skaito pasakotojo, Korvo ir priešo
+ * replikas (burbulas – virš šio sluoksnio). `leaving` → kadrai išslysta įprasta intarpo pabaiga.
  */
-function IntroPanels({ panels, lineIdx, lineCount }: { panels: string[]; lineIdx: number; lineCount: number }) {
-  const plan = useMemo(() => {
-    if (lineCount >= 3) return Array.from({ length: lineCount }, (_, i) => [Math.min(i, 2)])
-    if (lineCount === 2) return [[0, 1], [2]]
-    return [[0, 1, 2]]
-  }, [lineCount])
-  const cur = plan[Math.min(lineIdx, plan.length - 1)] ?? [2]
-  const [sub, setSub] = useState(0)
+function IntroComic({ spec, leaving }: { spec: ComicSpec; leaving: boolean }) {
+  const rootRef = useRef<HTMLDivElement | null>(null)
+  const handle = useRef<{ destroy: () => void; exit: () => void } | null>(null)
+  const [gone, setGone] = useState(false)
   useEffect(() => {
-    setSub(0)
-    if (cur.length < 2) return
-    const iv = window.setInterval(() => setSub((x) => Math.min(x + 1, cur.length - 1)), 2600)
-    return () => window.clearInterval(iv)
+    const root = rootRef.current
+    if (!root) return
+    handle.current = playComic(root, spec, () => setGone(true))
+    return () => { handle.current?.destroy(); handle.current = null }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lineIdx])
-  const active = cur[Math.min(sub, cur.length - 1)]
-  const AR = [3, 2, 0.75]
+  }, [])
+  useEffect(() => {
+    if (!leaving) return
+    handle.current?.exit()
+    const tm = window.setTimeout(() => setGone(true), 1400)   // saugiklis, jei rAF sustotų
+    return () => window.clearTimeout(tm)
+  }, [leaving])
+  if (gone || typeof document === 'undefined') return null
+  return createPortal(
+    <div style={{ position: 'fixed', inset: 0, zIndex: 345, background: leaving ? 'transparent' : '#040307', transition: 'background 0.5s ease' }}>
+      <div ref={rootRef} aria-hidden style={{ position: 'absolute', inset: 0, bottom: 'min(120px, 24vh)', overflow: 'hidden' }} />
+    </div>,
+    document.body,
+  )
+}
+
+/** V4 — perėjimas iš įžangos į kovą: skyriaus pavadinimas tamsiame fone, lėtas išnykimas. */
+function TitleCard({ title, subtitle }: { title: string; subtitle: string }) {
   if (typeof document === 'undefined') return null
   return createPortal(
-    <div aria-hidden style={{ position: 'fixed', inset: 0, zIndex: 345, background: 'rgba(4,3,7,0.94)', pointerEvents: 'none', display: 'grid', placeItems: 'center', paddingBottom: 'min(150px, 30vh)' }}>
-      <style>{`@keyframes rvnTutPanelIn { from { opacity: 0; transform: scale(1.06) translateX(14px); } to { opacity: 1; transform: none; } } @keyframes rvnTutPanelDrift { from { transform: scale(1); } to { transform: scale(1.05); } }`}</style>
-      {panels.map((src, i) => i === active && (
-        <div key={src} style={{ aspectRatio: String(AR[i]), height: `min(calc(100vh - min(150px, 30vh) - 24px), calc(96vw / ${AR[i]}))`, clipPath: 'polygon(1.6% 0, 100% 0, 98.4% 100%, 0 100%)', overflow: 'hidden', animation: 'rvnTutPanelIn 0.45s cubic-bezier(.2,.8,.2,1) both', filter: 'drop-shadow(0 0 18px rgba(240,180,41,0.25))' }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={src} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover', animation: 'rvnTutPanelDrift 7s ease-out both' }} />
-        </div>
-      ))}
+    <div aria-hidden style={{ position: 'fixed', inset: 0, zIndex: 352, display: 'grid', placeItems: 'center', background: '#040307', animation: 'rvnTutTitleBg 3.4s ease both', textAlign: 'center', padding: 24 }}>
+      <style>{`@keyframes rvnTutTitleBg { 0% { opacity: 0; } 12% { opacity: 1; } 72% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes rvnTutTitleIn { 0% { opacity: 0; letter-spacing: 0.5em; } 30% { opacity: 1; letter-spacing: 0.18em; } 100% { opacity: 1; letter-spacing: 0.2em; } }
+@keyframes rvnTutRule { 0% { transform: scaleX(0); } 45% { transform: scaleX(1); } 100% { transform: scaleX(1); } }`}</style>
+      <div>
+        <div style={{ font: '800 clamp(22px, 5vw, 44px) var(--rvn-font-display, Cinzel, serif)', color: '#f0b429', textTransform: 'uppercase', animation: 'rvnTutTitleIn 2.4s ease both', textShadow: '0 0 24px rgba(240,180,41,0.45)' }}>{title}</div>
+        <div style={{ height: 2, margin: '14px auto', width: 'min(420px, 60vw)', background: 'linear-gradient(90deg, transparent, #f0b429, transparent)', animation: 'rvnTutRule 2.4s ease both' }} />
+        <div style={{ font: '500 clamp(12px, 2.2vw, 17px) var(--ravenof-font-body, serif)', color: 'rgba(243,234,211,0.8)', animation: 'rvnTutTitleBg 3.4s ease both' }}>{subtitle}</div>
+      </div>
     </div>,
     document.body,
   )
