@@ -120,7 +120,7 @@ else ok(`visos ${usedCards.size} pamokose naudojamos kortos yra patikrintame sar
 // ── pamokų sandara ──
 const keys = tutorialLessonSeeds.map((l) => l.seedKey)
 if (new Set(keys).size !== keys.length) err('dubliuoti seedKey')
-{ const v3n = tutorialLessonSeeds.filter((l) => l.seedKey.startsWith('tut-v3-')).length; if (v3n !== 8) err(`tikėtasi 8 V3 pamokų, rasta ${v3n}`) }
+if (tutorialLessonSeeds.length !== 8) err(`tikėtasi 8 V4 skyrių, rasta ${tutorialLessonSeeds.length}`)
 // V4 taisyklės: veiksmo žingsnis turi tikslą; ne daugiau kaip 2 „Toliau" iš eilės (išskyrus įžangą/pabaigą)
 for (const lesson of tutorialLessonSeeds.filter((l) => l.seedKey.startsWith('tut-v4-'))) {
   let run = 0
@@ -134,8 +134,8 @@ for (const lesson of tutorialLessonSeeds.filter((l) => l.seedKey.startsWith('tut
 for (const k of CORE_LESSON_KEYS) if (!keys.includes(k)) err(`CORE_LESSON_KEYS mini nežinomą pamoką ${k}`)
 const orders = tutorialLessonSeeds.map((l) => l.sortOrder)
 if (new Set(orders).size !== orders.length) err('dubliuoti sortOrder')
-const l8 = tutorialLessonSeeds.find((l) => l.seedKey === 'tut-v3-l8')
-if (!l8?.config.matchStartFlow) err('L8 privalo turėti matchStartFlow=true (moneta + mulliganas)')
+const l8 = tutorialLessonSeeds.find((l) => l.seedKey === 'tut-v4-c7')
+if (!l8?.config.matchStartFlow) err('Finalas (c7) privalo turėti matchStartFlow=true (moneta + mulliganas)')
 for (const l of tutorialLessonSeeds) {
   if (!l.seedKey.startsWith('tut-v4-') && l.seedKey !== 'tut-v3-l8' && l.config.matchStartFlow) err(`${l.seedKey}: matchStartFlow leidžiamas TIK L8`)
 }
