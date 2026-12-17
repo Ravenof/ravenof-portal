@@ -15,6 +15,7 @@ import { fireTrigger } from '@/lib/game/triggerSystem'
 import type { ResolvedTarget } from '@/lib/game/targetResolver'
 import { resolveMappingTargets, resolveTargets, applyTargetFilters } from '@/lib/game/targetResolver'
 import { t } from '@/lib/i18n/core'
+import { defaultChampionSkillIcon, defaultChampionSkillName } from './championSkillIcons'
 
 export type Side = 'you' | 'ai' | 'ally' | 'foe2'  // 1v1: you/ai; 2v2 komandos: A={you,ally} B={ai,foe2}
 export type TeamId = 'A' | 'B'
@@ -4048,11 +4049,11 @@ export function championSkills(ch: BoardUnit): { name: string; mappings: EffectM
     raw = [{ name: t('battle.game.skillDefault'), mappings: cfg?.mappings ?? ch.card.mappings ?? [] }]
   }
   return (raw ?? []).slice(0, 3).map((sk, i) => ({
-    name: sk.name || `Skill ${i + 1}`,
+    name: (sk.name ?? '').trim() || defaultChampionSkillName(ch.card.name, i) || `Skill ${i + 1}`,
     mappings: sk.mappings ?? [],
     unlocked: ch.phase >= i + 1,
     goldCost: Math.max(0, sk.goldCost ?? 0),
-    icon: sk.icon ?? null,
+    icon: sk.icon || defaultChampionSkillIcon(ch.card.name, i),
   }))
 }
 
