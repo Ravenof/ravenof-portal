@@ -96,6 +96,15 @@ export default function DigitalLayout({ children }: { children: React.ReactNode 
     if (deskUi && deskCompact) el.setAttribute('data-rvn-desk-compact', '1'); else el.removeAttribute('data-rvn-desk-compact')
   }, [deskUi, deskCompact])
   useEffect(() => () => { document.documentElement.removeAttribute('data-rvn-desk'); document.documentElement.removeAttribute('data-rvn-desk-compact') }, [])
+  // (871) Visa programa gyvena fiksuotame rėme (fixed inset-0) ir slenkasi tik viduje. Pats dokumentas
+  // slinktis neturi – kitaip telefone, planšetėje ir PC ekranas truputį „nuvažiuodavo" žemyn.
+  useEffect(() => {
+    const h = document.documentElement, b = document.body
+    const prev = { ho: h.style.overflow, hb: h.style.overscrollBehavior, bo: b.style.overflow, bb: b.style.overscrollBehavior }
+    h.style.overflow = 'hidden'; h.style.overscrollBehavior = 'none'; b.style.overflow = 'hidden'; b.style.overscrollBehavior = 'none'
+    window.scrollTo(0, 0)
+    return () => { h.style.overflow = prev.ho; h.style.overscrollBehavior = prev.hb; b.style.overflow = prev.bo; b.style.overscrollBehavior = prev.bb }
+  }, [])
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [storeOpen, setStoreOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)

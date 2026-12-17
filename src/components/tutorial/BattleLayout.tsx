@@ -11,6 +11,8 @@ import { useT } from '@/lib/i18n/react'
 export interface BattleLayoutProps {
   game: GameState
   isTouch: boolean
+  /** (871) Planšetės mastelis (1 = telefonas): didina krūveles, mygtukus, rezervus rankai. */
+  k?: number
   myTurn: boolean
   lastMsg: string
   railPanel: React.CSSProperties
@@ -89,13 +91,19 @@ export default function BattleLayout(props: BattleLayoutProps) {
     if (el) el.scrollTop = el.scrollHeight
   }, [logExpanded, game?.log?.length])
   const EMOTES = ['👋', '😎', '🔥', '😂', '😅', '🤝']
+  const k = props.k ?? 1
+  const kk = Math.min(k, 1.5)            // šoninių juostų turinys: saikingiau, kad tilptų į juostos plotį
+  const px = (n: number) => Math.round(n * k)
+  // Krūvelės (3 eilėje) – ne platesnės nei dešinė juosta (16vw, žr. gridTemplateColumns)
+  const railR = typeof window === 'undefined' ? 206 : Math.max(140, Math.min(window.innerWidth * 0.16, 206 * k))
+  const pileW = k === 1 ? 40 : Math.max(40, Math.min(Math.round(40 * kk), Math.floor((railR - 14) / 3)))
 
   return (
     <div className="flex-1 min-h-0 w-full" style={{ maxWidth: 1600, margin: '0 auto' }}>
       <div
         style={{
           display: 'grid', height: '100%',
-          gridTemplateColumns: 'clamp(132px,17vw,178px) minmax(0,1fr) clamp(140px,16vw,206px)',
+          gridTemplateColumns: `clamp(132px,17vw,${px(178)}px) minmax(0,1fr) clamp(140px,16vw,${px(206)}px)`,
           gridTemplateRows: 'minmax(0,1fr)',
           gap: 'clamp(4px,0.8vw,10px)',
           paddingTop: 'max(clamp(4px,1vw,10px), env(safe-area-inset-top))',
@@ -148,24 +156,24 @@ export default function BattleLayout(props: BattleLayoutProps) {
           {/* lauko korta – DEŠINYSIS lentos kraštas (kad nemaišytų su kairėj esančiais artefaktais/reakcijomis) */}
           <div className="absolute right-1 top-1/2 -translate-y-1/2 z-[8]">{dFieldRow()}</div>
 
-          <div className="relative h-full flex flex-col justify-between" style={{ gap: 'clamp(1px,0.4vh,4px)', padding: '2px clamp(56px,7vw,76px) clamp(58px,10vh,94px) clamp(8px,2.5vw,30px)' }}>
+          <div className="relative h-full flex flex-col justify-between" style={{ gap: 'clamp(1px,0.4vh,4px)', padding: `2px clamp(${px(56)}px,7vw,${px(76)}px) clamp(${px(58)}px,10vh,${px(94)}px) clamp(8px,2.5vw,30px)` }}>
             {/* Priešo avataras — viršuje-centre (ai-area = tutorial anchor: hp-ai/deck-ai/discard-ai/enemy-area) */}
             <div data-tut="ai-area" className="relative flex items-center justify-center gap-2 flex-nowrap shrink-0">
               {renderEmoteBubble?.('ai')}
-              {renderOppHand()}
-              {hpBar('ai', 0.68)}
+              {renderOppHand(k > 1.3)}
+              {hpBar('ai', 0.68 * k)}
               {goldBar('ai')}
             </div>
             {/* Priešo padarai */}
             <div className="shrink-0">{renderUnitsRow('ai', 'units-ai')}</div>
             {/* TAVO ĖJIMAS juosta — Combat UI Asset Pack v1.6 (turn-banner-player/enemy) */}
             <div className="combat-turn-banner gap-2 shrink-0 mx-auto overflow-hidden"
-              data-turn={myTurn ? 'you' : 'enemy'} style={{ width: 'min(440px, 80%)' }}>
+              data-turn={myTurn ? 'you' : 'enemy'} style={{ width: `min(${px(440)}px, 80%)`, ...(k > 1 ? { minHeight: Math.round(30 * kk) } : {}) }}>
               <span className={'shrink-0 text-[10px] font-bold uppercase tracking-[0.24em] ' + (myTurn ? '' : 'animate-pulse')}
-                style={{ color: myTurn ? '#c6a14f' : '#b0757d', fontFamily: 'var(--rvn-font-display)', textShadow: '0 1px 4px rgba(0,0,0,0.9)' }}>
+                style={{ color: myTurn ? '#c6a14f' : '#b0757d', fontFamily: 'var(--rvn-font-display)', textShadow: '0 1px 4px rgba(0,0,0,0.9)', ...(k > 1 ? { fontSize: Math.round(10 * kk) } : {}) }}>
                 {myTurn ? t('battle.layout.yourTurn') : t('battle.layout.enemyTurn')}
               </span>
-              <span className="text-[9px] truncate min-w-0" style={{ color: 'var(--text-muted)' }}>{lastMsg}</span>
+              <span className="text-[9px] truncate min-w-0" style={{ color: 'var(--text-muted)', ...(k > 1 ? { fontSize: Math.round(9 * kk) } : {}) }}>{lastMsg}</span>
             </div>
             {/* Tavo padarai */}
             <div className="shrink-0">{renderUnitsRow('you', 'units-you')}</div>
@@ -175,7 +183,7 @@ export default function BattleLayout(props: BattleLayoutProps) {
             onPointerDown={() => { avTapRef.current = Date.now() }}
             onClick={() => { if (Date.now() - avTapRef.current < 400) setEmoteOpen((v) => (v ? null : 'avatar')) }}>
             {renderEmoteBubble?.('you')}
-            {hpBar('you', 0.74)}
+            {hpBar('you', 0.74 * k)}
           </div>
 
         </section>
@@ -184,25 +192,28 @@ export default function BattleLayout(props: BattleLayoutProps) {
         <aside className="flex flex-col gap-2 min-h-0 overflow-hidden items-stretch justify-between">
           {/* AI pile'ai (viršus) */}
           <RailCard style={railPanel} className="px-0.5 py-2 flex justify-center gap-0.5 shrink-0 w-full">
-            {renderPile(t('battle.game.deck'), game.ai.deck.length, { pileKey: 'deck-ai', back: 'plain', w: 40 })}
-            {renderPile(t('battle.game.zoneGrave'), game.ai.discard.length, { faceUp: true, cards: game.ai.discard, pileKey: 'discard-ai', w: 40 })}
-            {renderPile(t('battle.game.zmk'), game.ai.zmk.length, { back: 'zmk', w: 42, pileKey: 'zmk-ai' })}
+            {renderPile(t('battle.game.deck'), game.ai.deck.length, { pileKey: 'deck-ai', back: 'plain', w: pileW })}
+            {renderPile(t('battle.game.zoneGrave'), game.ai.discard.length, { faceUp: true, cards: game.ai.discard, pileKey: 'discard-ai', w: pileW })}
+            {renderPile(t('battle.game.zmk'), game.ai.zmk.length, { back: 'zmk', w: pileW, pileKey: 'zmk-ai' })}
           </RailCard>
           {/* apvalus BAIGTI ĖJIMĄ (su mana + laikmačio žiedu) + discard */}
           <div className="flex flex-col items-center gap-1.5">
-            <div className="relative flex items-center justify-center" style={{ width: 92, height: 92 }}>
-              <TurnRing deadline={turnDeadline} size={92} />
-              {renderEndTurn()}
+            <div className="relative flex items-center justify-center" style={{ width: Math.round(92 * kk), height: Math.round(92 * kk) }}>
+              <TurnRing deadline={turnDeadline} size={Math.round(92 * kk)} />
+              {/* mygtukas pats 92 px (CSS) – planšetėje padidinamas transformacija (išmatavimai FX'ams lieka teisingi) */}
+              <div style={kk > 1 ? { transform: `scale(${kk})`, transformOrigin: 'center' } : undefined}>{renderEndTurn()}</div>
             </div>
             {/* auksas (atskirai, su monetos ikona) + parduoti kortą */}
-            {goldBar('you')}
-            {renderDiscardGold()}
+            <div className="flex flex-col items-center gap-1.5" style={kk > 1 ? { zoom: kk } : undefined}>
+              {goldBar('you')}
+              {renderDiscardGold()}
+            </div>
           </div>
           {/* Tavo pile'ai (apačia) */}
           <RailCard style={railPanel} className="px-0.5 py-2 flex justify-center gap-0.5 shrink-0 w-full">
-            {renderPile(t('battle.game.deck'), game.you.deck.length, { tut: 'deck', pileKey: 'deck-you', back: 'plain', w: 40 })}
-            {renderPile(t('battle.game.zoneGrave'), game.you.discard.length, { tut: 'discard', faceUp: true, cards: game.you.discard, pileKey: 'discard-you', w: 40 })}
-            {renderPile(t('battle.game.zmk'), game.you.zmk.length, { tut: 'zmk', back: 'zmk', w: 40, pileKey: 'zmk-you' })}
+            {renderPile(t('battle.game.deck'), game.you.deck.length, { tut: 'deck', pileKey: 'deck-you', back: 'plain', w: pileW })}
+            {renderPile(t('battle.game.zoneGrave'), game.you.discard.length, { tut: 'discard', faceUp: true, cards: game.you.discard, pileKey: 'discard-you', w: pileW })}
+            {renderPile(t('battle.game.zmk'), game.you.zmk.length, { tut: 'zmk', back: 'zmk', w: pileW, pileKey: 'zmk-you' })}
           </RailCard>
         </aside>
 
@@ -220,7 +231,7 @@ export default function BattleLayout(props: BattleLayoutProps) {
 
         {/* ── RANKA: apatinis overlay (kompaktiška; tap atidaro didelę handExpanded kortų peržiūrą – Hearthstone stiliaus). ── */}
         <div className="absolute left-0 right-0 bottom-0 z-30 flex items-end justify-center pointer-events-none"
-          style={{ height: 'clamp(52px,9vh,88px)' }}>
+          style={{ height: `clamp(${px(52)}px,9vh,${px(88)}px)` }}>
           <div className="pointer-events-auto w-full h-full flex items-end justify-center">{renderHand()}</div>
         </div>
       </div>

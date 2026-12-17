@@ -182,10 +182,13 @@ export default function DesktopBattleLayout(props: DesktopBattleLayoutProps) {
         <div className="absolute z-30 flex items-end justify-center pointer-events-none"
           style={{ left: s.railL + pad * 2 + 8, right: s.railR + pad * 2 + (s.compact ? 128 : 150), bottom: pad, height: handExpanded ? Math.round(s.handWBig * 4 / 3) + 64 : s.handZoneH }}>
           {/* Išskleidimo valdiklis – kairėje nuo vėduoklės (pakelta korta jo neuždengia); pats jokios kortos nesužaidžia */}
+          {/* Lietimo ekrane (planšetė) mygtuko nėra – ranka išsiskleidžia bakstelėjus į ją; lieka tik kortos išmetimo užuomina. */}
+          {(!props.isTouch || discardMode) && (
           <button onClick={onToggleHand} className="rvn-desk-hand-toggle pointer-events-auto absolute" style={{ left: 0, bottom: 10, zIndex: 95 }}
             data-active={handExpanded ? 'true' : undefined} data-discard={discardMode ? 'true' : undefined}>
             {discardMode ? t('battle.game.discardPick', { n: handCount }) : handExpanded ? t('battle.game.handCollapse', { n: handCount }) : t('battle.game.handExpand', { n: handCount })}
           </button>
+          )}
           <div className="pointer-events-auto h-full flex items-end justify-center" style={{ width: `calc(100% - ${s.compact ? 150 : 190}px)`, marginLeft: s.compact ? 150 : 190 }}>{renderHand()}</div>
         </div>
       </div>
