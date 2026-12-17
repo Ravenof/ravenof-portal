@@ -101,7 +101,7 @@ export function TutorialHub() {
   }
 
   if (lesson) {
-    return <TutorialDirector lesson={lesson} onExit={() => { setLesson(null); void load() }} />
+    return <TutorialDirector lesson={lesson} starters={starters} onExit={() => { setLesson(null); void load() }} />
   }
 
   if (match) {

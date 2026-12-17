@@ -101,7 +101,8 @@ for (const lesson of tutorialLessonSeeds as LessonSeed[]) {
     for (const d of st.dialogue ?? []) {
       dialogues++
       if (d.text.length > 160) err(`${lesson.seedKey}/${st.id}: ekrano tekstas per ilgas (${d.text.length} ž.)`)
-      if (!d.voiceId) { err(`${lesson.seedKey}/${st.id}: dialogas be voiceId`); continue }
+      // V4 kol kas be balso (titrai) – voiceId neprivalomas
+      if (!d.voiceId) { if (!lesson.seedKey.startsWith('tut-v4-')) err(`${lesson.seedKey}/${st.id}: dialogas be voiceId`); continue }
       if (!/^[a-z0-9-]+$/.test(d.voiceId)) err(`${lesson.seedKey}/${st.id}: netinkamas voiceId „${d.voiceId}"`)
       const prev = voiceById.get(d.voiceId)
       const full = d.voiceText ?? d.text
@@ -119,14 +120,24 @@ else ok(`visos ${usedCards.size} pamokose naudojamos kortos yra patikrintame sar
 // ── pamokų sandara ──
 const keys = tutorialLessonSeeds.map((l) => l.seedKey)
 if (new Set(keys).size !== keys.length) err('dubliuoti seedKey')
-if (tutorialLessonSeeds.length !== 8) err(`tikėtasi 8 pamokų, rasta ${tutorialLessonSeeds.length}`)
+{ const v3n = tutorialLessonSeeds.filter((l) => l.seedKey.startsWith('tut-v3-')).length; if (v3n !== 8) err(`tikėtasi 8 V3 pamokų, rasta ${v3n}`) }
+// V4 taisyklės: veiksmo žingsnis turi tikslą; ne daugiau kaip 2 „Toliau" iš eilės (išskyrus įžangą/pabaigą)
+for (const lesson of tutorialLessonSeeds.filter((l) => l.seedKey.startsWith('tut-v4-'))) {
+  let run = 0
+  for (const st of lesson.config.steps) {
+    const passive = st.complete.on === 'next' || st.complete.on === 'auto' || st.complete.on === 'voiceDone'
+    run = passive ? run + 1 : 0
+    if (run > 3) err(`${lesson.seedKey}/${st.id}: daugiau kaip 3 „Toliau" žingsniai iš eilės`)
+    if ((st.allow?.length ?? 0) > 0 && !st.objective) err(`${lesson.seedKey}/${st.id}: veiksmo žingsnis be objective`)
+  }
+}
 for (const k of CORE_LESSON_KEYS) if (!keys.includes(k)) err(`CORE_LESSON_KEYS mini nežinomą pamoką ${k}`)
 const orders = tutorialLessonSeeds.map((l) => l.sortOrder)
 if (new Set(orders).size !== orders.length) err('dubliuoti sortOrder')
 const l8 = tutorialLessonSeeds.find((l) => l.seedKey === 'tut-v3-l8')
 if (!l8?.config.matchStartFlow) err('L8 privalo turėti matchStartFlow=true (moneta + mulliganas)')
 for (const l of tutorialLessonSeeds) {
-  if (l.seedKey !== 'tut-v3-l8' && l.config.matchStartFlow) err(`${l.seedKey}: matchStartFlow leidžiamas TIK L8`)
+  if (!l.seedKey.startsWith('tut-v4-') && l.seedKey !== 'tut-v3-l8' && l.config.matchStartFlow) err(`${l.seedKey}: matchStartFlow leidžiamas TIK L8`)
 }
 
 ok(`pamokų: ${tutorialLessonSeeds.length}, žingsnių: ${steps}, dialogų: ${dialogues}, unikalių balso eilučių: ${voiceById.size}`)

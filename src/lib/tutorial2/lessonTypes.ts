@@ -31,6 +31,8 @@ export interface Dialogue {
   /** Ekrane rodoma santrauka (trumpa!). */
   text: string
   portrait?: string | null
+  /** V4 — portretas iš kortos art'o (kortos vardas; priešų replikoms). */
+  portraitCard?: string
   /**
    * V3 — balso takelio ID (be prefikso): failas `card-audio/tutorial/tut-{voiceId}.mp3`.
    * Jei failo nėra arba garsas išjungtas — auto-advance pagal teksto ilgį.
@@ -49,10 +51,13 @@ export type AllowedActionKind =
   | 'attack-unit' | 'attack-face' | 'attack-any'
   | 'use-champion' | 'upgrade-champion'
   | 'discard-gold' | 'end-turn' | 'mulligan' | 'next' | 'none'
+  /** V4 — laisva kova: leidžiamas bet koks veiksmas. */
+  | 'any'
 
 export interface AllowedAction {
   kind: AllowedActionKind
-  /** Restrict to a specific card by name (e.g. only this hand card is playable). */
+  /** Restrict to a specific card by name (e.g. only this hand card is playable).
+   *  V4: atakoms (attack-*) – PUOLĖJO vardas. */
   cardName?: string
   /** Restrict attack/target to a specific enemy/unit by name. */
   targetName?: string
@@ -128,6 +133,11 @@ export interface StepMutation {
   cursesYou?: string[]
   /** Įdėti prakeiksmą į priešo kaladės VIRŠŲ (L7 demonstracijai). */
   seedEnemyDeckTop?: string[]
+  /** V4 — įdėti kortas (pvz. prakeiksmą) į ŽAIDĖJO kaladės viršų. */
+  seedYouDeckTop?: string[]
+  /** V4 — priverstinės artimiausios ŽMK kortos (pirma sąraše = pirma atverčiama). */
+  zmkNextYou?: ('+0' | '+1' | '-1' | '+2' | '-2' | 'x2' | 'x0')[]
+  zmkNextAi?: ('+0' | '+1' | '-1' | '+2' | '-2' | 'x2' | 'x0')[]
   /** Nustatyti priešo/žaidėjo kaladės dydį (L8 fatigue demonstracijai). */
   deckCountYou?: number
   deckCountAi?: number
@@ -155,6 +165,8 @@ export interface LessonStep {
   arrowFrom?: HighlightTarget | null
   /** Soft camera zoom toward this target. */
   zoom?: HighlightTarget | null
+  /** V4 — zonos / raktažodžio etiketė prie paryškinto taikinio (pvz. „Auksas", „Pasišaipymas"). */
+  label?: string
   /** V3 — priverstinis zoom mastelis (default: auto pagal taikinio dydį, 1.35–2.2×). */
   zoomLevel?: number
   /** V3 — būsenos pakeitimai, atliekami ĮEINANT į šį žingsnį (scripted demonstracijoms). */
@@ -191,6 +203,10 @@ export interface LessonConfig {
    * true = 'easy'.
    */
   enemyAi?: boolean | 'easy' | 'normal' | 'hard'
+  /** V4 (finalas) — kova žaidėjo PATIES starter kalade prieš kitos frakcijos starter kaladę (be scripted setup). */
+  ownDeck?: boolean
+  /** V4 (finalas) — replikos pralaimėjimo ekrane (galima kartoti). */
+  lossLines?: Dialogue[]
   /** V3 — pamokos balso eilučių ID sąrašas (prefetch pamokos pradžioje). Auto-surenkamas, jei nenurodyta. */
   voiceIds?: string[]
   setup: LessonSetup

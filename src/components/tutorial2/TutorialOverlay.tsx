@@ -26,6 +26,8 @@ export interface OverlayDialogue {
   speaker?: 'guide' | 'enemy' | 'narrator'
   /** Pilnas ištariamas tekstas (titrai); rodomas smulkiu šriftu po santrauka. */
   subtitle?: string | null
+  /** V4 — šios eilutės portretas (priešo kortos art'as); null → vedlio portretas. */
+  portrait?: string | null
 }
 
 export type ArrowStyle = 'point' | 'pulse' | 'drag-path'
@@ -55,6 +57,8 @@ export interface TutorialOverlayProps {
   arrowFromSelector?: string | null
   zoomSelector?: string | null
   zoomLevel?: number | null
+  /** V4 — etiketė prie paryškinto taikinio. */
+  label?: string | null
   step: number
   total: number
   showNext: boolean
@@ -305,6 +309,21 @@ export function TutorialOverlay(p: TutorialOverlayProps) {
           tad kova atrodė nuolat prigesusi. Dėmesį veda švytintys žiedai, pulsas,
           rodyklė ir close-up kamera — jų pakanka be viso ekrano tamsinimo. */}
 
+      {/* V4 — švelni vinjetė TIK kai yra paryškintas taikinys (fokusas be viso ekrano tamsos) */}
+      {!inspecting && (arrow ?? rects[0]) && (() => {
+        const f = (arrow ?? rects[0])!
+        const cx = f.x + f.w / 2, cy = f.y + f.h / 2
+        const r0 = Math.max(f.w, f.h) * 0.75 + 40
+        return <div className="rvn-tut-vig" style={{ background: `radial-gradient(circle at ${cx}px ${cy}px, rgba(4,3,8,0) ${r0}px, rgba(4,3,8,0.34) ${r0 * 2.4}px)` }} />
+      })()}
+
+      {/* V4 — zonos / raktažodžio etiketė prie taikinio */}
+      {!inspecting && p.label && (arrow ?? rects[0]) && (() => {
+        const f = (arrow ?? rects[0])!
+        const below = f.y < 96
+        return <div className="rvn-tut-label" style={{ left: Math.min(Math.max(f.x + f.w / 2, 70), vp.w - 70), top: below ? f.y + f.h + 10 : f.y - 34 - (arrowStyle === 'drag-path' ? 0 : 40) }}>{p.label}</div>
+      })()}
+
       {/* Glow rings around highlights (peržiūros metu — nerodom) */}
       {!inspecting && rects.map((r, i) => (
         <div key={i} className="rvn-tut-ring" style={{ left: r.x, top: r.y, width: r.w, height: r.h }} />
@@ -349,9 +368,10 @@ export function TutorialOverlay(p: TutorialOverlayProps) {
 
       {/* Dialogue bubble (+ titrai) */}
       {p.dialogue && (
-        <div className={'rvn-tut-bubble' + (bubbleTop ? ' rvn-tut-bubble-top' : '')} style={{ borderColor: accent }} onClick={p.showNext ? p.onNext : undefined}>
+        <div className={'rvn-tut-bubble' + (bubbleTop ? ' rvn-tut-bubble-top' : '')} style={{ borderColor: accent, flexDirection: speaker === 'enemy' ? 'row-reverse' : 'row' }} onClick={p.showNext ? p.onNext : undefined}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="rvn-tut-portrait" src={p.portraitUrl ?? '/tutorial/korvas.webp'} alt="" draggable={false} />
+          <img className="rvn-tut-portrait" src={p.dialogue.portrait ?? (speaker === 'enemy' ? '/tutorial/korvas.webp' : (p.portraitUrl ?? '/tutorial/korvas.webp'))} alt="" draggable={false}
+            style={p.dialogue.portrait ? { objectFit: 'cover', objectPosition: '50% 24%' } : undefined} />
           <div style={{ flex: 1, minWidth: 0 }}>
             {p.dialogue.name && <div style={{ fontSize: 12, fontWeight: 800, color: accent, fontFamily: 'var(--rvn-font-display, Cinzel, serif)', letterSpacing: '0.04em' }}>{p.dialogue.name}</div>}
             <div style={{ fontSize: 14, color: '#f3ead3', lineHeight: 1.4 }}>{p.dialogue.text}</div>
@@ -415,6 +435,9 @@ const CSS = `
 /* Pulsuojantys žiedai — TIK box-shadow (scale-ne-transform kanonas) */
 .rvn-tut-pulse { position: fixed; border-radius: 18px; pointer-events: none; animation: rvnTutRings 1.8s ease-out infinite; }
 .rvn-tut-pulse-2 { animation-delay: 0.6s; }
+.rvn-tut-vig { position: fixed; inset: 0; pointer-events: none; animation: rvnTutVigIn 0.35s ease-out both; }
+@keyframes rvnTutVigIn { from { opacity: 0; } to { opacity: 1; } }
+.rvn-tut-label { position: fixed; transform: translateX(-50%); padding: 4px 12px; border-radius: 999px; white-space: nowrap; pointer-events: none; font: 800 12px var(--rvn-font-display, Cinzel, serif); letter-spacing: 0.08em; text-transform: uppercase; color: #1a1206; background: linear-gradient(180deg, #ffe08a, #f0b429); box-shadow: 0 2px 10px rgba(0,0,0,0.6), 0 0 14px rgba(240,180,41,0.55); animation: rvnTutVigIn 0.3s ease-out both; }
 .rvn-tut-pulse-3 { animation-delay: 1.2s; }
 @keyframes rvnTutRings {
   0%   { box-shadow: 0 0 0 0 rgba(240,180,41,0.55); }

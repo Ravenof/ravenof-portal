@@ -36,6 +36,12 @@ import { CelebrationStyles, CelebrationFx, CelebrationTiles, celebrationCtaDelay
 import type { GrantedReward } from '@/lib/progression/types'
 import { WRONG_VOICE_IDS, GOOD_VOICE_IDS } from '@/data/tutorialLessons/systemVoice'
 import { useT, useLocale } from '@/lib/i18n/react'
+import { V4_RETRY, V4_LEAVE } from '@/data/tutorialLessons/v4'
+import type { StarterDeck } from '@/lib/starterDecks'
+
+/** Finalo priešininkas: Demonų orda; jei žaidėjas pats žaidžia demonais – Mirties maršas. */
+const FINALE_FOE_FACTION = 9
+const FINALE_FOE_FALLBACK = 6
 
 const ANCHOR_TUT: Record<string, string> = {
   hand: 'hand', gold: 'gold', 'hp-you': 'hp', 'hp-ai': 'hp-ai', 'deck-you': 'deck', 'deck-ai': 'ai-area',
@@ -55,7 +61,7 @@ const STUCK_MS = 15000
 /** Kaip dažnai perkraunam užbaigimo sąlygą be naujų įvykių (enemyTurnDone ir pan.). */
 const RECHECK_MS = 1200
 
-export function TutorialDirector({ lesson, onExit }: { lesson: LessonRow; onExit: (completed: boolean) => void }) {
+export function TutorialDirector({ lesson, onExit, starters }: { lesson: LessonRow; onExit: (completed: boolean) => void; starters?: StarterDeck[] | null }) {
   const t = useT()
   const locale = useLocale()
   const [pool, setPool] = useState<CardPool | null>(null)
@@ -65,7 +71,8 @@ export function TutorialDirector({ lesson, onExit }: { lesson: LessonRow; onExit
   const steps = useMemo(() => cfg.steps ?? [], [cfg])
   const [stepIdx, setStepIdx] = useState(0)
   const [dialogueIdx, setDialogueIdx] = useState(0)
-  const [phase, setPhase] = useState<'loading' | 'play' | 'reward'>('loading')
+  const [phase, setPhase] = useState<'loading' | 'play' | 'reward' | 'lost'>('loading')
+  const [attempt, setAttempt] = useState(0)
   const [reward, setReward] = useState<LessonRow['reward_payload']>({})
   const [voicePlaying, setVoicePlaying] = useState(false)
   const [stuck, setStuck] = useState(false)
@@ -203,6 +210,9 @@ export function TutorialDirector({ lesson, onExit }: { lesson: LessonRow; onExit
         g.you.zmk = [...real]; g.you.zmkGrave = []
         g.ai.zmk = [...real]; g.ai.zmkGrave = []
       }
+      // V4: priverstinės ŽMK – kaladė traukiama nuo GALO (pop), tad dedam atvirkščiai
+      if (m.zmkNextYou?.length) g.you.zmk = [...g.you.zmk, ...[...m.zmkNextYou].reverse()]
+      if (m.zmkNextAi?.length) g.ai.zmk = [...g.ai.zmk, ...[...m.zmkNextAi].reverse()]
       if (typeof m.goldYou === 'number') g.you.gold = m.goldYou
       if (typeof m.goldAi === 'number') g.ai.gold = m.goldAi
       if (m.clearBoardYou) g.you.units = [null, null, null, null, null]
@@ -228,6 +238,7 @@ export function TutorialDirector({ lesson, onExit }: { lesson: LessonRow; onExit
         else u.statuses[st.status as TutStatus] = PERMANENT
       }
       if (m.cursesYou?.length) g.you.curses = p.cards(m.cursesYou, 'cu')
+      if (m.seedYouDeckTop?.length) g.you.deck = [...p.cards(m.seedYouDeckTop, 'sy'), ...g.you.deck]
       if (m.seedEnemyDeckTop?.length) g.ai.deck = [...p.cards(m.seedEnemyDeckTop, 'sd'), ...g.ai.deck]
       if (typeof m.deckCountYou === 'number') g.you.deck = g.you.deck.slice(0, m.deckCountYou)
       if (typeof m.deckCountAi === 'number') g.ai.deck = g.ai.deck.slice(0, m.deckCountAi)
@@ -366,6 +377,7 @@ export function TutorialDirector({ lesson, onExit }: { lesson: LessonRow; onExit
   const matchAction = useCallback((a: NetAction, allow: AllowedAction[], g: GameState): boolean => {
     for (const al of allow) {
       const k = al.kind
+      if (k === 'any') return true
       if (a.t === 'play') {
         const card = g.you.hand.find((c) => c.uid === a.uid)
         if (!card) continue
@@ -375,6 +387,11 @@ export function TutorialDirector({ lesson, onExit }: { lesson: LessonRow; onExit
         const kindOk = k === 'play-any' || (k === 'play-unit' && card.type === 'unit') || (k === 'play-spell' && card.type === 'spell') || (k === 'play-artifact' && card.type === 'artifact')
         if (kindOk && (!al.cardName || al.cardName === card.name)) return true
       } else if (a.t === 'attack') {
+        // V4: `cardName` atakoms riboja PUOLĖJĄ (scenarijui reikia konkretaus kario)
+        if (al.cardName && (k === 'attack-any' || k === 'attack-face' || k === 'attack-unit')) {
+          const au = g.you.units.find((u) => u?.uid === a.uid)
+          if (au?.card.name !== al.cardName) continue
+        }
         const faceT = a.target.kind === 'player'
         if (k === 'attack-any') return true
         if (k === 'attack-face' && faceT) return true
@@ -440,6 +457,9 @@ export function TutorialDirector({ lesson, onExit }: { lesson: LessonRow; onExit
     onInspect,
     onInspectEnd,
     gate: (a, g) => {
+      // V4: pasirinkimų užbaigimai (šūksnio taikinys, iškvietimo pasirinkimas ir pan.) – ne atskiri
+      // žaidėjo veiksmai; jų niekada neblokuojam (kitaip pradėtas veiksmas pakibtų tarp žingsnių).
+      if (a.t.startsWith('resolve') || a.t === 'clearReveal') return { ok: true }
       const s = steps[stepIdxRef.current]
       if (dialogueActiveRef.current) return { ok: false, hint: t('onboarding.tutorial.readFirst') }
       const allow = s?.allow ?? []
@@ -465,8 +485,24 @@ export function TutorialDirector({ lesson, onExit }: { lesson: LessonRow; onExit
       }
       endTurn(g); if (!g.winner) beginTurn(g); enemyDone.current = true
     },
-    onEvents: (fresh, g) => { gameRef.current = g; checkComplete(fresh, g) },
+    onEvents: (fresh, g) => {
+      gameRef.current = g
+      // V4 finalas: tikrą kovą galima pralaimėti – rodom Korvo repliką ir „Dar kartą"
+      if (g.winner === 'ai' && cfg.ownDeck) { stopTutorialVoice(); setPhase('lost'); return }
+      checkComplete(fresh, g)
+    },
   }), [applySetup, steps, matchAction, runScripted, checkComplete, onInspect, onInspectEnd, cfg.matchStartFlow, cfg.enemyAi, t, locale])
+
+  // ── V4 finalas: sava kaladė + priešininko starter kaladė; kartojimas pralaimėjus ──
+  const claimed = cfg.ownDeck ? (starters ?? []).find((d) => d.claimed && d.deckId) ?? null : null
+  const ownDeckId = claimed?.deckId ?? null
+  const foeStarter = claimed
+    ? (starters ?? []).find((d) => d.factionId === (claimed.factionId === FINALE_FOE_FACTION ? FINALE_FOE_FALLBACK : FINALE_FOE_FACTION)) ?? null
+    : null
+  const retry = useCallback(() => {
+    appliedStep.current = null; enemyCursor.current = 0; enemyDone.current = false; gameRef.current = null
+    setAttempt((x) => x + 1); setStepIdx(0); setDialogueIdx(0); setStuck(false); setPhase('play')
+  }, [])
 
   // ── overlay data ──
   const pointerFine = useMemo(() => isPointerFine(), [])
@@ -479,7 +515,8 @@ export function TutorialDirector({ lesson, onExit }: { lesson: LessonRow; onExit
 
   const curLine = step?.dialogue?.[dialogueIdx]
   const curDialogue: OverlayDialogue | null = curLine
-    ? { name: lessonText(curLine.name ?? cfg.guideName, locale, false), text: lessonText(curLine.text, locale, pointerFine), speaker: curLine.speaker, subtitle: null }
+    ? { name: lessonText(curLine.name ?? cfg.guideName, locale, false), text: lessonText(curLine.text, locale, pointerFine), speaker: curLine.speaker, subtitle: null,
+        portrait: curLine.portraitCard ? (pool?.card(curLine.portraitCard, 'pt')?.image ?? null) : (curLine.portrait ?? null) }
     : null
 
   const resolveSel = useCallback((tg: HighlightTarget): string | null => {
@@ -531,7 +568,22 @@ export function TutorialDirector({ lesson, onExit }: { lesson: LessonRow; onExit
 
   return (
     <>
-      <TutorialGame deckId={DEMO_DECK_ID} deckName={lessonText(lesson.title, locale, false)} onClose={() => { stopTutorialVoice(); onExit(false) }} tutorial={hooks} />
+      <TutorialGame key={attempt} deckId={ownDeckId ?? DEMO_DECK_ID} opponentStarterId={foeStarter?.id ?? null} opponentFaction={foeStarter?.factionId ?? null} opponentName={foeStarter ? lessonText('Oglor’as Klaidintojas', locale, false) : undefined}
+        deckName={lessonText(lesson.title, locale, false)} onClose={() => { stopTutorialVoice(); onExit(false) }} tutorial={hooks} />
+      {phase === 'lost' && typeof document !== 'undefined' && createPortal(
+        <div className="ravenof-body" role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, zIndex: 360, display: 'grid', placeItems: 'center', padding: 16, background: 'rgba(4,3,7,0.9)' }}>
+          <div className="combat-plate" style={{ width: 'min(520px, 94vw)', padding: '18px 20px', textAlign: 'center' }}>
+            {(cfg.lossLines ?? []).map((d, i) => (
+              <p key={i} style={{ margin: '0 0 10px', fontSize: 14, lineHeight: 1.45, color: '#f3ead3' }}>
+                <b style={{ color: d.speaker === 'enemy' ? '#ef4444' : '#f0b429' }}>{lessonText(d.name, locale, false)}:</b> {lessonText(d.text, locale, false)}
+              </p>
+            ))}
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginTop: 8 }}>
+              <button className="ravenof-press" onClick={retry} style={{ font: '800 13px var(--ravenof-font-display)', letterSpacing: 2, textTransform: 'uppercase', background: 'var(--ravenof-grad-gold)', color: 'var(--ravenof-on-gold)', border: 0, padding: '12px 26px', cursor: 'pointer' }}>{lessonText(V4_RETRY, locale, false)}</button>
+              <button className="ravenof-press" onClick={() => onExit(false)} style={{ font: '700 13px var(--ravenof-font-display)', letterSpacing: 2, textTransform: 'uppercase', background: 'transparent', color: '#f3ead3', border: '1px solid rgba(243,234,211,0.4)', padding: '12px 22px', cursor: 'pointer' }}>{lessonText(V4_LEAVE, locale, false)}</button>
+            </div>
+          </div>
+        </div>, document.body)}
       {phase === 'play' && (
         <TutorialOverlay
           labels={{
@@ -554,6 +606,7 @@ export function TutorialDirector({ lesson, onExit }: { lesson: LessonRow; onExit
           arrowFromSelector={arrowFromSelector}
           zoomSelector={zoomSelector}
           zoomLevel={step?.zoomLevel ?? null}
+          label={dialogueDone ? null : lessonText(step?.label, locale, false) ?? null}
           step={stepIdx + 1}
           total={steps.length}
           showNext={!!curDialogue}

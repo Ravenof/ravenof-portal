@@ -1,4 +1,5 @@
 import { TUTORIAL_EN } from '@/data/tutorialLessons/lessonsEn'
+import { V4_EN } from '@/data/tutorialLessons/v4'
 
 // Mokymų tekstai parašyti telefonui („pirštu", „bakstelėk"). Kompiuteryje (pelė) rodomą
 // tekstą pakeičiam pelės variantu – pamokų turinio (DB) ir Korvo balso nekeičiant.
@@ -39,7 +40,7 @@ const RULES_EN: [RegExp, string][] = [
 export function lessonText<T extends string | null | undefined>(s: T, locale: string, desktop: boolean): T {
   if (!s) return s
   if (locale === 'en') {
-    const en = TUTORIAL_EN[s.trim()]
+    const en = V4_EN[s.trim()] ?? TUTORIAL_EN[s.trim()]
     if (en) {
       let out = en
       if (desktop) for (const [re, to] of RULES_EN) out = out.replace(re, to)

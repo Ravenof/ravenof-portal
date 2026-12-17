@@ -16,6 +16,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 
 import type { LessonSeed, Dialogue, LessonStep } from '@/lib/tutorial2/lessonTypes'
+import { tutorialV4Seeds, V4_CORE_KEYS } from './v4/chapters'
 
 const GUIDE = 'Senasis Korvas'
 
@@ -793,12 +794,13 @@ const level8: LessonSeed = {
   },
 }
 
-export const tutorialLessonSeeds: LessonSeed[] = [level1, level2, level3, level4, level5, level6, level7, level8]
+// V4 („Naktis prieš Varngradą") skyriai eina PIRMI; V3 pamokos lieka, kol V4 nebaigtas (paslepiamos F7 etape).
+export const tutorialLessonSeeds: LessonSeed[] = [...tutorialV4Seeds, level1, level2, level3, level4, level5, level6, level7, level8]
 
 /** V2 pamokų seed_key'ai — po V3 sėjimo jos paslepiamos (progresas perkeliamas SQL'e). */
 export const legacyLessonSeedKeys: string[] = ['tut-1-basics', 'tut-2-spells', 'tut-3-board', 'tut-4-tactics', 'tut-5-advanced']
 
 /** Privalomos pamokos prieš graduation (kova su savo starter kalade). */
-export const CORE_LESSON_KEYS: string[] = ['tut-v3-l1', 'tut-v3-l2', 'tut-v3-l3']
+export const CORE_LESSON_KEYS: string[] = V4_CORE_KEYS
 
 export default tutorialLessonSeeds
