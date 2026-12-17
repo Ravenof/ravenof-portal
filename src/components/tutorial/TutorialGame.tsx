@@ -6283,7 +6283,7 @@ doAction({ t: 'endTurn', actor: 'you' })
               className="fixed inset-0 z-[134] flex items-center justify-center p-4"
               style={{ background: 'rgba(0,0,0,0.68)' }} onClick={() => setChampPopup(null)}>
               <motion.div initial={{ scale: 0.92, y: 10 }} animate={{ scale: 1, y: 0 }} onClick={(e) => e.stopPropagation()}
-                data-tut-modal="champ" className="combat-plate p-4 w-[min(380px,92vw)]">
+                data-tut-modal="champ" className="combat-plate p-4 w-[min(440px,92vw)]">
                 <p className="text-sm font-bold mb-1" style={{ fontFamily: 'var(--rvn-font-display)', color: 'var(--gold)' }}>
                   {t('battle.game.championPhase', { card: ch.card.name, phase: ch.phase })}
                 </p>
@@ -6331,14 +6331,15 @@ doAction({ t: 'endTurn', actor: 'you' })
                             : <span className="rvn-skill-num">{['I', 'II', 'III'][i] ?? i + 1}</span>}
                           {!sk.unlocked && <span className="rvn-skill-lock">🔒</span>}
                         </span>
-                        <span className="text-xs font-bold" style={{ color: sk.unlocked ? 'var(--gold)' : 'var(--text-muted)' }}>
-                          {tContent('champion_skill', `${ch.card.id}:${i}`, 'name', sk.name)}
+                        <span className="combat-skill-label text-xs font-bold" style={{ color: sk.unlocked ? 'var(--gold)' : 'var(--text-muted)' }}>
+                          <span className="combat-skill-name">{tContent('champion_skill', `${ch.card.id}:${i}`, 'name', sk.name)}
                           {sk.goldCost > 0 && (
                             <span className="ml-1.5 px-1.5 py-0.5 rounded-full text-[10px]" style={{ background: 'rgba(240,180,41,0.15)', border: '1px solid rgba(240,180,41,0.4)', color: cantAfford ? '#f87171' : 'var(--gold)' }}>
                               💰{sk.goldCost}
                             </span>
                           )}
-                          {' '}{!sk.unlocked && t('battle.game.skillLocked', { phase: i + 1 })}
+                          </span>
+                          {!sk.unlocked && <span className="combat-skill-note">{t('battle.game.skillLocked', { phase: i + 1 })}</span>}
                         </span>
                       </button>
                     )

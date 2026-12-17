@@ -144,7 +144,7 @@
     "sideEnemy": "priešo",
     "sideYours": "tavo",
     "skillDefault": "Gebėjimas",
-    "skillLocked": "(reikia {{phase}} fazės)",
+    "skillLocked": "Reikia {{phase}} fazės",
     "skillUsed": "Šį ėjimą gebėjimas jau panaudotas.",
     "skipTutorial": "Praleisti mokymą",
     "sound": "Garsas",
