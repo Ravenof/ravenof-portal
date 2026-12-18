@@ -5,6 +5,7 @@
 //  Serveris NIEKADA neparenka automatiškai: kiekvienas pasirinkimas patvirtinamas.
 // ════════════════════════════════════════════════════════════════════════════
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useT, useLocale } from '@/lib/i18n/react'
 import { playUiClick } from '@/lib/ui-sound'
 import {
@@ -129,6 +130,7 @@ export function CardChoiceModal({ choice, queue, onDone, onCancel }: {
   const [err, setErr] = useState<string | null>(null)
   const options = useMemo(() => cardOptions(choice), [choice])
   const allCapped = options.length > 0 && options.every((o) => o.disabled)
+  const [zoom, setZoom] = useState<string | null>(null)   // telefone: korta per visą ekraną (tekstas skaitomas pačioje kortoje)
 
   useEffect(() => { setSelected(null); setErr(null) }, [choice.choiceId])
 
@@ -172,6 +174,14 @@ export function CardChoiceModal({ choice, queue, onDone, onCancel }: {
               ? { position: 'absolute', inset: '34px 10px 10px', width: 'calc(100% - 20px)', height: 'calc(100% - 44px)', objectFit: 'contain', filter: 'drop-shadow(0 10px 22px rgba(0,0,0,.7))' }
               : { width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
             : <div style={{ width: '100%', height: '100%', background: 'linear-gradient(160deg,#1a1325,#0a0810)' }} />}
+          {!D && o.imageUrl && (
+            <span role="button" tabIndex={0} aria-label={name}
+              onClick={(e) => { e.stopPropagation(); playUiClick(); setZoom(o.imageUrl) }}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setZoom(o.imageUrl) } }}
+              style={{ position: 'absolute', right: 6, bottom: 6, width: 30, height: 30, display: 'grid', placeItems: 'center', background: 'rgba(7,6,10,.82)', border: `1px solid ${C.gold}`, cursor: 'zoom-in' }}>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" style={{ color: C.goldHi }} aria-hidden><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21M10.5 7.5v6M7.5 10.5h6" /></svg>
+            </span>
+          )}
           {D && <div style={{ position: 'absolute', left: 10, top: 9, display: 'flex', alignItems: 'center', gap: 6 }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={ravenofFactionIcon(o.factionSlug)} alt="" aria-hidden title={o.factionName} style={{ width: D ? 20 : 16, height: D ? 20 : 16, objectFit: 'contain', opacity: 0.85 }} />
@@ -187,7 +197,7 @@ export function CardChoiceModal({ choice, queue, onDone, onCancel }: {
             <span style={{ font: `500 9px ${BODY}`, letterSpacing: 1.8, color: o.alignment === 'light' ? C.goldHi : C.burgundyFg, textTransform: 'uppercase' }}>{t(`progression.choice.${o.alignment}`)} · {o.factionName}</span>
           </div>}
           <div className="rvn-clamp2" style={{ font: `700 ${D ? DT.fs.h3 : 15}px/1.25 ${DISPLAY}`, color: C.bone }}>{name}</div>
-          <div style={{ font: `400 ${D ? DT.fs.help : 10.5}px ${BODY}`, color: C.muted, lineHeight: 1.45, minHeight: D ? 30 : undefined, flex: D ? 1 : undefined }}>{effect}</div>
+          {D && <div style={{ font: `400 ${DT.fs.help}px ${BODY}`, color: C.muted, lineHeight: 1.45, minHeight: 30, flex: 1 }}>{effect}</div>}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: D ? 'wrap' : undefined, font: `400 ${D ? DT.fs.label : 9.5}px ${BODY}`, color: C.label }}>
             <span>{t('progression.choice.owned', { owned: o.ownedCount, limit: o.copyLimit })}</span>
             {o.disabled && <span style={{ color: C.violetFg, fontWeight: 700 }}>{t('progression.choice.compensated', { essence: o.duplicateEssence })}</span>}
@@ -214,6 +224,12 @@ export function CardChoiceModal({ choice, queue, onDone, onCancel }: {
       }>
       {err && <div role="alert" style={{ font: `600 ${D ? 14 : 11}px ${DISPLAY}`, color: '#e0707c', marginBottom: 10 }}>{err}</div>}
       <div style={{ display: 'flex', gap: D ? 16 : 12, alignItems: D ? 'stretch' : undefined }}>{options.map(card)}</div>
+      {zoom && typeof document !== 'undefined' && createPortal(
+        <div onClick={() => setZoom(null)} role="presentation"
+          style={{ position: 'fixed', inset: 0, zIndex: 1300, background: 'rgba(4,3,7,.94)', display: 'grid', placeItems: 'center', padding: 10, cursor: 'zoom-out' }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={zoom} alt="" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', filter: 'drop-shadow(0 16px 40px rgba(0,0,0,.8))' }} />
+        </div>, document.body)}
     </ProgressionModal>
   )
 }

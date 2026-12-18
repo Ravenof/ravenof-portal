@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { createClient } from '@/lib/supabase/client'
 import { playUiClick, playSuccess } from '@/lib/ui-sound'
-import { useT } from '@/lib/i18n/react'
+import { useT, useLocale } from '@/lib/i18n/react'
 import { BODY, C, DISPLAY, RewardIcon } from '@/components/digital/progression/kit'
 import { SafeRewardImage } from '@/components/digital/ui/RewardBits'
 import { REWARD_MISSING_ASSET } from '@/lib/rewards/rewardVisuals'
@@ -17,6 +17,7 @@ type Reward = { gold?: number; boosters?: number; cardMin?: string }
 
 export function WelcomeReward({ onClaimed }: { onClaimed?: () => void }) {
   const t = useT()
+  const en = useLocale() === 'en'
   const [show, setShow] = useState(false)
   const [busy, setBusy] = useState(false)
   const [claimed, setClaimed] = useState(false)
@@ -46,9 +47,9 @@ export function WelcomeReward({ onClaimed }: { onClaimed?: () => void }) {
   if (!show || typeof document === 'undefined') return null
 
   const chips = [
-    reward.gold ? { icon: { type: 'silver', amount: reward.gold } as RewardDefinition, label: `${reward.gold} aukso` } : null,
-    reward.boosters ? { icon: { type: 'faction_booster_choice', quantity: reward.boosters } as RewardDefinition, label: `${reward.boosters} boosteriai` } : null,
-    reward.cardMin ? { icon: { type: 'card_choice', rarity: 'rare' } as RewardDefinition, label: '1 korta' } : null,
+    reward.gold ? { icon: { type: 'silver', amount: reward.gold } as RewardDefinition, label: en ? `${reward.gold} silver` : `${reward.gold} sidabro` } : null,
+    reward.boosters ? { icon: { type: 'faction_booster_choice', quantity: reward.boosters } as RewardDefinition, label: en ? `${reward.boosters} boosters` : `${reward.boosters} boosteriai` } : null,
+    reward.cardMin ? { icon: { type: 'card_choice', rarity: 'rare' } as RewardDefinition, label: en ? '1 card' : '1 korta' } : null,
   ].filter(Boolean) as { icon: RewardDefinition; label: string }[]
 
   return createPortal(
