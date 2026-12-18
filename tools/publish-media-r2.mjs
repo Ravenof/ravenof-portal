@@ -29,9 +29,9 @@ for (const f of ['.env.publish.local', '.env.local', '.env']) {
 }
 const DRY = process.argv.includes('--dry')
 const die = (m) => { console.error('\n[X] ' + m); process.exit(1) }
-const ACC = process.env.R2_ACCOUNT_ID, AK = process.env.R2_ACCESS_KEY_ID, SK = process.env.R2_SECRET_ACCESS_KEY
+const ACC = process.env.R2_ACCOUNT_ID ?? 'e688ee4fa2ad718b960be5cb694381dd', AK = process.env.R2_ACCESS_KEY_ID, SK = process.env.R2_SECRET_ACCESS_KEY
 const BUCKET = process.env.R2_BUCKET ?? 'ravenof-media'
-if (!ACC || !AK || !SK) die('Trūksta R2_ACCOUNT_ID / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY faile .env.publish.local')
+if (!AK || !SK) die('Trūksta R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY faile .env.publish.local')
 if (!existsSync(path.join(SRC, 'manifest.json'))) die('apps/digital/media/manifest.json nėra – pirma: npm run media:build')
 const HOST = `${ACC}.r2.cloudflarestorage.com`
 

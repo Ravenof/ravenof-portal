@@ -40,11 +40,14 @@ const has = (k) => argv.includes(k)
 const DRY = has('--dry')
 const die = (m) => { console.error('\n[X] ' + m); process.exit(1) }
 
+// Projektas „ravenof-play" (komanda „ravenof") – ID ne slapti, todėl numatyti čia.
+// Prisijungimas: VERCEL_TOKEN (nebūtina) ARBA vienkartinis `npx vercel login`.
 const TOKEN = process.env.VERCEL_TOKEN
-const ORG = process.env.VERCEL_ORG_ID
-const PROJECT = process.env.VERCEL_WEB_PROJECT_ID
+const ORG = process.env.VERCEL_ORG_ID ?? 'team_fOqdK9sgN4RY2UlHc3exJK4R'
+const PROJECT = process.env.VERCEL_WEB_PROJECT_ID ?? 'prj_T12CYfSPIc5aFB3JN900xRh6BRgQ'
 const SCOPE = process.env.VERCEL_SCOPE
-const MEDIA_BASE = process.env.RAVENOF_WEB_MEDIA_BASE ?? 'https://media.ravenof.lt/'
+// Kol ravenof.lt DNS ne Cloudflare – R2 viešas r2.dev adresas; vėliau https://media.ravenof.lt/
+const MEDIA_BASE = process.env.RAVENOF_WEB_MEDIA_BASE ?? 'https://pub-4ebf0e4525d549b188591534ac1f248e.r2.dev/'
 const BETA = process.env.RAVENOF_WEB_BETA_DOMAIN ?? 'beta.play.ravenof.lt'
 const PROD = process.env.RAVENOF_WEB_PROD_DOMAIN ?? 'play.ravenof.lt'
 
@@ -58,8 +61,7 @@ function run(bin, args, env = {}, capture = false) {
   return { status: r.status, out: capture ? String(r.stdout ?? '') : '' }
 }
 function vercel(args, capture = false) {
-  if (!TOKEN || !ORG || !PROJECT) die('Trūksta VERCEL_TOKEN / VERCEL_ORG_ID / VERCEL_WEB_PROJECT_ID faile .env.publish.local')
-  const extra = ['--token', TOKEN, ...(SCOPE ? ['--scope', SCOPE] : [])]
+  const extra = [...(TOKEN ? ['--token', TOKEN] : []), '--scope', SCOPE ?? 'ravenof']
   return run('npx', ['--yes', 'vercel@latest', ...args, ...extra], { VERCEL_ORG_ID: ORG, VERCEL_PROJECT_ID: PROJECT }, capture)
 }
 function alias(url, domain) {

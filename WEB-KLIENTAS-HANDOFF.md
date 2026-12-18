@@ -1,5 +1,12 @@
 # Web klientas (play.ravenof.lt) + Stripe – įdiegimas (889)
 
+> **Būsena 2026-12-18 (Claude padarė per Chrome):** Supabase migracija 20261219 ✓, Redirect URL'ai ✓,
+> edge fn create-checkout + stripe-webhook ✓ (JWT tikrinimas išjungtas – funkcijos tikrina pačios),
+> Vercel projektas ravenof-play ✓ (apsauga išjungta, domenai play / beta.play pridėti),
+> Hostinger DNS CNAME play + beta.play → f344fc8761a34ae9.vercel-dns-016.com ✓,
+> R2 bucket ravenof-media ✓ (EEUR, CORS ✓, viešas https://pub-4ebf0e4525d549b188591534ac1f248e.r2.dev).
+> Liko: Stripe (webhook, Tax, raktai), R2 API raktas, `npx vercel login`, Supabase secrets.
+
 Kodas padarytas commit'e 889. Žemiau – vienkartiniai nustatymai, kuriuos reikia atlikti pačiam
 (paskyros, raktai, DNS). Eiga: A → B → C → D → E (testas) → F (atidarymas visiems).
 

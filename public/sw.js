@@ -15,7 +15,7 @@ const MEDIA_CACHE = 'rvn-media-v1'
 const MEDIA_HOSTS = ['supabase.co', 'supabase.in']
 const MEDIA_PATHS = ['/storage/v1/object/public/', '/storage/v1/render/image/public/']
 // R2 media (web klientas play.ravenof.lt): visas hostas – tik immutable failai
-const R2_MEDIA_HOSTS = ['media.ravenof.lt']
+const R2_MEDIA_HOSTS = ['media.ravenof.lt', 'pub-4ebf0e4525d549b188591534ac1f248e.r2.dev']
 const isMediaRequest = (url) =>
   (R2_MEDIA_HOSTS.includes(url.hostname) && !url.pathname.endsWith('/manifest.json')) ||
   (MEDIA_HOSTS.some((h) => url.hostname.includes(h)) && MEDIA_PATHS.some((p) => url.pathname.startsWith(p)))
