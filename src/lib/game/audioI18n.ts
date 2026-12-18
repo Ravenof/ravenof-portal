@@ -67,14 +67,14 @@ function clipsFrom(owner: AudioOwner, id: string, trigger: string, locale: Suppo
 }
 
 /**
- * Čempiono gebėjimo balsai dabartine balsų kalba (saugomi prie gebėjimo: voiceLines / voiceLinesEn).
- * Ta pati atsarginė politika kaip kortų balsams: nėra pasirinkta kalba → (jei leidžiama) LT → tyla.
+ * Čempiono gebėjimo balsai (saugomi prie gebėjimo: voiceLines / voiceLinesEn). Groja tik admine PATVIRTINTA kalba
+ * (`voiceApproved`): pasirinkta kalba → ji; kitaip kita patvirtinta kalba; nepatvirtinta nieko → tyla.
  */
-export function skillVoiceUrls(lt?: string[] | null, en?: string[] | null): string[] {
-  const ltU = lt ?? []
-  if (voiceLocale() === 'lt') return ltU
-  if (en && en.length) return en
-  return isVoiceFallbackLtEnabled() ? ltU : []
+export function skillVoiceUrls(lt?: string[] | null, en?: string[] | null, approved?: { lt?: boolean; en?: boolean } | null): string[] {
+  const L = approved?.lt ? (lt ?? []) : []
+  const E = approved?.en ? (en ?? []) : []
+  const own = voiceLocale() === 'lt' ? L : E
+  return own.length ? own : (voiceLocale() === 'lt' ? E : L)
 }
 
 /**

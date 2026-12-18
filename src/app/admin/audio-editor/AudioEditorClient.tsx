@@ -14,7 +14,7 @@ type Part = { id: string; src: string | null; start: number; end: number; on: bo
 type Mark = { state: '' | 'fix' | 'done'; note: string }
 type Target = { slug: string; lang: Lang; file: string }
 /** Kortos iškvietimo įrašas (localized_audio eilutė), atidarytas iš „Kortų balsai" (?clip=<id>). */
-type CardClip = { id: string; ownerId: string; locale: string; url: string; label: string }
+type CardClip = { id: string; ownerId: string; locale: string; url: string; label: string; /** čempiono gebėjimo įrašas (gameplay JSON), ne localized_audio */ skill?: { idx: number; n: number } }
 
 const M = manifest as unknown as {
   voices: Record<string, Partial<Record<Lang, Record<string, number>>>>
@@ -223,9 +223,32 @@ export function AudioEditorClient() {
   useEffect(() => {
     if (clipLoaded.current) return
     let id: string | null = null
-    try { id = new URLSearchParams(window.location.search).get('clip') } catch { /* */ }
-    if (!id) return
+    let skillRef: string | null = null
+    try { const sp = new URLSearchParams(window.location.search); id = sp.get('clip'); skillRef = sp.get('skill') } catch { /* */ }
+    if (!id && !skillRef) return
     clipLoaded.current = true
+    if (!id && skillRef) {
+      const [cardId, idxS, lg, nS] = skillRef.split(':')
+      const idx = Number(idxS), n = Number(nS)
+      void (async () => {
+        setBusy(true); setMsg('')
+        try {
+          const { data } = await createClient().from('cards').select('name, gameplay').eq('id', cardId).maybeSingle()
+          const row = data as { name?: string; gameplay?: { championSkillConfig?: { skills?: { name?: string; voiceLines?: string[]; voiceLinesEn?: string[] }[] } } } | null
+          const sk = row?.gameplay?.championSkillConfig?.skills?.[idx]
+          const url = (lg === 'lt' ? sk?.voiceLines : sk?.voiceLinesEn)?.[n]
+          if (!url) throw new Error('Gebėjimo įrašas nerastas.')
+          const res = await fetch(url)
+          if (!res.ok) throw new Error('Nepavyko atsisiųsti įrašo failo.')
+          const label = `${row?.name ?? 'Čempionas'} · ${sk?.name || 'gebėjimas ' + (idx + 1)} · ${lg.toUpperCase()}`
+          await addSource(label, await res.arrayBuffer(), false)
+          setTarget(null)
+          setCardClip({ id: skillRef as string, ownerId: cardId, locale: lg, url, label, skill: { idx, n } })
+        } catch (e) { setMsg(e instanceof Error ? e.message : 'Nepavyko užkrauti gebėjimo įrašo') }
+        setBusy(false)
+      })()
+      return
+    }
     void (async () => {
       setBusy(true); setMsg('')
       try {
@@ -436,9 +459,23 @@ export function AudioEditorClient() {
       const up = await supabase.storage.from('card-audio').upload(path, blob, { upsert: true, contentType: 'audio/mpeg', cacheControl: '31536000' })
       if (up.error) throw new Error('Nepavyko įkelti: ' + up.error.message)
       const url = supabase.storage.from('card-audio').getPublicUrl(path).data.publicUrl
-      let upd = await supabase.from('localized_audio').update({ url, approved: false, approved_at: null }).eq('id', cardClip.id)
-      if (upd.error && /approved/.test(upd.error.message)) upd = await supabase.from('localized_audio').update({ url }).eq('id', cardClip.id)
-      if (upd.error) throw new Error('Įkelta, bet nepavyko pakeisti kortoje: ' + upd.error.message)
+      if (cardClip.skill) {
+        // gebėjimo įrašas gyvena kortos gameplay JSON: šviežiai nuskaitom, pakeičiam vieną URL, nuimam patvirtinimą
+        type G = { championSkillConfig?: { skills?: { voiceLines?: string[]; voiceLinesEn?: string[]; voiceApproved?: { lt?: boolean; en?: boolean } }[] } }
+        const { data } = await supabase.from('cards').select('gameplay').eq('id', cardClip.ownerId).maybeSingle()
+        const g = ((data as { gameplay?: G } | null)?.gameplay) ?? null
+        const sk = g?.championSkillConfig?.skills?.[cardClip.skill.idx]
+        const key = cardClip.locale === 'lt' ? 'voiceLines' : 'voiceLinesEn'
+        if (!g || !sk || !sk[key]?.[cardClip.skill.n]) throw new Error('Įkelta, bet gebėjimo įrašas kortoje neberastas.')
+        sk[key] = sk[key]!.map((u, i) => (i === cardClip.skill!.n ? url : u))
+        sk.voiceApproved = { ...(sk.voiceApproved ?? {}), [cardClip.locale]: false }
+        const upd = await supabase.from('cards').update({ gameplay: g }).eq('id', cardClip.ownerId)
+        if (upd.error) throw new Error('Įkelta, bet nepavyko pakeisti kortoje: ' + upd.error.message)
+      } else {
+        let upd = await supabase.from('localized_audio').update({ url, approved: false, approved_at: null }).eq('id', cardClip.id)
+        if (upd.error && /approved/.test(upd.error.message)) upd = await supabase.from('localized_audio').update({ url }).eq('id', cardClip.id)
+        if (upd.error) throw new Error('Įkelta, bet nepavyko pakeisti kortoje: ' + upd.error.message)
+      }
       // senas failas nebereikalingas – atlaisvinam saugyklą (jei jis buvo card-audio bucket'e)
       const old = /\/card-audio\/(.+)$/.exec(cardClip.url.split('?')[0])
       if (old) await supabase.storage.from('card-audio').remove([decodeURIComponent(old[1])])

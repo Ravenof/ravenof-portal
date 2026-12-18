@@ -5,7 +5,7 @@
 import { createClient } from '@/lib/supabase/client'
 import type { AvatarAudioMap, AvatarAudioEvent } from '@/lib/cosmetics'
 
-export type VoOverride = { id: number; avatar_id: string; lang: 'lt' | 'en'; event: string; variant: number | null; disabled: boolean; file_url: string | null; note?: string | null }
+export type VoOverride = { id: number; avatar_id: string; lang: 'lt' | 'en'; event: string; variant: number | null; disabled: boolean; file_url: string | null; note?: string | null; approved?: boolean }
 
 export async function fetchVoOverrides(ids: (string | null | undefined)[], locale: string): Promise<VoOverride[]> {
   const clean = Array.from(new Set(ids.filter((x): x is string => !!x)))
@@ -18,6 +18,25 @@ export async function fetchVoOverrides(ids: (string | null | undefined)[], local
     if (!r || (r as { error?: unknown }).error) return []
     return (((r as { data: unknown }).data as VoOverride[]) ?? [])
   } catch { return [] }
+}
+
+/**
+ * Pataisos ABIEM kalbomis + ar įjungtas patvirtinimas (stulpelis `approved` jau yra DB).
+ * approval = true → groja tik patvirtinti klipai (žr. avatarPacks.approvedVoiceMap).
+ * Nepavykus užklausai ar dar nepaleidus migracijos → approval = false ir veikia senasis kelias.
+ */
+export async function fetchVoState(ids: (string | null | undefined)[]): Promise<{ rows: VoOverride[]; approval: boolean }> {
+  const clean = Array.from(new Set(ids.filter((x): x is string => !!x)))
+  if (!clean.length) return { rows: [], approval: false }
+  try {
+    const sb = createClient()
+    const timeout = new Promise<null>((res) => setTimeout(() => res(null), 2500))
+    const r = await Promise.race([sb.from('avatar_vo_overrides').select('id,avatar_id,lang,event,variant,disabled,file_url,approved').in('avatar_id', clean), timeout])
+    if (r && !(r as { error?: unknown }).error) return { rows: ((r as { data: unknown }).data as VoOverride[]) ?? [], approval: true }
+    const r2 = await Promise.race([sb.from('avatar_vo_overrides').select('id,avatar_id,lang,event,variant,disabled,file_url').in('avatar_id', clean), timeout])
+    if (!r2 || (r2 as { error?: unknown }).error) return { rows: [], approval: false }
+    return { rows: ((r2 as { data: unknown }).data as VoOverride[]) ?? [], approval: false }
+  } catch { return { rows: [], approval: false } }
 }
 
 /** Pritaiko pataisas statiniam žemėlapiui. Klipo numeris imamas iš failo vardo (…/<įvykis>-<nr>.mp3). */

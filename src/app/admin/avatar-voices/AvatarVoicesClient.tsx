@@ -72,7 +72,8 @@ export function AvatarVoicesClient() {
     if (cur) {
       const next = { disabled: cur.disabled, file_url: cur.file_url, ...patch }
       // nieko nebekeičia → eilutės nebereikia
-      if (!next.disabled && !next.file_url) { const { error } = await supabase.from('avatar_vo_overrides').delete().eq('id', cur.id); return error?.message ?? null }
+      const nextApproved = 'approved' in patch ? !!patch.approved : !!cur.approved
+      if (!next.disabled && !next.file_url && !nextApproved) { const { error } = await supabase.from('avatar_vo_overrides').delete().eq('id', cur.id); return error?.message ?? null }
       const { error } = await supabase.from('avatar_vo_overrides').update({ ...patch, updated_by: u.user?.id ?? null, updated_at: new Date().toISOString() }).eq('id', cur.id)
       return error?.message ?? null
     }
@@ -93,7 +94,7 @@ export function AvatarVoicesClient() {
     const cur = rowFor(ev, n)
     const { data: u } = await supabase.auth.getUser()
     const { error } = cur
-      ? await supabase.from('avatar_vo_overrides').update({ file_url: up.url, disabled: false, updated_by: u.user?.id ?? null, updated_at: new Date().toISOString() }).eq('id', cur.id)
+      ? await supabase.from('avatar_vo_overrides').update({ file_url: up.url, disabled: false, approved: false, updated_by: u.user?.id ?? null, updated_at: new Date().toISOString() }).eq('id', cur.id)
       : await supabase.from('avatar_vo_overrides').insert({ avatar_id: avatarId(slug), lang, event: ev, variant: n, disabled: false, file_url: up.url, updated_by: u.user?.id ?? null })
     return error?.message ?? null
   })
@@ -103,6 +104,25 @@ export function AvatarVoicesClient() {
     const { error } = await supabase.from('avatar_vo_overrides').insert({ avatar_id: avatarId(slug), lang, event: ev, variant: null, disabled: false, file_url: up.url, note: file.name, updated_by: u.user?.id ?? null })
     return error?.message ?? null
   })
+  // Patvirtinti / atšaukti kelis klipus iškart (įvykio arba viso avataro šia kalba)
+  const approveMany = (list: { ev: string; n: number }[], approved: boolean) => run(async () => {
+    const { data: u } = await supabase.auth.getUser()
+    const have = list.map((x) => rowFor(x.ev, x.n)).filter((r): r is VoOverride => !!r)
+    const miss = list.filter((x) => !rowFor(x.ev, x.n))
+    if (have.length) {
+      const { error } = await supabase.from('avatar_vo_overrides').update({ approved, updated_by: u.user?.id ?? null, updated_at: new Date().toISOString() }).in('id', have.map((r) => r.id))
+      if (error) return /approved/.test(error.message) ? 'Patvirtinimas dar neįjungtas – paleisk KORTU-BALSU-PATVIRTINIMAS-PALEISTI.sql.' : error.message
+    }
+    if (approved && miss.length) {
+      const { error } = await supabase.from('avatar_vo_overrides').insert(miss.map((x) => ({ avatar_id: avatarId(slug), lang, event: x.ev, variant: x.n, disabled: false, file_url: null, approved: true, updated_by: u.user?.id ?? null })))
+      if (error) return /approved/.test(error.message) ? 'Patvirtinimas dar neįjungtas – paleisk KORTU-BALSU-PATVIRTINIMAS-PALEISTI.sql.' : error.message
+    }
+    return null
+  })
+  const setExtraApproved = (id: number, approved: boolean) => run(async () => { const { error } = await supabase.from('avatar_vo_overrides').update({ approved }).eq('id', id); return error?.message ?? null })
+  const allClips = () => Object.entries(events).flatMap(([ev, n]) => Array.from({ length: n }, (_, i) => ({ ev, n: i + 1 })))
+  const approvedCount = allClips().filter((x) => { const r = rowFor(x.ev, x.n); return r?.approved && !r.disabled }).length
+
   const removeRow = (id: number) => run(async () => { const { error } = await supabase.from('avatar_vo_overrides').delete().eq('id', id); return error?.message ?? null })
 
   const badList = rows.filter((r) => r.variant != null && r.disabled)
@@ -129,11 +149,14 @@ export function AvatarVoicesClient() {
         <label className="flex items-center gap-1 text-xs ml-2" style={{ color: 'var(--text-secondary)' }}>
           <input type="checkbox" checked={onlyBad} onChange={(e) => setOnlyBad(e.target.checked)} /> rodyti tik pažymėtus ir pakeistus
         </label>
-        <span className="text-xs ml-auto" style={{ color: badList.length ? '#fca5a5' : 'var(--text-muted)' }}>Blogų: {badList.length}</span>
+        <span className="text-xs ml-auto" style={{ color: approvedCount ? '#7bd389' : '#e0a93b' }}>Patvirtinta: {approvedCount} / {allClips().length}</span>
+        <button type="button" disabled={busy} onClick={() => { if (window.confirm('Patvirtinti visus šio avataro ' + lang.toUpperCase() + ' klipus (išskyrus pažymėtus blogais)?')) void approveMany(allClips().filter((x) => !rowFor(x.ev, x.n)?.disabled && !rowFor(x.ev, x.n)?.approved), true) }} className={btn} style={tone('rgba(123,211,137,0.14)', 'rgba(123,211,137,0.4)', '#7bd389')}>Patvirtinti visus</button>
+        <span className="text-xs" style={{ color: badList.length ? '#fca5a5' : 'var(--text-muted)' }}>Blogų: {badList.length}</span>
         <button type="button" onClick={copyBad} disabled={!badList.length} className={btn} style={tone('var(--bg-elevated)', 'var(--bg-border)', 'var(--text-secondary)')}>Kopijuoti blogų sąrašą</button>
       </div>
       {msg && <div className="text-xs" style={{ color: msg.ok ? '#7bd389' : '#ef4444' }}>{msg.text}</div>}
       <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+        Žaidime groja TIK patvirtinti klipai: jei įvykiui šia kalba nepatvirtintas nė vienas, groja patvirtinti kitos kalbos klipai; jei nėra ir jų – įvykis tyli.
         „Blogas" išjungia klipą žaidime (lieka kiti variantai). „Pakeisti" įkelia naują failą vietoj jo. Pakeitimai įsigalioja kitos kovos pradžioje, naujos versijos nereikia.
         Dialogų eilučių čia dar nėra.
       </div>
@@ -150,7 +173,8 @@ export function AvatarVoicesClient() {
             <div className="flex items-center gap-2 mb-2">
               <h2 className="text-sm font-bold" style={{ color: 'var(--gold)' }}>{EVENT_LABEL[ev] ?? ev}</h2>
               <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>{ev}</span>
-              <span className="text-[11px] ml-auto" style={{ color: live === 0 ? '#ef4444' : 'var(--text-muted)' }}>{live === 0 ? 'Visi išjungti – šis įvykis tylės' : `veikia ${live}`}</span>
+              <span className="text-[11px] ml-auto" style={{ color: live === 0 ? '#ef4444' : 'var(--text-muted)' }}>{live === 0 ? 'Visi išjungti – šis įvykis tylės' : `patvirtinta ${idx.filter((i) => rowFor(ev, i)?.approved && !rowFor(ev, i)?.disabled).length + ex.filter((r) => r.approved).length} iš ${live}`}</span>
+              <button type="button" disabled={busy} onClick={() => void approveMany(idx.filter((i) => !rowFor(ev, i)?.disabled && !rowFor(ev, i)?.approved).map((i) => ({ ev, n: i })), true)} className={btn} style={tone('rgba(123,211,137,0.14)', 'rgba(123,211,137,0.4)', '#7bd389')}>Patvirtinti įvykį</button>
             </div>
             <div className="flex flex-col gap-1">
               {shown.map((i) => {
@@ -161,6 +185,8 @@ export function AvatarVoicesClient() {
                     <button type="button" onClick={() => play(url)} className={btn} style={tone('rgba(240,180,41,0.14)', 'rgba(240,180,41,0.4)', 'var(--gold)')}>{playing === url ? '■' : '▶'} {i}</button>
                     <span className="text-xs flex-1 min-w-[220px]" style={{ color: 'var(--text-secondary)', textDecoration: r?.disabled ? 'line-through' : undefined }}>{textOf(ev, i) || '—'}</span>
                     {r?.file_url && <span className="text-[10px] px-1.5 py-0.5 rounded" style={tone('rgba(125,211,252,0.12)', 'rgba(125,211,252,0.4)', '#7dd3fc')}>pakeistas</span>}
+                    <button type="button" disabled={busy || !!r?.disabled} onClick={() => void approveMany([{ ev, n: i }], !r?.approved)} className={btn}
+                      style={r?.approved ? tone('rgba(123,211,137,0.2)', 'rgba(123,211,137,0.6)', '#7bd389') : tone('rgba(240,180,41,0.14)', 'rgba(240,180,41,0.4)', 'var(--gold)')}>{r?.approved ? '✓ Patvirtinta' : 'Patvirtinti'}</button>
                     <button type="button" disabled={busy} onClick={() => upsertVariant(ev, i, { disabled: !r?.disabled })} className={btn}
                       style={r?.disabled ? tone('rgba(123,211,137,0.14)', 'rgba(123,211,137,0.4)', '#7bd389') : tone('rgba(239,68,68,0.12)', 'rgba(239,68,68,0.4)', '#fca5a5')}>{r?.disabled ? 'Grąžinti' : 'Blogas'}</button>
                     <label className={btn + ' cursor-pointer'} style={tone('var(--bg-elevated)', 'var(--bg-border)', 'var(--text-secondary)')}>
@@ -175,6 +201,8 @@ export function AvatarVoicesClient() {
                 <div key={r.id} className="flex flex-wrap items-center gap-2 px-2 py-1 rounded" style={{ background: 'rgba(123,211,137,0.07)' }}>
                   <button type="button" onClick={() => r.file_url && play(r.file_url)} className={btn} style={tone('rgba(123,211,137,0.14)', 'rgba(123,211,137,0.4)', '#7bd389')}>{playing === r.file_url ? '■' : '▶'} +</button>
                   <span className="text-xs flex-1 min-w-[220px]" style={{ color: 'var(--text-secondary)' }}>Papildomas klipas{r.note ? `: ${r.note}` : ''}</span>
+                  <button type="button" disabled={busy} onClick={() => void setExtraApproved(r.id, !r.approved)} className={btn}
+                    style={r.approved ? tone('rgba(123,211,137,0.2)', 'rgba(123,211,137,0.6)', '#7bd389') : tone('rgba(240,180,41,0.14)', 'rgba(240,180,41,0.4)', 'var(--gold)')}>{r.approved ? '✓ Patvirtinta' : 'Patvirtinti'}</button>
                   <button type="button" disabled={busy} onClick={() => removeRow(r.id)} className={btn} style={tone('rgba(239,68,68,0.12)', 'rgba(239,68,68,0.4)', '#fca5a5')}>Ištrinti</button>
                 </div>
               ))}

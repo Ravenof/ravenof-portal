@@ -79,9 +79,9 @@ import { getCosmetics, getAvatarAudio, getAvatarFrame } from '@/lib/cosmetics'
 import { setAvatarAudioMap, resetAvatarAudio, playAvatarAudio, stopAvatarAudio, playAvatarSequence, markAvatarAudioFired, isAvatarVoiceBusy, playAvatarClip, avatarClipVariants } from '@/lib/game/avatarAudio'
 import { startBattleMusic, startMenuMusic } from '@/lib/game/musicManager'
 import { isSummonFxEnabled, isSummonCinematicsEnabled, isChampionSkillCinematicsEnabled, isSceneFxEnabled, isReducedMotionEnabled, subscribeSettings } from '@/lib/settings'
-import { avatarFxFor, packVoiceMap, packDialogue, EMOTE_KEYS, EMOTE_DEF, isEmoteKey, avatarLine, avatarLineCount, avatarPackName, type EmoteKey } from '@/lib/game/avatarPacks'
+import { avatarFxFor, packVoiceMap, approvedVoiceMap, packDialogue, EMOTE_KEYS, EMOTE_DEF, isEmoteKey, avatarLine, avatarLineCount, avatarPackName, type EmoteKey } from '@/lib/game/avatarPacks'
 import type { AvatarAudioEvent } from '@/lib/cosmetics'
-import { fetchVoOverrides, applyVoOverrides } from '@/lib/game/avatarVoOverrides'
+import { fetchVoState, applyVoOverrides } from '@/lib/game/avatarVoOverrides'
 import { AvatarFxStyles, AvBurst, AvEntranceFx, AvDefeatFx, AvVictoryFx, AvAura, AvEmoteFx, avEnterMs, avEnterAnimation } from './AvatarFx'
 import { SceneFxLayer, preloadSceneImages, type SceneFxHandle, type SceneBox, type SceneKeywordKind } from '@/components/tutorial/SceneFxLayer'
 import { BattleLogList, type LogFilter } from '@/components/tutorial/BattleLogList'
@@ -1341,6 +1341,10 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
   const openAvatarInspect = (side: Side) => { setAvatarInspect({ avatar: side === 'you' ? youAvatar : enemyAvatar, vid: side === 'you' ? youVid : enemyVid }) }
   const youAvIdRef = useRef<string | null>(null)
   const enemyAvIdRef = useRef<string | null>(null)
+  // Avatarų balsų patvirtinimas (admin): įjungus groja tik patvirtinti klipai; dialogai (dar netikrinami) – tyli
+  const voApprovalRef = useRef(false)
+  const voPackMap = (ids: (string | null | undefined)[], loc: string, vo: Awaited<ReturnType<typeof fetchVoState>>) =>
+    vo.approval ? approvedVoiceMap(ids, loc, vo.rows) : applyVoOverrides(packVoiceMap(ids, loc), vo.rows.filter((r) => r.lang === (loc === 'lt' ? 'lt' : 'en')))
   const fightStartedRef = useRef(false)
   const [avEnterTick, setAvEnterTick] = useState(0)   // parašo įėjimo efektas (819): kartą per kovą
   const avEnterDoneRef = useRef(false)
@@ -1381,9 +1385,10 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
       setYouAvatar(me); setEnemyAvatar(en)
       youAvIdRef.current = me?.id ?? null; enemyAvIdRef.current = en?.id ?? null
       const ids = [me?.id, en?.id]
-      const [map, , voFix] = await Promise.all([getAvatarAudio(ids), loadVoices('avatar', ids), fetchVoOverrides(ids, voiceLocale())])
+      const [map, , vo] = await Promise.all([getAvatarAudio(ids), loadVoices('avatar', ids), fetchVoState(ids)])
+      voApprovalRef.current = vo.approval
       if (!alive) return
-      resetAvatarAudio(); setAvatarAudioMap({ ...avatarMapFor(ids, map), ...applyVoOverrides(packVoiceMap(ids, voiceLocale()), voFix) })   // Fazė 7: balsai pagal kalbą + LT fallback
+      resetAvatarAudio(); setAvatarAudioMap({ ...avatarMapFor(ids, map), ...voPackMap(ids, voiceLocale(), vo) })   // Fazė 7: balsai pagal kalbą + LT fallback
     })()
     return () => { alive = false; stopAvatarAudio() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1404,9 +1409,10 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
     if (!ids[0] && !ids[1]) return
     let alive = true
     ;(async () => {
-      const [map, , voFix] = await Promise.all([getAvatarAudio(ids), loadVoices('avatar', ids), fetchVoOverrides(ids, voiceLoc)])
+      const [map, , vo] = await Promise.all([getAvatarAudio(ids), loadVoices('avatar', ids), fetchVoState(ids)])
+      voApprovalRef.current = vo.approval
       if (!alive) return
-      setAvatarAudioMap({ ...avatarMapFor(ids, map), ...applyVoOverrides(packVoiceMap(ids, voiceLoc), voFix) })
+      setAvatarAudioMap({ ...avatarMapFor(ids, map), ...voPackMap(ids, voiceLoc, vo) })
     })()
     return () => { alive = false }
   }, [voiceLoc])
@@ -1416,7 +1422,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
     fightStartedRef.current = true
     const a = youAvIdRef.current, b = enemyAvIdRef.current
     // 820: jei ši avatarų pora turi mini dialogą – dažniausiai skamba jis vietoj dviejų atskirų pasisveikinimų
-    const dlg = packDialogue(a, b, voiceLocale())
+    const dlg = voApprovalRef.current ? null : packDialogue(a, b, voiceLocale())
     if (dlg && Math.random() < 0.65) { markAvatarAudioFired(a, 'fightStart'); markAvatarAudioFired(b, 'fightStart'); playAvatarSequence(dlg); return }
     if (game.active === 'you') { playAvatarAudio(a, 'fightStart'); window.setTimeout(() => playAvatarAudio(b, 'fightStart'), 950) }
     else { playAvatarAudio(b, 'fightStart'); window.setTimeout(() => playAvatarAudio(a, 'fightStart'), 950) }
@@ -2448,7 +2454,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
             const started = cine.enqueue(built)
             if (built?.comic && started === 'now') { const ct = comicTimes(built.comic); comicWait = ct.exitAt + COMIC_LAND_GAP; comicHero = ct.heroAt }
           }
-          if (sc?.type === 'champion') { for (const sk of sc.gameplay?.championSkillConfig?.skills ?? []) prefetchCardVoice(skillVoiceUrls(sk.voiceLines, sk.voiceLinesEn)) }   // gebėjimų balsai – kad suskambėtų be vėlavimo
+          if (sc?.type === 'champion') { for (const sk of sc.gameplay?.championSkillConfig?.skills ?? []) prefetchCardVoice(skillVoiceUrls(sk.voiceLines, sk.voiceLinesEn, sk.voiceApproved)) }   // gebėjimų balsai – kad suskambėtų be vėlavimo
           if (sc) { const vUrls = cardVoiceUrls(sc.id, sc.gameplay?.voiceLines), vId = sc.id
             if (comicHero > 0) window.setTimeout(() => { void playCardVoice(vUrls, { cardId: vId }) }, comicHero)   // balsas – ant herojaus kadro
             else playCardVoice(vUrls, { cardId: vId }) }
@@ -2531,7 +2537,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
               if (builtS?.comic && startedS === 'now') { const ct = comicTimes(builtS.comic); skWait = ct.exitAt + COMIC_LAND_GAP; skHit = ct.heroAt }
               // Gebėjimo balsas skamba kaskart (ir pakartojus toje pačioje kovoje) – ant kadro smūgio.
               const skc = cc.gameplay?.championSkillConfig?.skills?.[e.skillIndex]
-              const sv = skillVoiceUrls(skc?.voiceLines, skc?.voiceLinesEn)
+              const sv = skillVoiceUrls(skc?.voiceLines, skc?.voiceLinesEn, skc?.voiceApproved)
               if (sv.length) { const vKey = `${cc.id}:skill${e.skillIndex}`; if (skHit > 0) window.setTimeout(() => { void playCardVoice(sv, { cardId: vKey }) }, skHit); else void playCardVoice(sv, { cardId: vKey }) }
             }
             if (skWait > 0) { fxSeq += skWait; summonBusyUntilRef.current = Math.max(summonBusyUntilRef.current, performance.now() + skWait) }

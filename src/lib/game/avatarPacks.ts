@@ -88,6 +88,35 @@ export function packVoiceMap(ids: (string | null | undefined)[], locale: string)
   return out
 }
 
+/**
+ * Balsų žemėlapis su PATVIRTINIMU (admin → Avatarų balsai). Kiekvienam įvykiui:
+ *   patvirtinti pasirinktos kalbos klipai → jie; kitaip patvirtinti kitos kalbos klipai; nieko → įvykis tyli.
+ * `rows` – avatar_vo_overrides abiem kalbomis (approved / disabled / file_url; variant null = papildomas klipas).
+ */
+export function approvedVoiceMap(ids: (string | null | undefined)[], locale: string,
+  rows: { avatar_id: string; lang: string; event: string; variant: number | null; disabled: boolean; file_url: string | null; approved?: boolean }[]): AvatarAudioMap {
+  const out: AvatarAudioMap = {}
+  const lang = voLang(locale), other = lang === 'lt' ? 'en' : 'lt'
+  for (const id of ids) {
+    if (!id) continue
+    const v = VO.voices[avatarSlug(id)]
+    if (!v) continue
+    const mine = rows.filter((r) => r.avatar_id === id && r.approved && !r.disabled)
+    const clipsFor = (lg: 'lt' | 'en', ev: string) => mine.filter((r) => r.lang === lg && r.event === ev)
+      .filter((r) => r.variant == null ? !!r.file_url : r.variant <= (v[lg]?.[ev] ?? 0) || !!r.file_url)
+      .map((r) => ({ url: r.file_url || `/avatars/v2/${avatarSlug(id)}/vo/${lg}/${ev}-${r.variant}.mp3`, weight: 1 }))
+    const m: AvatarAudioMap[string] = {}
+    const evs = new Set<string>([...Object.keys(v.lt ?? {}), ...Object.keys(v.en ?? {}), ...mine.map((r) => r.event)])
+    for (const ev of evs) {
+      const own = clipsFor(lang, ev)
+      const pick = own.length ? own : clipsFor(other, ev)
+      if (pick.length) m[ev as AvatarAudioEvent] = pick
+    }
+    out[id] = m     // tuščias = „tikrinta, nieko nepatvirtinta" (neleidžiam grįžti prie senų įrašų)
+  }
+  return out
+}
+
 /** Mini dialogas šiai avatarų porai (atsitiktinis iš turimų) arba null. Grąžina klipų eilę. */
 export function packDialogue(idA: string | null | undefined, idB: string | null | undefined, locale: string): string[] | null {
   if (!idA || !idB) return null

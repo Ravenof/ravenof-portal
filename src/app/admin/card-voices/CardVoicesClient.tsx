@@ -12,9 +12,13 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 
 type Lang = 'lt' | 'en'
-type CardRow = { id: string; card_number: string | null; name: string; image_url: string | null; status: string | null; faction: { id: number; name: string; color_hex: string | null } | null }
+type CardRow = { id: string; card_number: string | null; name: string; image_url: string | null; status: string | null; is_champion: boolean | null; faction: { id: number; name: string; color_hex: string | null } | null }
 type Clip = { id: string; owner_id: string; locale: Lang; url: string; transcript: string | null; approved: boolean; sort_order: number }
 type St = 'none' | 'review' | 'ok'
+/** Čempiono gebėjimo balsai (cards.gameplay.championSkillConfig.skills[i]). */
+type Skill = { idx: number; name: string; lt: string[]; en: string[]; ap: { lt?: boolean; en?: boolean } }
+type RawSkill = { name?: string; voiceLines?: string[]; voiceLinesEn?: string[]; voiceApproved?: { lt?: boolean; en?: boolean } }
+type RawGameplay = { championSkillConfig?: { skills?: RawSkill[] } } & Record<string, unknown>
 type Filter = 'all' | 'review' | 'none' | 'ok' | 'partial'
 
 const LANGS: Lang[] = ['lt', 'en']
@@ -43,12 +47,13 @@ export function CardVoicesClient() {
   const [busy, setBusy] = useState(false)
   const [playing, setPlaying] = useState<string | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
+  const [skills, setSkills] = useState<Skill[] | null>(null)
 
   const load = useCallback(async () => {
     const supabase = createClient()
     setErr('')
     const { data: cs, error: e1 } = await supabase.from('cards')
-      .select('id, card_number, name, image_url, status, faction:factions ( id, name, color_hex )')
+      .select('id, card_number, name, image_url, status, is_champion, faction:factions ( id, name, color_hex )')
       .order('card_number', { ascending: true, nullsFirst: false }).order('name').range(0, 1999)
     if (e1) { setErr('Nepavyko užkrauti kortų: ' + e1.message); setCards([]); return }
     const all: Clip[] = []
@@ -172,6 +177,34 @@ export function CardVoicesClient() {
     setClips((cs) => [...cs, { ...(ins.data as unknown as Clip), approved: false }])
   }
 
+  // Čempiono gebėjimų balsai – užkraunam atidarius čempiono kortą
+  const readSkills = (g: RawGameplay | null): Skill[] => (g?.championSkillConfig?.skills ?? []).map((sk, idx) => ({ idx, name: sk.name || `Gebėjimas ${idx + 1}`, lt: sk.voiceLines ?? [], en: sk.voiceLinesEn ?? [], ap: sk.voiceApproved ?? {} }))
+  useEffect(() => {
+    setSkills(null)
+    if (!open?.is_champion) return
+    let alive = true
+    void createClient().from('cards').select('gameplay').eq('id', open.id).maybeSingle().then(({ data }) => {
+      if (alive) setSkills(readSkills(((data as { gameplay?: RawGameplay } | null)?.gameplay) ?? null))
+    })
+    return () => { alive = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open?.id])
+  const setSkillApproved = async (cardId: string, idx: number, lang: Lang, approved: boolean) => {
+    setBusy(true); setErr('')
+    const supabase = createClient()
+    // šviežias skaitymas: keičiam tik vieną lauką, kad neperrašytume kitų kortos pakeitimų
+    const { data, error } = await supabase.from('cards').select('gameplay').eq('id', cardId).maybeSingle()
+    const g = ((data as { gameplay?: RawGameplay } | null)?.gameplay) ?? null
+    const list = g?.championSkillConfig?.skills
+    if (error || !g || !list?.[idx]) { setBusy(false); setErr('Nepavyko nuskaityti kortos gebėjimų.'); return }
+    list[idx] = { ...list[idx], voiceApproved: { ...(list[idx].voiceApproved ?? {}), [lang]: approved } }
+    const up = await supabase.from('cards').update({ gameplay: g }).eq('id', cardId)
+    setBusy(false)
+    if (up.error) { setErr('Nepavyko išsaugoti: ' + up.error.message); return }
+    setSkills(readSkills(g))
+  }
+  const playUrl = (url: string) => play({ id: url, url } as Clip)
+
   // klaviatūra peržiūroje: ← → kita korta, Esc uždaryti
   useEffect(() => {
     if (!open) return
@@ -292,6 +325,37 @@ export function CardVoicesClient() {
                       ))}
                     </section>
                   ))}
+                  {open.is_champion && (
+                    <section style={{ border: '1px solid var(--bg-border)', borderRadius: 10, padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                      <span style={{ fontSize: 13, letterSpacing: '0.1em', color: 'var(--gold)', fontWeight: 600 }}>ČEMPIONO GEBĖJIMŲ BALSAI</span>
+                      {!skills && <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Kraunama…</div>}
+                      {skills && skills.every((k) => !k.lt.length && !k.en.length) && <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Gebėjimai balso įrašų neturi (įkeliami kortos redagavime).</div>}
+                      {skills?.filter((k) => k.lt.length || k.en.length).map((k) => (
+                        <div key={k.idx} style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 8, borderRadius: 8, background: 'rgba(255,255,255,0.03)' }}>
+                          <span style={{ fontSize: 13, fontWeight: 600 }}>{k.idx + 1}. {k.name}</span>
+                          {LANGS.map((lang) => {
+                            const urls = lang === 'lt' ? k.lt : k.en
+                            const ok = !!k.ap[lang]
+                            return (
+                              <div key={lang} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                {chip(lang, urls.length === 0 ? 'none' : ok ? 'ok' : 'review')}
+                                {urls.map((u, n) => (
+                                  <span key={u} style={{ display: 'inline-flex', gap: 6 }}>
+                                    <button type="button" style={btn(playing === u ? 'gold' : 'plain')} onClick={() => playUrl(u)}>{playing === u ? '■' : '▶'} {urls.length > 1 ? n + 1 : 'Klausyti'}</button>
+                                    <Link href={`/admin/audio-editor?skill=${open.id}:${k.idx}:${lang}:${n}`} style={{ ...btn(), display: 'inline-flex', alignItems: 'center' }}>Redaguoti</Link>
+                                  </span>
+                                ))}
+                                <span style={{ flex: 1 }} />
+                                {urls.length > 0 && (ok
+                                  ? <button type="button" style={btn('green', busy)} disabled={busy} onClick={() => void setSkillApproved(open.id, k.idx, lang, false)}>✓ Patvirtinta</button>
+                                  : <button type="button" style={btn('gold', busy)} disabled={busy} onClick={() => void setSkillApproved(open.id, k.idx, lang, true)}>Patvirtinti</button>)}
+                              </div>
+                            )
+                          })}
+                        </div>
+                      ))}
+                    </section>
+                  )}
                 </div>
               </div>
             </div>
