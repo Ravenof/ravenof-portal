@@ -78,21 +78,25 @@ export function skillVoiceUrls(lt?: string[] | null, en?: string[] | null): stri
 }
 
 /**
- * Kortos iškvietimo balsai dabartine balsų kalba.
- * `ltFallback` = cards.gameplay.voiceLines (legacy LT).
- * Grąžina [] jei kalbos balsų nėra ir LT fallback išjungtas → tyla.
+ * Kortos iškvietimo balsai. Groja TIK admine patvirtinti įrašai (RPC kortoms grąžina tik approved):
+ *   • patvirtinta pasirinkta kalba → ji;
+ *   • kitaip – kita patvirtinta kalba (pvz. patvirtintas tik EN → EN groja ir pasirinkus LT);
+ *   • nepatvirtinta nieko → tyla. Senasis `cards.gameplay.voiceLines` nebenaudojamas (jis nepatvirtinamas).
+ * Kad veiktų atsarginė kalba, kortoms užkraunamos ABI kalbos (`loadCardVoices`).
  */
-export function cardVoiceUrls(cardId: string | null | undefined, ltFallback?: string[] | null): string[] {
-  if (!cardId) return ltFallback ?? []
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function cardVoiceUrls(cardId: string | null | undefined, _legacyLt?: string[] | null): string[] {
+  if (!cardId) return []
   const loc = voiceLocale()
   const own = clipsFrom('card', cardId, 'summon', loc)
   if (own && own.length) return own.map((c) => c.url)
-  if (loc === 'lt') return ltFallback ?? []
-  // pasirinkta kalba balsų neturi
-  if (!isVoiceFallbackLtEnabled()) return []                       // tyla (sąmoningas pasirinkimas)
-  const lt = clipsFrom('card', cardId, 'summon', 'lt')
-  if (lt && lt.length) return lt.map((c) => c.url)
-  return ltFallback ?? []
+  const alt = clipsFrom('card', cardId, 'summon', loc === 'lt' ? 'en' : 'lt')
+  return alt && alt.length ? alt.map((c) => c.url) : []
+}
+
+/** Kortų balsai abiem kalbomis (atsarginei kalbai, kai pasirinktoji dar nepatvirtinta). */
+export async function loadCardVoices(ids: (string | null | undefined)[]): Promise<void> {
+  await Promise.all([loadVoices('card', ids, 'lt'), loadVoices('card', ids, 'en')])
 }
 
 /**

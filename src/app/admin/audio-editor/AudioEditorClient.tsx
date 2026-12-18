@@ -6,12 +6,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import manifest from '@/lib/game/avatarVoManifest.json'
 import script from '@/lib/game/avatarVoScript.json'
+import { createClient } from '@/lib/supabase/client'
 
 type Lang = 'lt' | 'en'
 type Src = { id: string; name: string; buf: AudioBuffer; mono: Float32Array; peaks: Float32Array }
 type Part = { id: string; src: string | null; start: number; end: number; on: boolean }
 type Mark = { state: '' | 'fix' | 'done'; note: string }
 type Target = { slug: string; lang: Lang; file: string }
+/** Kortos iškvietimo įrašas (localized_audio eilutė), atidarytas iš „Kortų balsai" (?clip=<id>). */
+type CardClip = { id: string; ownerId: string; locale: string; url: string; label: string }
 
 const M = manifest as unknown as {
   voices: Record<string, Partial<Record<Lang, Record<string, number>>>>
@@ -146,6 +149,7 @@ export function AudioEditorClient() {
   const [busy, setBusy] = useState(false)
   const [marks, setMarks] = useState<Record<string, Mark>>({})
   const [playPos, setPlayPos] = useState<number | null>(null)
+  const [cardClip, setCardClip] = useState<CardClip | null>(null)
 
   const ctxRef = useRef<AudioContext | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
@@ -213,6 +217,35 @@ export function AudioEditorClient() {
     } catch (e) { setMsg(e instanceof Error ? e.message : 'Nepavyko užkrauti') }
     setBusy(false)
   }
+
+  // Atėjus iš „Kortų balsai" (?clip=<id>): užkraunam tos kortos įrašą; išsaugojus jis pakeičiamas kortoje.
+  const clipLoaded = useRef(false)
+  useEffect(() => {
+    if (clipLoaded.current) return
+    let id: string | null = null
+    try { id = new URLSearchParams(window.location.search).get('clip') } catch { /* */ }
+    if (!id) return
+    clipLoaded.current = true
+    void (async () => {
+      setBusy(true); setMsg('')
+      try {
+        const supabase = createClient()
+        const { data: row, error } = await supabase.from('localized_audio').select('id, owner_id, locale, url').eq('id', id).maybeSingle()
+        if (error || !row) throw new Error('Kortos įrašas nerastas.')
+        const r = row as { id: string; owner_id: string; locale: string; url: string }
+        const { data: card } = await supabase.from('cards').select('name, card_number').eq('id', r.owner_id).maybeSingle()
+        const c = card as { name?: string; card_number?: string | null } | null
+        const label = `${c?.name ?? 'Korta'} · ${r.locale.toUpperCase()}`
+        const res = await fetch(r.url)
+        if (!res.ok) throw new Error('Nepavyko atsisiųsti įrašo failo.')
+        await addSource(label, await res.arrayBuffer(), false)
+        setTarget(null)
+        setCardClip({ id: r.id, ownerId: r.owner_id, locale: r.locale, url: r.url, label: `${label}${c?.card_number ? ' · ' + c.card_number : ''}` })
+      } catch (e) { setMsg(e instanceof Error ? e.message : 'Nepavyko užkrauti kortos įrašo') }
+      setBusy(false)
+    })()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const loadFile = async (f: File | undefined) => {
     if (!f) return
@@ -389,6 +422,32 @@ export function AudioEditorClient() {
     setBusy(false)
   }
 
+  // Kortos įrašas: sukarpytas MP3 įkeliamas į card-audio ir pakeičia seną kortoje. Patvirtinimas nuimamas –
+  // pakeistą įrašą reikia perklausyti ir patvirtinti iš naujo.
+  const saveToCard = async () => {
+    if (!cardClip) return
+    const data = render(parts)
+    if (!data.length) { setMsg('Rezultatas tuščias – palik bent vieną dalį.'); return }
+    setBusy(true); setMsg('')
+    try {
+      const supabase = createClient()
+      const blob = await mp3Blob(data, sr, kbps)
+      const path = `cards/${cardClip.ownerId}/voice/${cardClip.locale}-${Date.now()}-edit.mp3`
+      const up = await supabase.storage.from('card-audio').upload(path, blob, { upsert: true, contentType: 'audio/mpeg', cacheControl: '31536000' })
+      if (up.error) throw new Error('Nepavyko įkelti: ' + up.error.message)
+      const url = supabase.storage.from('card-audio').getPublicUrl(path).data.publicUrl
+      let upd = await supabase.from('localized_audio').update({ url, approved: false, approved_at: null }).eq('id', cardClip.id)
+      if (upd.error && /approved/.test(upd.error.message)) upd = await supabase.from('localized_audio').update({ url }).eq('id', cardClip.id)
+      if (upd.error) throw new Error('Įkelta, bet nepavyko pakeisti kortoje: ' + upd.error.message)
+      // senas failas nebereikalingas – atlaisvinam saugyklą (jei jis buvo card-audio bucket'e)
+      const old = /\/card-audio\/(.+)$/.exec(cardClip.url.split('?')[0])
+      if (old) await supabase.storage.from('card-audio').remove([decodeURIComponent(old[1])])
+      setCardClip({ ...cardClip, url })
+      setMsg('Išsaugota kortoje. Grįžk į „Kortų balsai", perklausyk ir patvirtink.')
+    } catch (e) { setMsg(e instanceof Error ? e.message : 'Nepavyko išsaugoti') }
+    setBusy(false)
+  }
+
   const mark = target ? marks[markKey(target)] : undefined
   const text = target ? lineText(target.slug, target.file, target.lang) : ''
   const toolOff = !src
@@ -406,11 +465,19 @@ export function AudioEditorClient() {
               <option value={64}>64 kbps (kaip dabar)</option><option value={96}>96 kbps</option><option value={128}>128 kbps</option>
             </select>
           </label>
+          {cardClip && (
+            <>
+              <a href={`/admin/card-voices?card=${cardClip.ownerId}`} style={{ ...btn(), display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>‹ Kortų balsai</a>
+              <button type="button" disabled={toolOff || busy} onClick={() => void saveToCard()}
+                style={{ ...btn(false, toolOff || busy), minHeight: 44, background: '#4ec98a', color: '#0b1410', border: 0, fontWeight: 600 }}>Išsaugoti į kortą</button>
+            </>
+          )}
           <button type="button" style={btn(false, toolOff || busy)} disabled={toolOff || busy} onClick={() => void exportAs('wav')}>Atsisiųsti WAV</button>
           <button type="button" disabled={toolOff || busy} onClick={() => void exportAs('mp3')}
             style={{ ...btn(false, toolOff || busy), minHeight: 44, background: 'var(--gold)', color: '#14110a', border: 0, fontWeight: 600 }}>Atsisiųsti MP3</button>
         </div>
       </header>
+      {cardClip && <div style={{ ...panel, padding: '10px 14px', fontSize: 14, borderColor: 'rgba(78,201,138,0.5)' }}>Redaguojamas kortos iškvietimo įrašas: <b>{cardClip.label}</b>. „Išsaugoti į kortą" pakeičia įrašą žaidime; po to jį reikia patvirtinti iš naujo.</div>}
       {msg && <div role="status" style={{ ...panel, padding: '10px 14px', fontSize: 14, color: 'var(--text-primary)' }}>{msg}</div>}
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>

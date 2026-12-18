@@ -73,7 +73,7 @@ import { resolveRewardVisualV2 } from '@/lib/rewards/rewardVisuals'
 import { CardStatusVfxLayer } from '@/components/tutorial/CardStatusVfxLayer'
 import { cachedBattleSkins, getEquippedBattleSkins, randomBotCardBack, type SkinVisual } from '@/lib/cosmetics'
 import { playCardVoice, prefetchCardVoice } from '@/lib/game/voiceManager'
-import { avatarMapFor, cardVoiceUrls, skillVoiceUrls, loadVoices, voiceLocale } from '@/lib/game/audioI18n'
+import { avatarMapFor, cardVoiceUrls, skillVoiceUrls, loadVoices, loadCardVoices, voiceLocale } from '@/lib/game/audioI18n'
 import { getCachedVideoUrl, preloadAvatarVideos } from '@/lib/game/avatarVideoCache'
 import { getCosmetics, getAvatarAudio, getAvatarFrame } from '@/lib/cosmetics'
 import { setAvatarAudioMap, resetAvatarAudio, playAvatarAudio, stopAvatarAudio, playAvatarSequence, markAvatarAudioFired, isAvatarVoiceBusy, playAvatarClip, avatarClipVariants } from '@/lib/game/avatarAudio'
@@ -1666,7 +1666,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
   // Fazė 7: kortų balsai pagal kalbą (localized_audio) – užkraunam abiejų kaladžių kortoms
   useEffect(() => {
     const ids = [...(deckCards ?? []), ...(oppCards ?? [])].map((c) => c.id)
-    if (ids.length) void loadVoices('card', ids)
+    if (ids.length) void loadCardVoices(ids)   // abi kalbos: groja tik patvirtinti įrašai, su atsargine kalba
   }, [deckCards, oppCards, voiceLoc])
 
   const step: TutStep | null = stepIdx < GUIDED_STEPS.length ? GUIDED_STEPS[stepIdx] : null

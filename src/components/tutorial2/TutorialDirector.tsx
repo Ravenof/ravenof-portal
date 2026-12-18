@@ -244,8 +244,9 @@ export function TutorialDirector({ lesson, onExit, starters }: { lesson: LessonR
         else u.statuses[st.status as TutStatus] = PERMANENT
       }
       if (m.cursesYou?.length) g.you.curses = p.cards(m.cursesYou, 'cu')
-      if (m.seedYouDeckTop?.length) g.you.deck = [...p.cards(m.seedYouDeckTop, 'sy'), ...g.you.deck]
-      if (m.seedEnemyDeckTop?.length) g.ai.deck = [...p.cards(m.seedEnemyDeckTop, 'sd'), ...g.ai.deck]
+      // Kaladės VIRŠUS = masyvo GALAS (variklis traukia per deck.pop()). Pirmas sąraše – traukiamas pirmas.
+      if (m.seedYouDeckTop?.length) g.you.deck = [...g.you.deck, ...p.cards(m.seedYouDeckTop, 'sy').reverse()]
+      if (m.seedEnemyDeckTop?.length) g.ai.deck = [...g.ai.deck, ...p.cards(m.seedEnemyDeckTop, 'sd').reverse()]
       if (typeof m.deckCountYou === 'number') g.you.deck = g.you.deck.slice(0, m.deckCountYou)
       if (typeof m.deckCountAi === 'number') g.ai.deck = g.ai.deck.slice(0, m.deckCountAi)
       recomputeAuras(g)

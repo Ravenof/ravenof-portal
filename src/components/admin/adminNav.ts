@@ -11,6 +11,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     { href: '/admin/i18n', label: 'Vertimai', keywords: 'i18n en lt translation' },
   ] },
   { name: 'Garsas', items: [
+    { href: '/admin/card-voices', label: 'Kortų balsai', keywords: 'voice lines iskvietimo frazes patvirtinti approve korta balsas', tag: 'Naujas' },
     { href: '/admin/avatar-voices', label: 'Avatarų balsai', keywords: 'voice vo replikos' },
     { href: '/admin/audio-editor', label: 'Audio redaktorius', keywords: 'kirpti cut mp3 garsas tartis kirtis', tag: 'Naujas' },
   ] },
