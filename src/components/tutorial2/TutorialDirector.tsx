@@ -598,7 +598,7 @@ export function TutorialDirector({ lesson, onExit, starters }: { lesson: LessonR
 
   return (
     <>
-      <TutorialGame key={attempt} deckId={ownDeckId ?? DEMO_DECK_ID} opponentStarterId={foeStarter?.id ?? null} opponentFaction={foeStarter?.factionId ?? null} opponentName={foeStarter ? lessonText('Oglor’as Klaidintojas', locale, false) : undefined}
+      <TutorialGame key={attempt} deckId={ownDeckId ?? DEMO_DECK_ID} opponentStarterId={foeStarter?.id ?? null} opponentFaction={foeStarter?.factionId ?? null} opponentName={foeStarter ? 'Zel’ira' : undefined}
         deckName={lessonText(lesson.title, locale, false)} onClose={() => { stopTutorialVoice(); onExit(false) }} tutorial={hooks} />
       {phase === 'lost' && typeof document !== 'undefined' && createPortal(
         <div className="ravenof-body" role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, zIndex: 360, display: 'grid', placeItems: 'center', padding: 16, background: 'rgba(4,3,7,0.9)' }}>

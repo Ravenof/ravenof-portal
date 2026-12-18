@@ -20,6 +20,7 @@ import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import { X } from 'lucide-react'
 import { getStarterDecks, claimStarterDeck, type StarterDeck } from '@/lib/starterDecks'
+import { obGet, obSet, obUid } from '@/lib/digital/obFlags'
 import { getStarterDeckCards, getFactions, type StarterCard, type FactionInfo } from '@/lib/digital/onboarding'
 import { getCosmetics, equipCosmetic, type Cosmetic, type CosmeticsState } from '@/lib/cosmetics'
 import { starterMetaFor, complexityLabel, starterFactionName } from '@/lib/digital/starterMeta'
@@ -197,7 +198,19 @@ export function StarterDeckOnboarding() {
   const locale = useLocale()
   const tc = useContent()
   const toggleLang = () => { playUiClick(); const other = LANGUAGE_OPTIONS.find((o) => o.locale !== locale) ?? LANGUAGE_OPTIONS[0]; void setLocale(other.locale) }
-  const [step, setStep] = useState<'deck' | 'avatar'>('deck')
+  // Tvarka (881+): 1) avataras → mokymai; 2) kaladė – tik atplėšus skrynią prieš finalą (?step=deck)
+  //   arba praleidus mokymus (?step=deck&skip=1 / mygtukas avataro žingsnyje).
+  const [step, setStep] = useState<'deck' | 'avatar'>(() => { try { return new URLSearchParams(window.location.search).get('step') === 'deck' ? 'deck' : 'avatar' } catch { return 'avatar' } })
+  const [skipTut, setSkipTut] = useState<boolean>(() => { try { return new URLSearchParams(window.location.search).get('skip') === '1' } catch { return false } })
+  const [viaSkipBtn, setViaSkipBtn] = useState(false)
+  // Avataras jau pasirinktas, o čia atėjom ne kaladės → grįžtam į mokymus
+  useEffect(() => {
+    let alive = true
+    try { if (new URLSearchParams(window.location.search).get('step') === 'deck') return } catch { return }
+    void obUid().then((uid) => { if (alive && obGet(uid, 'avatar')) router.replace('/digital/tutorial') })
+    return () => { alive = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const [starters, setStarters] = useState<StarterDeck[] | null | 'error'>(null)
   const [factions, setFactions] = useState<Record<number, FactionInfo>>({})
   const [cos, setCos] = useState<CosmeticsState | null>(null)
@@ -401,11 +414,15 @@ export function StarterDeckOnboarding() {
     }
     setOpening(true); setDetailOpen(false)
     try { await playOpen() } finally { setOpening(false) }
-    setStep('avatar')
+    // Kaladė pasirinkta: praleidus mokymus – į žaidimą, kitaip – tiesiai į finalą su savo kalade
+    if (skipTut) obSet(await obUid(), 'skipTut')
+    router.replace(skipTut ? '/digital' : '/digital/tutorial?auto=1')
+    router.refresh()
   }
 
-  // Į MOKOMĄJĄ KOVĄ (2 žingsnis): avataras nuskrenda į HUD vietą → equip → mokymų kova
-  const finish = async () => {
+  // Į MOKYMUS (1 žingsnis): avataras nuskrenda į HUD vietą → equip → mokymai.
+  // skip=true: avataras užsidedamas, bet vietoj mokymų – iškart kaladės pasirinkimas.
+  const finish = async (skip = false) => {
     if (busy) return
     const chosen = pickable.find((c) => c.id === avSel) ?? null
     setBusy(true)
@@ -429,8 +446,10 @@ export function StarterDeckOnboarding() {
       }
     }
     if (chosen) await equipCosmetic('avatar', chosen.id)
+    obSet(await obUid(), 'avatar')
     playSuccess()
     setBusy(false)
+    if (skip) { setSkipTut(true); setViaSkipBtn(true); setStep('deck'); return }
     router.replace('/digital/tutorial?auto=1')
     router.refresh()
   }
@@ -497,7 +516,7 @@ export function StarterDeckOnboarding() {
         </div>
         <div className="flex items-center gap-2" style={{ justifySelf: 'end' }}>
           <button onClick={toggleLang} aria-label="Kalba / Language" className="ravenof-press" style={{ font: '700 10px var(--ravenof-font-display)', color: 'var(--ravenof-text-secondary)', border: '1px solid var(--ravenof-border-strong)', background: 'rgba(11,9,16,0.6)', padding: '3px 8px', cursor: 'pointer', letterSpacing: 1 }}>{locale.toUpperCase()}</button>
-          <span style={{ font: `700 ${shortVp ? 10 : 12}px var(--ravenof-font-display)`, letterSpacing: 2, color: 'var(--ravenof-text-secondary)', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>{t('onboarding.ob.stepOf', { step: onDeck ? 1 : 2, total: 2 })}</span>
+          <span style={{ font: `700 ${shortVp ? 10 : 12}px var(--ravenof-font-display)`, letterSpacing: 2, color: 'var(--ravenof-text-secondary)', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>{t('onboarding.ob.stepOf', { step: onDeck ? 2 : 1, total: 2 })}</span>
         </div>
       </div>
 
@@ -625,21 +644,27 @@ export function StarterDeckOnboarding() {
 
       {/* ── Apačia: ATGAL · taškai · CTA ── */}
       <div className="relative shrink-0 flex items-center justify-between" style={{ padding: `${shortVp ? 2 : 6}px max(20px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + ${shortVp ? 4 : 10}px) max(20px, env(safe-area-inset-left, 0px))`, zIndex: 6 }}>
-        <button onClick={() => { playUiClick(); setStep('deck') }} disabled={onDeck || busy}
-          className="ravenof-press" style={{ font: '700 13px var(--ravenof-font-display)', letterSpacing: 2, textTransform: 'uppercase', color: 'var(--ravenof-text-secondary)', background: 'none', border: 'none', cursor: onDeck ? 'default' : 'pointer', opacity: onDeck ? 0.3 : 1 }}>
+        <button onClick={() => { playUiClick(); if (viaSkipBtn) { setSkipTut(false); setViaSkipBtn(false); setStep('avatar') } else router.replace('/digital/tutorial') }} disabled={!onDeck || busy || opening}
+          className="ravenof-press" style={{ font: '700 13px var(--ravenof-font-display)', letterSpacing: 2, textTransform: 'uppercase', color: 'var(--ravenof-text-secondary)', background: 'none', border: 'none', cursor: !onDeck ? 'default' : 'pointer', opacity: !onDeck ? 0.3 : 1 }}>
           ‹ {t('onboarding.ob.back')}
         </button>
-        <span className="flex items-center gap-1.5" aria-label={t('onboarding.ob.stepOf', { step: onDeck ? 1 : 2, total: 2 })}>
+        <span className="flex items-center gap-1.5" aria-label={t('onboarding.ob.stepOf', { step: onDeck ? 2 : 1, total: 2 })}>
           {[0, 1].map((i) => (
-            <span key={i} className="rounded-full" style={{ width: (onDeck ? i === 0 : i === 1) ? 26 : 8, height: 8, transition: 'width 0.2s', background: (onDeck ? i === 0 : i === 1) ? 'var(--ravenof-gold)' : 'rgba(255,255,255,0.2)' }} />
+            <span key={i} className="rounded-full" style={{ width: (onDeck ? i === 1 : i === 0) ? 26 : 8, height: 8, transition: 'width 0.2s', background: (onDeck ? i === 1 : i === 0) ? 'var(--ravenof-gold)' : 'rgba(255,255,255,0.2)' }} />
           ))}
         </span>
         {onDeck ? (
           <span style={{ width: 92 }} aria-hidden />
         ) : (
-          <RavenofBannerButton onClick={finish} disabled={busy || (pickable.length > 0 && !chosenAv)} style={{ minWidth: 'clamp(200px, 26vw, 268px)', padding: '12px 40px', whiteSpace: 'nowrap', letterSpacing: 2 }}>
-            {busy ? t('onboarding.saving') : t('onboarding.ob.toTutorial')}
-          </RavenofBannerButton>
+          <span className="flex items-center" style={{ gap: 14 }}>
+            <button onClick={() => { playUiClick(); void finish(true) }} disabled={busy || (pickable.length > 0 && !chosenAv)}
+              className="ravenof-press" style={{ font: '600 11px var(--ravenof-font-display)', letterSpacing: 1.5, textTransform: 'uppercase', color: 'var(--ravenof-text-secondary)', background: 'none', border: 'none', cursor: 'pointer', whiteSpace: 'nowrap', textDecoration: 'underline', textUnderlineOffset: 4 }}>
+              {t('onboarding.ob.skipTutorial')}
+            </button>
+            <RavenofBannerButton onClick={() => { void finish(false) }} disabled={busy || (pickable.length > 0 && !chosenAv)} style={{ minWidth: 'clamp(180px, 24vw, 268px)', padding: '12px 32px', whiteSpace: 'nowrap', letterSpacing: 2 }}>
+              {busy ? t('onboarding.saving') : t('onboarding.ob.toTutorial')}
+            </RavenofBannerButton>
+          </span>
         )}
       </div>
 

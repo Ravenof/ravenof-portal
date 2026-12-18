@@ -38,6 +38,9 @@
   "loadingCards": "Loading cards…",
   "nextDeck": "Next deck",
   "ob": {
+    "skipTutorial": "Skip the tutorial",
+    "openChest": "Open the chest",
+    "openChestSub": "Inside the chest is your army. Choose a deck and face the final battle.",
     "avatarSub": "Your avatar represents you in battle. Unlock more later.",
     "avatarSub2": "Your avatar is shown in battle – to you and your opponent.",
     "avatarTitle": "Choose your avatar",

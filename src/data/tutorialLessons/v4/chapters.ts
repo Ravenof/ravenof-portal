@@ -598,4 +598,7 @@ export const V4_LEAVE = tr('Išeiti', 'Leave')
 
 export const tutorialV4Seeds: LessonSeed[] = [chapter0, chapter1, chapter2, chapter3, chapter4, chapter5, chapter6, chapter7]
 /** V4 pagrindų skyriai (iki „Atokvėpio"). */
-export const V4_CORE_KEYS: string[] = ['tut-v4-c0', 'tut-v4-c1', 'tut-v4-c2']
+/** Visa istorija privaloma (arba praleidžiama): kol ji neįveikta, kiti režimai užrakinti. */
+export const V4_CORE_KEYS: string[] = ['tut-v4-c0', 'tut-v4-c1', 'tut-v4-c2', 'tut-v4-c3', 'tut-v4-c4', 'tut-v4-c5', 'tut-v4-c6', 'tut-v4-c7']
+/** Finalas: kovojama SAVO kalade – prieš jį atplėšiama skrynia (kaladės pasirinkimas). */
+export const V4_FINALE_KEY = 'tut-v4-c7'

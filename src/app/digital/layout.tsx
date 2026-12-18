@@ -35,6 +35,8 @@ import { onWalletChanged, onOpenStore, setNativeImmersive, scheduleReturnReminde
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import { getOnboardingState } from '@/lib/digital/onboarding'
+import { getNoviceState } from '@/lib/digital/novice'
+import { obGet, obUid } from '@/lib/digital/obFlags'
 import { heartbeat } from '@/lib/social'
 import { rankDisplay } from '@/lib/ranked/rank'
 import { RavenofResourcePill, RavenofIconBtn, RAVENOF_ASSET } from '@/components/digital/ui/RavenofKit'
@@ -159,9 +161,18 @@ export default function DigitalLayout({ children }: { children: React.ReactNode 
       if (cancel) return
       const isAuthRoute = pathname === '/digital/register' || pathname === '/digital/login' || pathname === '/digital/forgot-password' || pathname === '/digital/auth/callback'
       const isOb = pathname === '/digital/onboarding'
+      // Naujoko kelias: avataras → mokymai (istorija) → skrynia = kaladės pasirinkimas → finalas.
+      // Kol kaladė nepasirinkta ('pending'), atviri tik onboarding ir mokymai.
+      const isTut = pathname.startsWith('/digital/tutorial')
       if (st === 'anon' && !isAuthRoute) router.replace(`/digital/login?next=${encodeURIComponent(pathname)}`)
-      else if (st === 'pending' && !isOb && !isAuthRoute) router.replace('/digital/onboarding')
+      else if (st === 'pending' && !isOb && !isAuthRoute && !isTut) router.replace('/digital/onboarding')
       else if (st === 'done' && (isOb || pathname === '/digital/register' || pathname === '/digital/login')) router.replace('/digital')
+      // Kaladė jau yra, bet istorija nebaigta ir nepraleista → kiti režimai dar užrakinti.
+      else if (st === 'done' && !isTut && !isAuthRoute) {
+        void Promise.all([getNoviceState(), obUid()]).then(([nv, uid]) => {
+          if (!cancel && nv?.novice && !obGet(uid, 'skipTut')) router.replace('/digital/tutorial')
+        })
+      }
     })
     return () => { cancel = true }
   }, [pathname, router])

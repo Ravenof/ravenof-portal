@@ -39,6 +39,9 @@
   "loadingCards": "Kraunamos kortos…",
   "nextDeck": "Kita kaladė",
   "ob": {
+    "skipTutorial": "Praleisti mokymus",
+    "openChest": "Atplėšk skrynią",
+    "openChestSub": "Skrynioje – tavo kariuomenė. Pasirink kaladę ir stok į paskutinę kovą.",
     "avatarSub": "Avataras — tavo taikinys kovoje. Daugiau atrakinsi vėliau.",
     "avatarSub2": "Avataras bus matomas kovoje – tau ir priešininkui.",
     "avatarTitle": "Rinkis avatarą",

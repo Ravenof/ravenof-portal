@@ -16,7 +16,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { playUiClick } from '@/lib/ui-sound'
 import { TutorialGame } from '@/components/tutorial/TutorialGame'
-import { getStarterDecks, claimStarterDeck, type StarterDeck } from '@/lib/starterDecks'
+import { getStarterDecks, type StarterDeck } from '@/lib/starterDecks'
 import { playstyleFor } from '@/components/digital/StarterOnboarding'
 import { SmartImg } from '@/components/ui/SmartImg'
 import { RavenofBannerButton } from '@/components/digital/ui/RavenofKit'
@@ -26,6 +26,9 @@ import { useDesktopUi } from '@/components/digital/ui/useDesktopUi'
 import { loadTutorialState, isLessonUnlocked, type TutorialState } from '@/lib/tutorial2/lessonLoader'
 import type { LessonRow } from '@/lib/tutorial2/lessonTypes'
 import { CORE_LESSON_KEYS } from '@/data/tutorialLessons/lessonSeeds'
+import { V4_FINALE_KEY } from '@/data/tutorialLessons/v4'
+import { obGet, obSet, obUid } from '@/lib/digital/obFlags'
+import { invalidateNovice } from '@/lib/digital/novice'
 import { TutorialDirector } from './TutorialDirector'
 import { starterFactionName } from '@/lib/digital/starterMeta'
 
@@ -41,9 +44,13 @@ export function TutorialHub() {
   const [state, setState] = useState<TutorialState | null>(null)
   const [lesson, setLesson] = useState<LessonRow | null>(null)
   const [match, setMatch] = useState<Match | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [msg, setMsg] = useState('')
+  const [busy] = useState(false)
+  const [msg] = useState('')
   const autoLaunched = useRef(false)
+  const chainNext = useRef(false)          // ką tik įveiktas skyrius → iškart kitas (istorija nenutrūksta)
+  const [uid, setUid] = useState<string | null>(null)
+  const [skipped, setSkipped] = useState(false)
+  useEffect(() => { void obUid().then((u) => { setUid(u); setSkipped(obGet(u, 'skipTut')) }) }, [])
   // Desktop: turinys iki 1300 px, du stulpeliai (pagrindai + egzaminas | gilesnės), didesni tekstai/zonos
   const { desktop } = useDesktopUi()
 
@@ -71,37 +78,44 @@ export function TutorialHub() {
   const extraSequential = core.length === 0
   const allDone = lessons.length > 0 && lessons.every((l) => progress[l.id]?.completed)
 
-  // Auto-start atėjus iš onboarding (?auto=1): pirma NEĮVEIKTA pamoka.
-  useEffect(() => {
-    if (autoLaunched.current || !state) return
-    try {
-      if (new URLSearchParams(window.location.search).get('auto') !== '1') return
-      const next = core.find((l) => !progress[l.id]?.completed) ?? null
-      if (!next) return
-      autoLaunched.current = true
-      setLesson(next)
-    } catch { /* SSR/urlparse */ }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state])
+  // Finalas kovojamas SAVO kalade: jei ji dar nepasirinkta – pirma „atplėšiam skrynią" (kaladės pasirinkimas).
+  const openLesson = (l: LessonRow) => {
+    if (l.seed_key === V4_FINALE_KEY && !claimedDeck) { router.replace('/digital/onboarding?step=deck'); return }
+    setLesson(l)
+  }
 
-  const choose = async (d: StarterDeck) => {
-    setMsg('')
-    if (d.claimed && d.deckId) { playUiClick(); launch(d.deckId, d.name, d); return }
-    setBusy(true)
-    const res = await claimStarterDeck(d.id)
-    setBusy(false)
-    if ('error' in res) {
-      setMsg(res.error === 'not enough gold' ? t('onboarding.tutorial.errNoGold') : res.error === 'already claimed' ? t('onboarding.tutorial.errClaimed') : t('onboarding.tutorial.errGeneric', { error: res.error }))
-      void load()
+  // Auto-start atėjus iš onboarding (?auto=1) arba ką tik įveikus skyrių: pirma NEĮVEIKTA pamoka.
+  useEffect(() => {
+    if (!state || !starters || lesson) return
+    const next = core.find((l) => !progress[l.id]?.completed) ?? null
+    if (chainNext.current) {
+      chainNext.current = false
+      invalidateNovice()
+      if (next) openLesson(next)
+      else router.replace('/digital')       // istorija baigta → žaidimas atrakintas
       return
     }
+    if (autoLaunched.current) return
+    try {
+      if (new URLSearchParams(window.location.search).get('auto') !== '1') return
+      if (!next) return
+      autoLaunched.current = true
+      openLesson(next)
+    } catch { /* SSR/urlparse */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, starters])
+
+  // Praleisti visus mokymus: be kaladės – į jos pasirinkimą, su kalade – tiesiog atrakinam žaidimą
+  const skipAll = () => {
     playUiClick()
-    void load()
-    launch(res.deckId, d.name, d)
+    if (!claimedDeck) { router.replace('/digital/onboarding?step=deck&skip=1'); return }
+    if (uid) obSet(uid, 'skipTut')
+    setSkipped(true); invalidateNovice()
+    router.push('/digital')
   }
 
   if (lesson) {
-    return <TutorialDirector lesson={lesson} starters={starters} onExit={() => { setLesson(null); void load() }} />
+    return <TutorialDirector lesson={lesson} starters={starters} onExit={(completed) => { const first = !progress[lesson.id]?.completed; chainNext.current = !!completed && first; setLesson(null); void load() }} />
   }
 
   if (match) {
@@ -126,7 +140,7 @@ export function TutorialHub() {
     const num = mNum ? mNum[1] : null
     const titleText = mNum ? mNum[2] : lTitle
     return (
-      <button key={l.id} disabled={!unlocked} onClick={() => { if (!unlocked) return; playUiClick(); setLesson(l) }}
+      <button key={l.id} disabled={!unlocked} onClick={() => { if (!unlocked) return; playUiClick(); openLesson(l) }}
         className="ravenof-press text-left flex items-center disabled:opacity-45"
         style={{ gap: desktop ? 18 : 12, padding: desktop ? '18px 20px' : '12px 14px', minHeight: desktop ? 88 : undefined, width: '100%', cursor: unlocked ? 'pointer' : 'default',
           background: 'var(--ravenof-bg-surface)', border: '1px solid ' + (done ? 'var(--ravenof-gold)' : 'var(--ravenof-border-strong)') }}>
@@ -152,11 +166,17 @@ export function TutorialHub() {
     <div className="ravenof-body ravenof-in h-full flex flex-col min-h-0" style={{ padding: desktop ? '12px 0 20px' : '4px 2px 12px' }}>
       {/* Antraštė: atgal + pavadinimas */}
       <div className="flex items-center shrink-0" style={{ gap: desktop ? 14 : 10, paddingBottom: desktop ? 22 : 10 }}>
-        <button onClick={() => { playUiClick(); router.push('/digital') }} aria-label={t('common.back')} className="ravenof-iconbtn" style={{ fontSize: desktop ? 22 : 16, ...(desktop ? { width: 42, height: 42 } : {}) }}>‹</button>
-        <div>
+        {/* Kol istorija nebaigta ir nepraleista, kiti režimai užrakinti – „atgal" nerodom */}
+        {(coreDone || skipped) && <button onClick={() => { playUiClick(); router.push('/digital') }} aria-label={t('common.back')} className="ravenof-iconbtn" style={{ fontSize: desktop ? 22 : 16, ...(desktop ? { width: 42, height: 42 } : {}) }}>‹</button>}
+        <div className="flex-1 min-w-0">
           <div style={{ font: `700 ${desktop ? 26 : 15}px var(--ravenof-font-display)`, letterSpacing: desktop ? 2 : 1, textTransform: 'uppercase', color: 'var(--ravenof-text-primary)' }}>{t('onboarding.tutorial.title')}</div>
           <div style={{ font: `400 ${desktop ? 15 : 11}px var(--ravenof-font-body)`, color: 'var(--ravenof-text-secondary)', marginTop: desktop ? 4 : undefined }}>{t('onboarding.tutorial.courseTitle')}</div>
         </div>
+        {state && !coreDone && !skipped && (
+          <button onClick={skipAll} className="ravenof-press shrink-0" style={{ font: `600 ${desktop ? 13 : 10.5}px var(--ravenof-font-display)`, letterSpacing: 1.5, textTransform: 'uppercase', color: 'var(--ravenof-text-secondary)', background: 'none', border: '1px solid var(--ravenof-border-strong)', padding: desktop ? '10px 16px' : '7px 11px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+            {t('onboarding.ob.skipTutorial')}
+          </button>
+        )}
       </div>
       {msg && <p role="alert" className="shrink-0" style={{ font: `500 ${desktop ? 14 : 11.5}px var(--ravenof-font-body)`, color: '#c65563', margin: desktop ? '0 0 12px' : '0 0 8px' }}>{msg}</p>}
 
@@ -220,22 +240,12 @@ export function TutorialHub() {
               <p className="text-center" style={{ font: `700 ${desktop ? 15 : 12}px var(--ravenof-font-display)`, color: 'var(--ravenof-gold)', margin: 0 }}>◆ {t('onboarding.tutorial.allLessonsDone')}</p>
             )}
 
-            {/* ── Kaladė dar nepasiimta → starter pasirinkimas ── */}
-            {!claimedDeck && decks.length > 0 && (
-              <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <p style={{ font: `400 ${desktop ? 15 : 11.5}px var(--ravenof-font-body)`, color: 'var(--ravenof-text-secondary)', margin: 0 }}>{t('onboarding.tutorial.subNoDeck')}</p>
-                <div className="grid" style={{ gap: desktop ? 12 : 10, gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))' }}>
-                  {decks.map((d) => (
-                    <button key={d.id} disabled={busy} onClick={() => choose(d)}
-                      className="ravenof-press text-left flex flex-col disabled:opacity-50"
-                      style={{ gap: desktop ? 6 : 4, padding: desktop ? '16px 18px' : '13px 15px', cursor: 'pointer', background: 'var(--ravenof-bg-surface)', border: '1px solid var(--ravenof-border-strong)' }}>
-                      <span style={{ font: `700 ${desktop ? 18 : 14}px var(--ravenof-font-display)`, color: 'var(--ravenof-text-primary)' }}>{d.faction ?? d.name}</span>
-                      <span style={{ font: `400 ${desktop ? 14 : 11}px var(--ravenof-font-body)`, color: 'var(--ravenof-text-secondary)', lineHeight: 1.4 }}>{playstyleFor(d)}</span>
-                      <span style={{ font: `400 ${desktop ? 13 : 10.5}px var(--ravenof-font-body)`, color: 'var(--ravenof-text-secondary)' }}>{t('decks.cardsShort', { count: d.cardCount })}</span>
-                      <span style={{ font: `700 ${desktop ? 13 : 11}px var(--ravenof-font-display)`, letterSpacing: 1, textTransform: 'uppercase', color: 'var(--ravenof-gold)', marginTop: 4 }}>{t('onboarding.tutorial.pickFree')} ›</span>
-                    </button>
-                  ))}
-                </div>
+            {/* ── Skrynia: kaladė renkamasi tik įveikus istoriją iki finalo ── */}
+            {!claimedDeck && decks.length > 0 && core.length > 0 && core.filter((l) => l.seed_key !== V4_FINALE_KEY).every((l) => progress[l.id]?.completed) && (
+              <section className="flex flex-col" style={{ gap: 8, padding: desktop ? '20px 22px' : '14px 16px', background: 'var(--ravenof-bg-surface)', border: '1px solid var(--ravenof-gold)' }}>
+                <p style={{ font: `700 ${desktop ? 20 : 15}px var(--ravenof-font-display)`, color: 'var(--ravenof-text-primary)', margin: 0 }}>{t('onboarding.ob.openChest')}</p>
+                <p style={{ font: `400 ${desktop ? 15 : 12}px var(--ravenof-font-body)`, color: 'var(--ravenof-text-secondary)', lineHeight: 1.45, margin: 0 }}>{t('onboarding.ob.openChestSub')}</p>
+                <RavenofBannerButton onClick={() => { playUiClick(); router.replace('/digital/onboarding?step=deck') }} style={{ width: '100%', marginTop: 4 }}>{t('onboarding.ob.openChest')}</RavenofBannerButton>
               </section>
             )}
             {starters && decks.length === 0 && (
