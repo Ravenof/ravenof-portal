@@ -45,7 +45,7 @@ const HINT_GLOW = tr('Dar ne tai. Pažiūrėk, kur šviečia.', 'Not that yet. L
 // ════════════════════════════════════════════════════════════════════════════
 // PROLOGAS — LAUŽAS
 // ════════════════════════════════════════════════════════════════════════════
-const TYK = enemy(tr('Gaujos vadas', 'Pack Boss'), 'gaujos-vadas')
+const TYK = enemy(tr('Urgok’as', 'Urgok’as'), 'gaujos-vadas')
 const SCOUT = 'Piratas žvalgas'
 const MISSION = 'Inkvizicijos misionierius'
 const HOK = 'Hokieg’as'
@@ -130,7 +130,7 @@ const chapter0: LessonSeed = {
 // ════════════════════════════════════════════════════════════════════════════
 // 1 SKYRIUS — TILTAS
 // ════════════════════════════════════════════════════════════════════════════
-const KER = enemy(tr('Kapitonė', 'The Captain'), 'kapitone')
+const KER = enemy(tr('Mara Juodbangė', 'Mara Juodbangė'), 'kapitone')
 const SHI = 'Shiarxi'
 const DRAK = 'Apsukrusis Drakšlys'
 const LUTIS = 'Lutis Dolcas'
@@ -230,7 +230,7 @@ const FREE: LessonStep['allow'] = [{ kind: 'any' }]
 // ════════════════════════════════════════════════════════════════════════════
 // 2 SKYRIUS — PELKĖS RŪKAS (burtai, Paskutinis noras, Kovos šūksnis, reakcijos)
 // ════════════════════════════════════════════════════════════════════════════
-const VAE = enemy(tr('Kapų giedotoja', 'Grave Singer'), 'kapu-giedotoja')
+const VAE = enemy(tr('Mirelė', 'Mirelė'), 'kapu-giedotoja')
 const EMI = 'Emilija Saulėtakė'
 const BURST = 'Ugnies pliūpsnis'
 const TORN = 'Tornadas'
@@ -361,7 +361,7 @@ const chapter3: LessonSeed = {
 // ════════════════════════════════════════════════════════════════════════════
 // 4 SKYRIUS — APLEISTA KOPLYČIA (artefaktai, Magiškasis skydas, laukas, aura)
 // ════════════════════════════════════════════════════════════════════════════
-const MAD = enemy(tr('Vyriausiasis teisėjas', 'High Judge'), 'vyriausiasis-teisejas')
+const MAD = enemy(tr('Aurelijus Vorenas', 'Aurelijus Vorenas'), 'vyriausiasis-teisejas')
 const HEART = 'Magmos širdis'
 const MINE = 'Aukso kasykla'
 const KLAUS = 'Klausas'
@@ -433,7 +433,7 @@ const chapter4: LessonSeed = {
 // ════════════════════════════════════════════════════════════════════════════
 // 5 SKYRIUS — ŠALTIS IR LIEPSNA (būsenos)
 // ════════════════════════════════════════════════════════════════════════════
-const GOR = enemy(tr('Pelkių žiniuonė', 'Swamp Wisewoman'), 'pelkiu-ziniuone')
+const GOR = enemy(tr('Bruzga', 'Bruzga'), 'pelkiu-ziniuone')
 const CHIEF = 'Vadas Vryhiok’as'
 const ICE = 'Ledo spindulys'
 const FLAME = 'Liepsnos antspaudas'
@@ -506,7 +506,7 @@ const chapter5: LessonSeed = {
 // ════════════════════════════════════════════════════════════════════════════
 // 6 SKYRIUS — SUTARTIS (prakeiksmai)
 // ════════════════════════════════════════════════════════════════════════════
-const OGL = enemy(tr('Sutarčių ragana', 'Pact Witch'), 'sutarciu-ragana')
+const OGL = enemy(tr('Zel’ira', 'Zel’ira'), 'sutarciu-ragana')
 const GAZE = 'Gniuždantis žvilgsnis'
 const KHEM = 'Khem’as'
 const CURSE = 'Kraujo skola'

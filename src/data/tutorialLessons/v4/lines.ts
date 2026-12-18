@@ -48,7 +48,7 @@ export const LINES = {
 
   // ── 1 skyrius. Tiltas ──
   'c1-e1': L('Stok! Šitas tiltas mano. Vežimas pravažiuoja nemokamai – skrynia lieka pas mane.', 'Halt! This bridge is mine. The wagon passes for free – the chest stays with me.'),
-  'c1-01': L('Piratų kapitonė. Kardu ji mosuoja geriau, nei skaičiuoja. Šįkart nugalės tas, kas moka skaityti kortas.', 'The pirate Captain. She swings a blade better than she counts. This time the winner is whoever can read the cards.'),
+  'c1-01': L('Mara Juodbangė, piratų kapitonė. Kardu ji mosuoja geriau, nei skaičiuoja. Šįkart nugalės tas, kas moka skaityti kortas.', 'Mara Juodbangė, the pirate captain. She swings a blade better than she counts. This time the winner is whoever can read the cards.'),
   'c1-02': L('Pažiūrėk į savo karę iš arčiau. Žvaigždė – tai jos ataka: tiek žalos ji padaro.', 'Take a closer look at your fighter. The star is her attack – the damage she deals.'),
   'c1-03': L('Širdis – jos gyvybės. Kai jų nebelieka, korta keliauja į kapinyną.', 'The heart is her health. When it runs out, the card goes to the graveyard.'),
   'c1-04': L('O tekstas apačioje – ypatingos galios. Bet kurią kortą gali apžiūrėti iš arčiau – pabandyk dabar.', 'And the text below is her special power. You can inspect any card up close – try it now.'),
@@ -89,7 +89,7 @@ export const LINES = {
   'c2-e6': L('Nieko. Jis jau buvo miręs.', 'No matter. He was dead already.'),
   'c2-13': L('Rūkas sklaidosi. Smok, kol ji nesukvietė naujų.', 'The fog is lifting. Strike before she calls more.'),
   'c2-e4': L('Užteks. Jūs ne maistas – jūs pramoga. Susitiksime ant kalvos.', 'Enough. You are not food – you are sport. We shall meet on the hill.'),
-  'c2-14': L('Kapų giedotoja. Tikėjausi, kad ji – tik pasaka. Vieni jos neįveiksim – reikia pagalbos.', 'The Grave Singer. I had hoped she was only a tale. We cannot beat her alone – we need help.'),
+  'c2-14': L('Mirelė, Kapų giedotoja. Tikėjausi, kad ji – tik pasaka. Vieni jos neįveiksim – reikia pagalbos.', 'Mirelė, the Grave Singer. I had hoped she was only a tale. We cannot beat her alone – we need help.'),
   'c2-15': L('Pagrindus jau moki: auksas, kariai, burtai, spąstai. Toliau kelias sunkesnis – bet tu jau ne naujokas.', 'You know the basics now: gold, fighters, spells, traps. The road gets harder from here – but you are no longer a novice.'),
 
   // ── 3 skyrius. Archimago ženklas ──
@@ -115,7 +115,7 @@ export const LINES = {
   // ── 4 skyrius. Apleista koplyčia ──
   'c4-01': L('Koplyčia. Sienos storos, o iki aušros – dar trys valandos. Čia atsikvėpsim.', 'A chapel. Thick walls, and three hours still to dawn. We rest here.'),
   'c4-e1': L('Nė žingsnio toliau. Ta skrynia dvokia tamsa. Įrodykite, kad esate jos verti – arba palikite ją man.', 'Not one step further. That chest reeks of darkness. Prove yourselves worthy of it – or leave it with me.'),
-  'c4-02': L('Inkvizicijos teisėjas. Su jais nesiginčijama – jiems įrodoma. Laimei, radau šį tą zakristijoje.', 'A judge of the Inquisition. You do not argue with them – you prove yourself. Luckily, I found something in the sacristy.'),
+  'c4-02': L('Vyriausiasis teisėjas Vorenas. Su tokiais nesiginčijama – jiems įrodoma. Laimei, radau šį tą zakristijoje.', 'High Judge Vorenas. You do not argue with his kind – you prove yourself. Luckily, I found something in the sacristy.'),
   'c4-03': L('Artefaktas. Jis nekovoja – stovi šalia ir veikia kiekvieną ėjimą, kol kas nors jo nesudaužo.', 'An artifact. It does not fight – it stands to the side and works every turn, until someone smashes it.'),
   'c4-04': L('Padėk Magmos širdį į artefaktų vietą.', 'Place the Heart of Magma in the artifact slot.'),
   'c4-e2': L('Ir aš turiu relikvijų, klajokli.', 'I have relics of my own, wanderer.'),
@@ -133,7 +133,7 @@ export const LINES = {
 
   // ── 5 skyrius. Šaltis ir liepsna ──
   'c5-e1': L('Mano anūkai grįžo be skrynios ir be dantų. Močiutė pati viską sutvarkys.', 'My grandsons came back with no chest and no teeth. Granny will handle this herself.'),
-  'c5-01': L('Pelkių žiniuonė. Jos šamanai nekerta – jie nuodija, degina ir šaldo. Žiūrėk, ką kiekviena būsena daro.', 'The Swamp Wisewoman. Her shamans do not cut – they poison, burn and freeze. Watch what each condition does.'),
+  'c5-01': L('Bruzga, pelkių žiniuonė. Jos šamanai nekerta – jie nuodija, degina ir šaldo. Žiūrėk, ką kiekviena būsena daro.', 'Bruzga, the Swamp Wisewoman. Her shamans do not cut – they poison, burn and freeze. Watch what each condition does.'),
   'c5-02': L('Šešios atakos. Jei jis kirs – neteksim kario. Sušaldyk jį Ledo spinduliu.', 'Six attack. If he swings, we lose a fighter. Freeze him with the Ice Ray.'),
   'c5-e4': L('Šalta! Mano seni kaulai!', 'Cold! My old bones!'),
   'c5-03': L('Sušaldytas praleidžia savo ėjimą ir net neatsako į smūgį. Pulk jį drąsiai.', 'A frozen creature skips its turn and cannot even strike back. Attack him freely.'),
@@ -152,7 +152,7 @@ export const LINES = {
 
   // ── 6 skyrius. Sutartis ──
   'c6-e1': L('Labas vakaras, vade. Aušra arti, o vartai toli. Pasirašyk – ir būsi ten per akimirką. Kaina menka: skrynia.', 'Good evening, commander. Dawn is near and the gates are far. Sign – and you will be there in a blink. The price is small: the chest.'),
-  'c6-01': L('Sutarčių ragana. Nieko nepasirašyk ir nieko iš jos neimk. Demonai nekovoja sąžiningai – jie prakeikia.', 'The Pact Witch. Sign nothing and take nothing from her. Demons do not fight fair – they curse.'),
+  'c6-01': L('Zel’ira, Sutarčių ragana. Nieko nepasirašyk ir nieko iš jos neimk. Demonai nekovoja sąžiningai – jie prakeikia.', 'Zel’ira, the Pact Witch. Sign nothing and take nothing from her. Demons do not fight fair – they curse.'),
   'c6-e2': L('Kaip nemandagu. Tada priimk dovaną.', 'How rude. Then accept a gift.'),
   'c6-02': L('Matei? Ji įmaišė prakeiksmą į tavo kaladę. Dabar jis ten tūno ir laukia, kol jį ištrauksi.', 'Did you see? She shuffled a curse into your deck. Now it lurks there, waiting for you to draw it.'),
   'c6-03': L('Štai ir jis. Prakeiksmas suveikia tą pačią akimirką, kai jį ištrauki – pasirinkimo nėra.', 'There it is. A curse takes effect the very moment you draw it – you get no choice.'),
