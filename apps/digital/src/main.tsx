@@ -15,6 +15,8 @@ import { AppErrorBoundary } from './ErrorBoundary'
 import { installAppBundleRuntime } from './runtime'
 import { Splash } from './Splash'
 import { UpdateLayer } from './UpdateLayer'
+import { WebShell } from './WebShell'
+import { getPlatform } from '@/lib/digital/platform'
 
 // Žaidimo žymekliai tik pelės aplinkoje. Electron shell'e – visada; kitur – kai media
 // query sako „pelė" ARBA kai gaunam pirmą pelės pointer įvykį (jutikliniai nešiojamieji
@@ -29,5 +31,5 @@ import { UpdateLayer } from './UpdateLayer'
 }
 
 installAppBundleRuntime().finally(() => {
-  createRoot(document.getElementById('root')!).render(<StrictMode><AppErrorBoundary><App /></AppErrorBoundary><UpdateLayer /><Splash /></StrictMode>)
+  createRoot(document.getElementById('root')!).render(<StrictMode><AppErrorBoundary><App /></AppErrorBoundary><UpdateLayer />{getPlatform() === 'web' && <WebShell />}<Splash /></StrictMode>)
 })

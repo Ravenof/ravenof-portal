@@ -13,6 +13,9 @@
 //   • CSSStyleDeclaration.backgroundImage setter       – arenos fonai
 // Jei URL nėra manifeste – elgsena nepakitusi (tinklas / SW cache).
 // Web versijoje (Next) šis failas NEnaudojamas.
+// Web kliente (play.ravenof.lt, RAVENOF_WEB=1) failai ne dist'e, o Cloudflare R2:
+//   NEXT_PUBLIC_MEDIA_BASE (pvz. https://media.ravenof.lt/) – ten guli tas pats
+//   apps/digital/media turinys su manifest.json (tools/publish-media-r2.mjs).
 
 export type LocalMediaManifest = { version: number; base: string; files: Record<string, string> }
 
@@ -37,12 +40,16 @@ export function resolveLocal(url: unknown): unknown {
 }
 
 /** Užkrauna manifestą (jei yra) ir įjungia patch'us. Kviesti PRIEŠ render'ą. */
+const REMOTE_BASE: string | undefined = process.env.NEXT_PUBLIC_MEDIA_BASE
+  ? String(process.env.NEXT_PUBLIC_MEDIA_BASE).replace(/\/?$/, '/')
+  : undefined
+
 export async function installMediaShim(): Promise<void> {
   try {
-    const r = await fetch('/media/manifest.json', { cache: 'no-store' })
+    const r = await fetch(REMOTE_BASE ? REMOTE_BASE + 'manifest.json' : '/media/manifest.json', { cache: 'no-store' })
     if (!r.ok) return
     const m = (await r.json()) as LocalMediaManifest
-    base = m.base || '/media/'
+    base = REMOTE_BASE ?? (m.base || '/media/')
     map = new Map(Object.entries(m.files))
   } catch { return }
   if (map.size === 0) return

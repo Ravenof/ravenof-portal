@@ -17,6 +17,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
   ] },
   { name: 'Ekonomika', items: [
     { href: '/admin/shop', label: 'Parduotuvė', keywords: 'shop prekes rubinai kosmetika' },
+    { href: '/admin/purchases', label: 'Pirkimai', keywords: 'purchases stripe google play pinigai rubinai refund grazinimai', tag: 'Naujas' },
     { href: '/admin/economy', label: 'Ekonomikos nustatymai', keywords: 'economy auksas atlygiai kainos' },
     { href: '/admin/achievements', label: 'Pasiekimai', keywords: 'achievements badges' },
     { href: '/admin/ranked', label: 'Reitingo kova', keywords: 'ranked sezonas' },

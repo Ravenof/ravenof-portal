@@ -63,7 +63,19 @@
     "recovered": "Įskaityti ankstesni pirkimai: {{count}}",
     "pending": "Mokėjimas dar laukia patvirtinimo – rubinai bus įskaityti, kai jis praeis.",
     "failed": "Pirkimas nepavyko. Pinigai nenuskaičiuoti arba bus grąžinti – bandyk dar kartą.",
-    "unavailable": "Pirkimas galimas tik Android programėlėje (Google Play)."
+    "unavailable": "Pirkimas galimas tik Android programėlėje (Google Play).",
+    "webSoon": "Rubinų pirkimas naršyklėje – netrukus. Kol kas rubinus galima pirkti Android programėlėje (Google Play).",
+    "webSecure": "Saugus mokėjimas per Stripe (kortelė, Apple Pay, Google Pay). Kaina galutinė, su PVM.",
+    "webAccountTitle": "Reikia paskyros",
+    "webAccountBody": "Pirkti galima tik su paskyra – kad rubinai neprapultų, jei naršyklė išvalys duomenis. Susiek el. paštą – progresas liks tas pats.",
+    "webConfirmTitle": "Pirkti {{count}} rubinų",
+    "webConfirmBody": "Kaina: {{price}} (su PVM). Būsi nukreiptas į saugų Stripe mokėjimo puslapį, po apmokėjimo grįši į žaidimą.",
+    "webWaiver": "Sutinku, kad rubinai būtų įskaityti iš karto, ir suprantu, kad dėl to prarandu teisę atsisakyti pirkimo per 14 dienų.",
+    "webPay": "Mokėti {{price}}",
+    "webWaiting": "Mokėjimas gautas – įskaitome rubinus…",
+    "webCredited": "+{{count}} rubinų įskaityta!",
+    "webDelayed": "Mokėjimas gautas, bet rubinai dar neįskaityti. Jie atsiras per kelias minutes – jei ne, parašyk info@ravenof.lt.",
+    "webCancelled": "Mokėjimas atšauktas – pinigai nenuskaičiuoti."
   },
   "avatarPack": {
     "faces": "{{count}} veido išraiškos",

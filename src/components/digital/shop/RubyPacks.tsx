@@ -1,7 +1,9 @@
 'use client'
 
 // ══════════════════════════════════════════════════════════════════════════════
-// Parduotuvė → RUBINAI: 7 paketai už tikrus pinigus (Google Play Billing).
+// Parduotuvė → RUBINAI: 7 paketai už tikrus pinigus.
+//   Android – Google Play Billing; naršyklė (play.ravenof.lt) – Stripe Checkout (webPay.ts);
+//   Steam – (vėliau) Steam Wallet. Kainos visur tos pačios (price_eur, su PVM).
 // Paketai iš iap_products (base_amount + bonus_amount, price_eur atsarginė kaina);
 // tikra lokalizuota kaina – iš Google Play (getStorePrices). Rubinus suteikia TIK
 // serveris (verify-receipt), klientas niekada pats nepriskaičiuoja.
@@ -13,6 +15,10 @@ import { formatNumber } from '@/lib/i18n/core'
 import { playUiClick, playSuccess, playError } from '@/lib/ui-sound'
 import { listRubyPacks, getStorePrices, buyProduct, recoverGooglePurchases, billingAvailable, type IapPack } from '@/lib/digital/iap'
 import { useAccount } from '@/lib/digital/accountStore'
+import { webPayAvailable, startWebCheckout } from '@/lib/digital/webPay'
+import { isWebClient } from '@/lib/digital/platform'
+import { createClient } from '@/lib/supabase/client'
+import { GuestUpgradeCard } from '@/components/digital/GuestUpgradeCard'
 
 const RUBY = '/ravenof-ui/currencies/cur-rubies.png?v=2'
 const artOf = (p: IapPack) => p.image_url || `/ravenof-ui/shop/rubies/rubies-${p.base_amount ?? 100}.webp`
@@ -39,6 +45,16 @@ const CSS = `
 .rvn-rp:hover .rvn-rp-buy{filter:brightness(1.1)}
 .rvn-rp.off .rvn-rp-buy{background:rgba(255,255,255,.08);color:var(--ravenof-text-secondary);box-shadow:none}
 .rvn-rp.busy{cursor:progress}
+.rvn-rp-dlg{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(4,3,8,.72);padding:16px}
+.rvn-rp-dlg>div{width:min(440px,100%);max-height:100%;overflow:auto;border-radius:12px;padding:18px;background:linear-gradient(180deg,rgba(30,22,40,.98),rgba(14,10,20,.98));border:1px solid rgba(212,163,59,.35);box-shadow:0 24px 60px rgba(0,0,0,.7)}
+.rvn-rp-dlg h3{margin:0 0 10px;font:700 18px var(--ravenof-font-display);color:var(--ravenof-gold)}
+.rvn-rp-dlg p{margin:0 0 10px;font:400 13px/1.45 var(--ravenof-font-body);color:var(--ravenof-text-secondary)}
+.rvn-rp-dlg label{display:flex;gap:10px;align-items:flex-start;margin:12px 0;font:500 13px/1.45 var(--ravenof-font-body);color:var(--ravenof-text-primary);cursor:pointer}
+.rvn-rp-dlg input[type=checkbox]{width:20px;height:20px;flex:none;margin-top:1px;accent-color:#d4a33b}
+.rvn-rp-dlg .row{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
+.rvn-rp-dlg button.pay{border:0;border-radius:8px;padding:10px 18px;font:800 14px var(--ravenof-font-display);letter-spacing:.05em;color:#1a0f04;background:linear-gradient(180deg,#ffe08a,#d4a33b 60%,#b5852a)}
+.rvn-rp-dlg button.pay:disabled{opacity:.45;cursor:not-allowed}
+.rvn-rp-dlg button.ghost{border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:10px 16px;font:600 13px var(--ravenof-font-body);color:var(--ravenof-text-primary);background:transparent}
 .rvn-rp-spin{position:absolute;inset:0;z-index:4;display:grid;place-items:center;background:rgba(6,4,10,.6);border-radius:10px}
 @media (prefers-reduced-motion: reduce){.rvn-rp,.rvn-rp-art img{transition:none}}
 `
@@ -48,7 +64,18 @@ export function RubyPacks({ desktop: D, onToast, onPurchased }: { desktop: boole
   const [packs, setPacks] = useState<IapPack[] | null>(null)
   const [prices, setPrices] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState<string | null>(null)
-  const canBuy = billingAvailable()
+  const role = useAccount((s) => s.profile?.role ?? null)
+  const web = webPayAvailable(role)
+  const canBuy = billingAvailable() || web
+  const [isGuest, setIsGuest] = useState(false)
+  const [confirm, setConfirm] = useState<IapPack | null>(null)
+  const [waiver, setWaiver] = useState(false)
+  const [needAccount, setNeedAccount] = useState(false)
+
+  useEffect(() => {
+    if (!web) return
+    createClient().auth.getUser().then(({ data }) => setIsGuest(!!data.user?.is_anonymous)).catch(() => {})
+  }, [web])
 
   const refreshWallet = useCallback(() => { void useAccount.getState().refresh({ force: true }); onPurchased?.() }, [onPurchased])
 
@@ -69,7 +96,12 @@ export function RubyPacks({ desktop: D, onToast, onPurchased }: { desktop: boole
   const buy = async (p: IapPack) => {
     if (busy) return
     playUiClick()
-    if (!canBuy) { onToast(t('shop.rubies.unavailable')); return }
+    if (!canBuy) { onToast(t(isWebClient() ? 'shop.rubies.webSoon' : 'shop.rubies.unavailable')); return }
+    if (web) {
+      // Naršyklė: pirkti gali tik žaidėjas su paskyra (svečio progresas naršyklėje gali dingti)
+      if (isGuest) { setNeedAccount(true); return }
+      setWaiver(false); setConfirm(p); return
+    }
     setBusy(p.product_id)
     const r = await buyProduct(p.product_id)
     setBusy(null)
@@ -79,17 +111,54 @@ export function RubyPacks({ desktop: D, onToast, onPurchased }: { desktop: boole
     onToast(t(r.reason === 'pending' ? 'shop.rubies.pending' : r.reason === 'unavailable' ? 'shop.rubies.unavailable' : 'shop.rubies.failed'))
   }
 
+  const payWeb = async () => {
+    if (!confirm || !waiver || busy) return
+    playUiClick()
+    setBusy(confirm.product_id)
+    const r = await startWebCheckout(confirm.product_id, true)
+    if (r.ok) return // nukreipiama į Stripe
+    setBusy(null)
+    if (r.reason === 'guest') { setConfirm(null); setNeedAccount(true); return }
+    playError(); onToast(t('shop.rubies.failed'))
+  }
+
+  const fmtPrice = (p: IapPack) => prices[p.product_id] ?? (p.price_eur != null ? `${formatNumber(Number(p.price_eur), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €` : '—')
+
   if (packs === null) return <div className="flex justify-center py-12"><span className="ravenof-spinner" style={{ width: 36, height: 36 }} /></div>
   if (packs.length === 0) return <p className="text-center py-8" style={{ font: `400 ${D ? 15 : 11}px var(--ravenof-font-body)`, color: 'var(--ravenof-text-secondary)' }}>{t('shop.categoryEmpty')}</p>
 
   return (
     <div className="flex flex-col" style={{ gap: D ? 14 : 8 }}>
       <style>{CSS}</style>
-      {!canBuy && <p style={{ margin: 0, font: `500 ${D ? 13 : 10.5}px var(--ravenof-font-body)`, color: 'var(--ravenof-text-secondary)' }}>{t('shop.rubies.androidOnly')}</p>}
+      {!canBuy && <p style={{ margin: 0, font: `500 ${D ? 13 : 10.5}px var(--ravenof-font-body)`, color: 'var(--ravenof-text-secondary)' }}>{t(isWebClient() ? 'shop.rubies.webSoon' : 'shop.rubies.androidOnly')}</p>}
+      {web && <p style={{ margin: 0, font: `500 ${D ? 13 : 10.5}px var(--ravenof-font-body)`, color: 'var(--ravenof-text-secondary)' }}>{t('shop.rubies.webSecure')}</p>}
+      {needAccount && (
+        <div className="rvn-rp-dlg" onClick={(e) => { if (e.target === e.currentTarget) setNeedAccount(false) }}>
+          <div>
+            <h3>{t('shop.rubies.webAccountTitle')}</h3>
+            <p>{t('shop.rubies.webAccountBody')}</p>
+            <GuestUpgradeCard onDone={() => { setIsGuest(false); setNeedAccount(false) }} />
+            <div className="row"><button type="button" className="ghost" onClick={() => setNeedAccount(false)}>{t('common.close')}</button></div>
+          </div>
+        </div>
+      )}
+      {confirm && (
+        <div className="rvn-rp-dlg" onClick={(e) => { if (e.target === e.currentTarget && !busy) setConfirm(null) }}>
+          <div role="dialog" aria-modal="true">
+            <h3>{t('shop.rubies.webConfirmTitle', { count: formatNumber(totalOf(confirm)) })}</h3>
+            <p>{t('shop.rubies.webConfirmBody', { price: fmtPrice(confirm) })}</p>
+            <label><input type="checkbox" checked={waiver} onChange={(e) => setWaiver(e.target.checked)} /><span>{t('shop.rubies.webWaiver')}</span></label>
+            <div className="row">
+              <button type="button" className="ghost" disabled={!!busy} onClick={() => setConfirm(null)}>{t('common.cancel')}</button>
+              <button type="button" className="pay" disabled={!waiver || !!busy} onClick={payWeb}>{busy ? '…' : t('shop.rubies.webPay', { price: fmtPrice(confirm) })}</button>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="grid" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${D ? 176 : 112}px, 1fr))`, gap: D ? '22px 16px' : '14px 8px', paddingTop: 8 }}>
         {packs.map((p) => {
           const bonusPct = p.base_amount && p.bonus_amount ? Math.round((p.bonus_amount / p.base_amount) * 100) : 0
-          const price = prices[p.product_id] ?? (p.price_eur != null ? `${formatNumber(Number(p.price_eur), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €` : '—')
+          const price = fmtPrice(p)
           return (
             <button key={p.product_id} type="button" onClick={() => buy(p)} disabled={!!busy && busy !== p.product_id}
               className={'rvn-rp' + (canBuy ? '' : ' off') + (busy === p.product_id ? ' busy' : '')}

@@ -42,17 +42,59 @@ function spaFallbackFiles() {
 }
 const repo = path.resolve(here, '../..')
 
+/** WEB režimas (RAVENOF_WEB=1, tools/publish-web.mjs): play.ravenof.lt naršyklės klientas.
+ *  media NEkopijuojama į dist (ji guli Cloudflare R2, NEXT_PUBLIC_MEDIA_BASE), pridedamas
+ *  PWA manifestas (play.webmanifest) ir Vercel konfigūracija (SPA + kešo antraštės). */
+function webFiles() {
+  const manifest = {
+    name: 'Ravenof', short_name: 'Ravenof', description: 'Ravenof – tamsiosios fantastikos kolekcinių kortų žaidimas',
+    start_url: '/digital', scope: '/', display: 'fullscreen', display_override: ['fullscreen', 'standalone'],
+    orientation: 'landscape', background_color: '#0a0a0f', theme_color: '#18151C', lang: 'lt', categories: ['games'],
+    icons: [
+      { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+    ],
+  }
+  const noCache = [{ key: 'Cache-Control', value: 'no-cache' }]
+  const vercel = {
+    rewrites: [{ source: '/(.*)', destination: '/index.html' }],
+    headers: [
+      { source: '/assets/(.*)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
+      { source: '/sw.js', headers: noCache },
+      { source: '/index.html', headers: noCache },
+      { source: '/version.json', headers: noCache },
+      { source: '/play.webmanifest', headers: [{ key: 'Content-Type', value: 'application/manifest+json' }, ...noCache] },
+      { source: '/(.*)', headers: [{ key: 'X-Content-Type-Options', value: 'nosniff' }, { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' }] },
+    ],
+  }
+  return {
+    name: 'ravenof-web-files',
+    generateBundle(this: { emitFile: (f: { type: 'asset'; fileName: string; source: string }) => void }) {
+      this.emitFile({ type: 'asset', fileName: 'play.webmanifest', source: JSON.stringify(manifest, null, 2) + '\n' })
+      this.emitFile({ type: 'asset', fileName: 'vercel.json', source: JSON.stringify(vercel, null, 2) + '\n' })
+    },
+    transformIndexHtml(html: string) {
+      return html
+        .replace('<meta name="theme-color" content="#f2a20c" />', '<meta name="theme-color" content="#18151C" />')
+        .replace('</head>', '    <link rel="manifest" href="/play.webmanifest" />\n    <meta name="apple-mobile-web-app-title" content="Ravenof" />\n    <meta name="mobile-web-app-capable" content="yes" />\n  </head>')
+        .replace('<title>Ravenof Digital</title>', '<title>Ravenof – žaisti naršyklėje</title>')
+    },
+  }
+}
+
 export default defineConfig(({ mode }) => {
   // .env.local / .env iš repo šaknies (tie patys raktai kaip Next).
   const env = { ...loadEnv(mode, repo, ''), ...process.env }
   // Nenustatyti → `undefined` (ne ''), kad `A ?? B` fallback'ai (PUBLISHABLE_KEY ?? ANON_KEY) veiktų kaip Next'e.
   const pub = (k: string) => (env[k] ? JSON.stringify(env[k]) : 'undefined')
+  const WEB = env.RAVENOF_WEB === '1'
   return {
     root: here,
     // public/ (Next statiniai asset'ai: /digital, /ui3, /sounds, /cards …) + apps/digital/media (Storage kopija)
     publicDir: path.resolve(repo, 'public'),
     base: '/',
-    plugins: [react(), spaFallbackFiles(), copyLocalMedia()],
+    plugins: [react(), spaFallbackFiles(), WEB ? webFiles() : copyLocalMedia()],
     resolve: {
       alias: [
         { find: /^next\/link$/, replacement: path.resolve(here, 'shims/link.tsx') },
@@ -73,11 +115,14 @@ export default defineConfig(({ mode }) => {
       'process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY': pub('NEXT_PUBLIC_SUPABASE_ANON_KEY'),
       'process.env.NEXT_PUBLIC_APP_URL': pub('NEXT_PUBLIC_APP_URL'),
       'process.env.NEXT_PUBLIC_AI_DEBUG': pub('NEXT_PUBLIC_AI_DEBUG'),
-      'process.env.NEXT_PUBLIC_MEDIA_BASE': pub('NEXT_PUBLIC_MEDIA_BASE'),
+      // Nuotolinė media bazė (R2) – TIK web build'e; APK/EXE media turi savyje (dist/media).
+      'process.env.NEXT_PUBLIC_MEDIA_BASE': WEB ? pub('NEXT_PUBLIC_MEDIA_BASE') : 'undefined',
+      '__RAVENOF_WEB__': WEB ? 'true' : 'false',
       '__RAVENOF_APP_BUNDLE__': 'true',
     },
     build: {
-      outDir: path.resolve(here, 'dist'),
+      // WEB build'as – atskirame aplanke, kad niekada nepatektų į OTA bundle'ą (release.bat ima dist/)
+      outDir: path.resolve(here, WEB ? 'dist-web' : 'dist'),
       emptyOutDir: true,
       sourcemap: false,
       target: 'es2020',

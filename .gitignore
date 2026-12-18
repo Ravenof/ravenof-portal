@@ -77,3 +77,9 @@ tools/.publish-cache.json
 # Steam (build-steam.bat)
 .env.steam.local
 apps/desktop/steam/app_build.gen.vdf
+
+# Web klientas (tools/publish-web.mjs, tools/publish-media-r2.mjs, tools/stripe-setup.mjs)
+apps/digital/dist-web/
+tools/.web-deploys.json
+tools/.r2-cache.json
+tools/stripe-prices.sql
