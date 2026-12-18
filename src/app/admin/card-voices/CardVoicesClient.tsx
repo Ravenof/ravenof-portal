@@ -191,20 +191,41 @@ export function CardVoicesClient() {
     return () => { alive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open?.id])
-  const setSkillApproved = async (cardId: string, idx: number, url: string, approved: boolean) => {
+  // Čempiono fazės – atskiros kortos tuo pačiu vardu, o gebėjimų balsai jose tie patys. Todėl patvirtinimas
+  // (ir atšaukimas) pritaikomas VISOMS to čempiono fazėms: tas pats failas arba, jei fazėje įkelta atskira
+  // kopija, tas pats gebėjimas / kalba / eilės numeris.
+  const phaseIds = (cardId: string): string[] => {
+    const me = (cards ?? []).find((c) => c.id === cardId)
+    if (!me) return [cardId]
+    const sib = (cards ?? []).filter((c) => c.is_champion && c.name === me.name).map((c) => c.id)
+    return [cardId, ...sib.filter((id) => id !== cardId)]
+  }
+  const setSkillApproved = async (cardId: string, idx: number, lang: Lang, n: number, url: string, approved: boolean) => {
     setBusy(true); setErr('')
     const supabase = createClient()
-    // šviežias skaitymas: keičiam tik vieną lauką, kad neperrašytume kitų kortos pakeitimų
-    const { data, error } = await supabase.from('cards').select('gameplay').eq('id', cardId).maybeSingle()
-    const g = ((data as { gameplay?: RawGameplay } | null)?.gameplay) ?? null
-    const list = g?.championSkillConfig?.skills
-    if (error || !g || !list?.[idx]) { setBusy(false); setErr('Nepavyko nuskaityti kortos gebėjimų.'); return }
-    const cur = approvedOf(list[idx]).filter((u) => u !== url)
-    list[idx] = { ...list[idx], voiceApprovedUrls: approved ? [...cur, url] : cur, voiceApproved: {} }
-    const up = await supabase.from('cards').update({ gameplay: g }).eq('id', cardId)
+    const key = lang === 'lt' ? 'voiceLines' : 'voiceLinesEn'
+    let mine: RawGameplay | null = null, failed = 0
+    for (const id of phaseIds(cardId)) {
+      // šviežias skaitymas: keičiam tik patvirtinimo lauką, kad neperrašytume kitų kortos pakeitimų
+      const { data, error } = await supabase.from('cards').select('gameplay').eq('id', id).maybeSingle()
+      const g = ((data as { gameplay?: RawGameplay } | null)?.gameplay) ?? null
+      const list = g?.championSkillConfig?.skills
+      if (error || !g || !list) { if (id === cardId) failed++; continue }
+      let changed = false
+      list.forEach((sk, i) => {
+        const has = (sk.voiceLines ?? []).includes(url) || (sk.voiceLinesEn ?? []).includes(url)
+        const target = has ? url : (i === idx ? sk[key]?.[n] : undefined)     // kita fazė su atskira failo kopija
+        if (!target) return
+        const cur = approvedOf(sk).filter((u) => u !== target)
+        list[i] = { ...sk, voiceApprovedUrls: approved ? [...cur, target] : cur, voiceApproved: {} }
+        changed = true
+      })
+      if (changed) { const up = await supabase.from('cards').update({ gameplay: g }).eq('id', id); if (up.error) failed++ }
+      if (id === cardId) mine = g
+    }
     setBusy(false)
-    if (up.error) { setErr('Nepavyko išsaugoti: ' + up.error.message); return }
-    setSkills(readSkills(g))
+    if (failed) setErr('Ne visoms čempiono fazėms pavyko išsaugoti – atidaryk kitas fazes ir patikrink.')
+    if (mine) setSkills(readSkills(mine))
   }
   // Netinkamo gebėjimo įrašo trynimas: išimamas iš kortos (ir iš patvirtintų), failas pašalinamas iš saugyklos
   const removeSkillClip = async (cardId: string, idx: number, lang: Lang, url: string) => {
@@ -350,6 +371,7 @@ export function CardVoicesClient() {
                   {open.is_champion && (
                     <section style={{ border: '1px solid var(--bg-border)', borderRadius: 10, padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
                       <span style={{ fontSize: 13, letterSpacing: '0.1em', color: 'var(--gold)', fontWeight: 600 }}>ČEMPIONO GEBĖJIMŲ BALSAI</span>
+                      <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Patvirtinimas galioja visoms šio čempiono fazėms – užtenka patvirtinti vienoje.</span>
                       {!skills && <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Kraunama…</div>}
                       {skills && skills.every((k) => !k.lt.length && !k.en.length) && <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Gebėjimai balso įrašų neturi (įkeliami kortos redagavime).</div>}
                       {skills?.filter((k) => k.lt.length || k.en.length).map((k) => (
@@ -369,8 +391,8 @@ export function CardVoicesClient() {
                                       <Link href={`/admin/audio-editor?skill=${open.id}:${k.idx}:${lang}:${n}`} style={{ ...btn(), display: 'inline-flex', alignItems: 'center' }}>Redaguoti</Link>
                                       <span style={{ flex: 1 }} />
                                       {ok
-                                        ? <button type="button" style={btn('green', busy)} disabled={busy} onClick={() => void setSkillApproved(open.id, k.idx, u, false)}>✓ Patvirtinta</button>
-                                        : <button type="button" style={btn('gold', busy)} disabled={busy} onClick={() => void setSkillApproved(open.id, k.idx, u, true)}>Patvirtinti</button>}
+                                        ? <button type="button" style={btn('green', busy)} disabled={busy} onClick={() => void setSkillApproved(open.id, k.idx, lang, n, u, false)}>✓ Patvirtinta</button>
+                                        : <button type="button" style={btn('gold', busy)} disabled={busy} onClick={() => void setSkillApproved(open.id, k.idx, lang, n, u, true)}>Patvirtinti</button>}
                                       <button type="button" style={btn('red', busy)} disabled={busy} onClick={() => void removeSkillClip(open.id, k.idx, lang, u)}>Ištrinti</button>
                                     </div>
                                   )
