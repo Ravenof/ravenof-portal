@@ -327,6 +327,7 @@ export function TutorialDirector({ lesson, onExit, starters }: { lesson: LessonR
   }, [pool])
 
   // ── completion matcher ──
+  const eventHitStep = useRef(-1)
   const checkComplete = useCallback((fresh: GameEvent[], g: GameState) => {
     const s = steps[stepIdxRef.current]; if (!s || dialogueActiveRef.current) return
     const c = s.complete
@@ -338,7 +339,10 @@ export function TutorialDirector({ lesson, onExit, starters }: { lesson: LessonR
     if (c.on === 'mulliganDone') { if (!g.pendingMulligan?.you) advanceStep(); return }
     if (c.on === 'event') {
       const hit = fresh.some((e) => e.t === c.eventType && (!c.side || e.side === c.side) && (!c.cardName || e.cardName === c.cardName))
-      if (hit) advanceStep()
+      // Kol atviras žaidėjo pasirinkimas (Kovos šūksnio taikiniai, iškvietimas iš kapinyno ir pan.),
+      // į kitą žingsnį neinam – kitaip mokytojas jau aiškina kitą dalyką, o ekrane dar pasirinkimo langas.
+      if (hit) eventHitStep.current = stepIdxRef.current
+      if (eventHitStep.current === stepIdxRef.current && !hasPendingPick(g)) { eventHitStep.current = -1; advanceStep() }
     }
   }, [steps, advanceStep])
 
@@ -398,6 +402,7 @@ export function TutorialDirector({ lesson, onExit, starters }: { lesson: LessonR
           const au = g.you.units.find((u) => u?.uid === a.uid)
           if (au?.card.name !== al.cardName) continue
         }
+        if (al.targetKind && a.target.kind !== al.targetKind) continue
         const faceT = a.target.kind === 'player'
         if (k === 'attack-any') return true
         if (k === 'attack-face' && faceT) return true
@@ -458,6 +463,7 @@ export function TutorialDirector({ lesson, onExit, starters }: { lesson: LessonR
   const hooks: TutorialHooks = useMemo(() => ({
     active: true,
     matchStartFlow: !!cfg.matchStartFlow,
+    enemyAvatarId: cfg.enemyAvatar ?? null,
     applySetup,
     onApi: (api) => { apiRef.current = api },
     onInspect,
@@ -497,7 +503,7 @@ export function TutorialDirector({ lesson, onExit, starters }: { lesson: LessonR
       if (g.winner === 'ai' && cfg.ownDeck) { stopTutorialVoice(); setPhase('lost'); return }
       checkComplete(fresh, g)
     },
-  }), [applySetup, steps, matchAction, runScripted, checkComplete, onInspect, onInspectEnd, cfg.matchStartFlow, cfg.enemyAi, t, locale])
+  }), [applySetup, steps, matchAction, runScripted, checkComplete, onInspect, onInspectEnd, cfg.matchStartFlow, cfg.enemyAi, cfg.enemyAvatar, t, locale])
 
   // ── V4 finalas: sava kaladė + priešininko starter kaladė; kartojimas pralaimėjus ──
   const claimed = cfg.ownDeck ? (starters ?? []).find((d) => d.claimed && d.deckId) ?? null : null
@@ -724,6 +730,12 @@ function TitleCard({ title, subtitle }: { title: string; subtitle: string }) {
     </div>,
     document.body,
   )
+}
+
+/** Ar žaidėjas dar turi neužbaigtą pasirinkimą (taikiniai, iškvietimas, peržiūra…). */
+function hasPendingPick(g: GameState): boolean {
+  return !!(g.pendingSummon || g.pendingChoice || g.pendingBattlecry || g.pendingCopy || g.pendingPeek || g.pendingArrange
+    || g.pendingReveal || g.pendingReturn || g.pendingLastwish || (g.pendingResurrect && g.pendingResurrect.length))
 }
 
 function collectVoiceIds(steps: LessonStep[]): string[] {

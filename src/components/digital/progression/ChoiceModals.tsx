@@ -60,21 +60,24 @@ export function FactionBoosterChoiceModal({ choice, queue, onDone, onCancel }: {
           flex: 1, minWidth: 0, padding: 0, cursor: 'pointer', textAlign: 'left',
           border: `1px solid ${on ? C.gold : C.lineIn}`,
           background: on ? 'linear-gradient(180deg, rgba(198,161,79,.14), rgba(21,17,28,.95))' : C.raised,
-          display: 'flex', flexDirection: 'column',
+          display: 'flex', flexDirection: D ? 'column' : 'row', alignItems: 'stretch',
           boxShadow: on ? '0 0 0 1px rgba(226,185,88,.35), 0 12px 30px rgba(0,0,0,.5)' : 'none',
         }}>
-        <div style={{ position: 'relative', height: D ? 230 : 'clamp(120px, 36vh, 230px)', display: 'grid', placeItems: 'center', overflow: 'hidden', borderBottom: `1px solid ${on ? C.gold : C.lineIn}`, background: 'radial-gradient(80% 70% at 50% 60%, rgba(226,185,88,.10), transparent 70%), #0a0810' }}>
+        <div style={D
+          ? { position: 'relative', height: 230, display: 'grid', placeItems: 'center', overflow: 'hidden', borderBottom: `1px solid ${on ? C.gold : C.lineIn}`, background: 'radial-gradient(80% 70% at 50% 60%, rgba(226,185,88,.10), transparent 70%), #0a0810' }
+          : { position: 'relative', flex: '0 0 40%', minHeight: 'clamp(104px, 40vh, 200px)', overflow: 'hidden', borderRight: `1px solid ${on ? C.gold : C.lineIn}`, background: 'radial-gradient(80% 70% at 50% 60%, rgba(226,185,88,.10), transparent 70%), #0a0810' }}>
           {p.imageUrl
             // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={p.imageUrl} alt="" aria-hidden style={{ maxWidth: '78%', maxHeight: D ? '90%' : 'calc(100% - 28px)', marginTop: D ? 0 : 18, objectFit: 'contain', filter: `drop-shadow(0 14px 30px rgba(0,0,0,.75))${on ? '' : ' saturate(.8) brightness(.85)'}`, transition: 'transform 200ms ease, filter 200ms ease', transform: on ? 'scale(1.06)' : 'none' }} />
+            ? <img src={p.imageUrl} alt="" aria-hidden style={{ ...(D ? { maxWidth: '78%', maxHeight: '90%' } : { position: 'absolute' as const, left: 8, right: 8, top: 24, bottom: 8, width: 'calc(100% - 16px)', height: 'calc(100% - 32px)' }), objectFit: 'contain', filter: `drop-shadow(0 14px 30px rgba(0,0,0,.75))${on ? '' : ' saturate(.8) brightness(.85)'}`, transition: 'transform 200ms ease, filter 200ms ease', transform: on ? 'scale(1.06)' : 'none' }} />
             : <RewardIcon reward={{ type: 'faction_booster_choice', quantity: 1 }} size={96} />}
           <span style={{ position: 'absolute', left: 12, top: 10, font: `${D ? 600 : 500} ${D ? DT.fs.label : 9}px ${BODY}`, letterSpacing: 2, textTransform: 'uppercase', color: accent }}>
             {t(`progression.choice.${p.alignment === 'dark' ? 'dark' : 'light'}`)}
           </span>
-          <span style={{ position: 'absolute', right: 12, top: 10, font: `${D ? 600 : 500} ${D ? DT.fs.label : 9}px ${BODY}`, letterSpacing: 1.5, color: C.label }}>{t('progression.choice.packCards', { count: p.cardsPerPack })}</span>
+          {D && <span style={{ position: 'absolute', right: 12, top: 10, font: `600 ${DT.fs.label}px ${BODY}`, letterSpacing: 1.5, color: C.label }}>{t('progression.choice.packCards', { count: p.cardsPerPack })}</span>}
         </div>
-        <div style={{ padding: D ? '14px 16px 16px' : '12px 14px 14px', display: 'flex', flexDirection: 'column', gap: D ? 10 : 8 }}>
-          <div style={{ font: `700 ${D ? 19 : 17}px ${DISPLAY}`, color: on ? C.bone : C.muted }}>{p.name}</div>
+        <div style={{ padding: D ? '14px 16px 16px' : '10px 12px', display: 'flex', flexDirection: 'column', gap: D ? 10 : 6, flex: D ? undefined : 1, minWidth: 0, justifyContent: D ? undefined : 'center' }}>
+          <div style={{ font: `700 ${D ? 19 : 16}px ${DISPLAY}`, color: on ? C.bone : C.muted }}>{p.name}</div>
+          {!D && <div style={{ font: `500 9.5px ${BODY}`, letterSpacing: 1.2, color: C.label }}>{t('progression.choice.packCards', { count: p.cardsPerPack })}</div>}
           <div style={{ font: `${D ? 600 : 500} ${D ? DT.fs.label : 9}px ${BODY}`, letterSpacing: 1.8, textTransform: 'uppercase', color: C.label }}>{t('progression.choice.packFactions')}</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {p.factions.map((f) => (
@@ -157,29 +160,34 @@ export function CardChoiceModal({ choice, queue, onDone, onCancel }: {
           flex: 1, minWidth: 0, textAlign: 'left', cursor: 'pointer', padding: 0,
           border: `1px solid ${on ? C.gold : C.lineIn}`,
           background: on ? 'linear-gradient(180deg, rgba(198,161,79,.14), rgba(21,17,28,.95))' : C.raised,
-          display: 'flex', flexDirection: 'column', opacity: o.disabled ? 0.62 : 1,
+          display: 'flex', flexDirection: D ? 'column' : 'row', alignItems: 'stretch', opacity: o.disabled ? 0.62 : 1,
         }}>
-        <div style={{ position: 'relative', height: D ? 280 : 168, overflow: 'hidden', borderBottom: `1px solid ${on ? C.gold : C.lineIn}`, background: '#0a0810' }}>
+        <div style={D
+          ? { position: 'relative', height: 280, overflow: 'hidden', borderBottom: `1px solid ${on ? C.gold : C.lineIn}`, background: '#0a0810' }
+          : { position: 'relative', flex: 'none', height: 'clamp(120px, 46vh, 220px)', aspectRatio: '783 / 1062', overflow: 'hidden', borderRight: `1px solid ${on ? C.gold : C.lineIn}`, background: '#0a0810' }}>
           {o.imageUrl
             // Desktop: visa korta matoma (contain), ne nukirpta juosta
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src={o.imageUrl} alt="" aria-hidden style={D
               ? { position: 'absolute', inset: '34px 10px 10px', width: 'calc(100% - 20px)', height: 'calc(100% - 44px)', objectFit: 'contain', filter: 'drop-shadow(0 10px 22px rgba(0,0,0,.7))' }
-              : { width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 22%' }} />
+              : { width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
             : <div style={{ width: '100%', height: '100%', background: 'linear-gradient(160deg,#1a1325,#0a0810)' }} />}
-          {!D && <div aria-hidden style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(7,6,10,.1), rgba(7,6,10,.9))' }} />}
-          <div style={{ position: 'absolute', left: 10, top: 9, display: 'flex', alignItems: 'center', gap: 6 }}>
+          {D && <div style={{ position: 'absolute', left: 10, top: 9, display: 'flex', alignItems: 'center', gap: 6 }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={ravenofFactionIcon(o.factionSlug)} alt="" aria-hidden title={o.factionName} style={{ width: D ? 20 : 16, height: D ? 20 : 16, objectFit: 'contain', opacity: 0.85 }} />
             <span style={{ font: `${D ? 600 : 500} ${D ? DT.fs.label : 8.5}px ${BODY}`, letterSpacing: 1.8, color: o.alignment === 'light' ? C.goldHi : C.burgundyFg, textTransform: 'uppercase' }}>
               {t(`progression.choice.${o.alignment}`)}
             </span>
-          </div>
-          {!D && <div style={{ position: 'absolute', left: 10, right: 10, bottom: 8, font: `700 15px ${DISPLAY}`, color: C.bone, textShadow: '0 2px 10px #000' }}>{name}</div>}
+          </div>}
         </div>
-        <div style={{ padding: D ? 14 : 11, display: 'flex', flexDirection: 'column', gap: D ? 10 : 8, flex: D ? 1 : undefined }}>
-          {D && <div className="rvn-clamp2" style={{ font: `700 ${DT.fs.h3}px/1.25 ${DISPLAY}`, color: C.bone }}>{name}</div>}
-          <div style={{ font: `400 ${D ? DT.fs.help : 10.5}px ${BODY}`, color: C.muted, lineHeight: 1.45, minHeight: 30, flex: D ? 1 : undefined }}>{effect}</div>
+        <div style={{ padding: D ? 14 : '10px 12px', display: 'flex', flexDirection: 'column', gap: D ? 10 : 6, flex: 1, minWidth: 0, justifyContent: D ? undefined : 'center' }}>
+          {!D && <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={ravenofFactionIcon(o.factionSlug)} alt="" aria-hidden style={{ width: 15, height: 15, objectFit: 'contain', opacity: 0.85 }} />
+            <span style={{ font: `500 9px ${BODY}`, letterSpacing: 1.8, color: o.alignment === 'light' ? C.goldHi : C.burgundyFg, textTransform: 'uppercase' }}>{t(`progression.choice.${o.alignment}`)} · {o.factionName}</span>
+          </div>}
+          <div className="rvn-clamp2" style={{ font: `700 ${D ? DT.fs.h3 : 15}px/1.25 ${DISPLAY}`, color: C.bone }}>{name}</div>
+          <div style={{ font: `400 ${D ? DT.fs.help : 10.5}px ${BODY}`, color: C.muted, lineHeight: 1.45, minHeight: D ? 30 : undefined, flex: D ? 1 : undefined }}>{effect}</div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: D ? 'wrap' : undefined, font: `400 ${D ? DT.fs.label : 9.5}px ${BODY}`, color: C.label }}>
             <span>{t('progression.choice.owned', { owned: o.ownedCount, limit: o.copyLimit })}</span>
             {o.disabled && <span style={{ color: C.violetFg, fontWeight: 700 }}>{t('progression.choice.compensated', { essence: o.duplicateEssence })}</span>}

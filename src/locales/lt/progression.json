@@ -7,7 +7,7 @@
     "boosterTitle": "Pasirink frakciją",
     "cardHint": "Viena Šviesos, viena Tamsos korta. Pasirinkimą patvirtink.",
     "cardKicker": "Kortos pasirinkimas",
-    "cardTitle": "Pasirink {{rarity}} kortą",
+    "cardTitle": "Pasirink kortą · {{rarity}}",
     "collection": "Kolekcija {{pct}}%",
     "compensated": "+{{essence}} esencijos",
     "compositionTitle": "Boosterio sudėtis",

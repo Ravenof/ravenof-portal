@@ -138,6 +138,8 @@ export type TutorialHooks = {
   onInspectEnd?: (card: TutCard) => void
   /** L8: įjungia TIKRĄ kovos pradžios srautą (monetos metimas + mulligan). */
   matchStartFlow?: boolean
+  /** Mokymai V4: priešininko avataro id (tas, kuris kalba skyriaus replikose). */
+  enemyAvatarId?: string | null
   /** Imperatyvus API direktoriui (scripted demonstracijų būsenos pakeitimai). */
   onApi?: (api: TutorialGameApi) => void
 }
@@ -1370,7 +1372,8 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
         ? items.find((c) => c.imageUrl === opponentAvatar) ?? null : null
       const botPool = items.filter((c) => c.id !== mine?.id)
       const botPick = (botPool.length ? botPool : items)
-      const foe = (foeId ? items.find((c) => c.id === foeId) : null)
+      const foe = (tutorial?.enemyAvatarId ? items.find((c) => c.id === tutorial.enemyAvatarId) : null)
+        ?? (foeId ? items.find((c) => c.id === foeId) : null)
         ?? botByUrl
         ?? (botPick.length ? botPick[Math.floor(Math.random() * botPick.length)] : null)
       const toAv = (c: typeof mine | null): BattleAvatar | null => c ? { id: c.id, name: c.name, imageUrl: c.imageUrl, emoji: c.emoji, videos: c.videos ?? [], fit: c.portraitFit ?? null, emotions: c.emotions ?? null } : null

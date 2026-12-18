@@ -21,9 +21,10 @@ const K = (id: V4LineId): Dialogue => ({ id, speaker: 'guide', name: KORVAS, tex
 /** Pasakotojo eilutė (skyriaus įžangos komikso metu). */
 const NARR = tr('Naktis prieš Varngradą', 'The Night Road')
 const N = (id: V4LineId): Dialogue => ({ id, speaker: 'narrator', name: NARR, text: LINES[id].lt })
-/** Priešo replika: vardas + portretas iš jo kortos art'o. */
-const enemy = (name: string, card: string) => (id: V4LineId): Dialogue =>
-  ({ id, speaker: 'enemy', name, text: LINES[id].lt, portraitCard: card })
+/** Priešo replika. Kalba NE korta, o priešininko žaidėjo AVATARAS (tas pats, kuris stovi kitoje
+ *  stalo pusėje ir kurį žaidėjas puola) – vardas ir veidas iš avataro rinkinio. */
+const enemy = (name: string, slug: string) => (id: V4LineId): Dialogue =>
+  ({ id, speaker: 'enemy', name, text: LINES[id].lt, portrait: `/avatars/v2/${slug}/face-neutral.webp` })
 
 const anchor = (a: Extract<HighlightTarget, { kind: 'anchor' }>['anchor']): HighlightTarget => ({ kind: 'anchor', anchor: a })
 const hand = (cardName: string): HighlightTarget => ({ kind: 'handCard', cardName })
@@ -44,7 +45,7 @@ const HINT_GLOW = tr('Dar ne tai. Pažiūrėk, kur šviečia.', 'Not that yet. L
 // ════════════════════════════════════════════════════════════════════════════
 // PROLOGAS — LAUŽAS
 // ════════════════════════════════════════════════════════════════════════════
-const TYK = enemy(tr('Goblinas tykotojas', 'Goblin Stalker'), 'Goblinas tykotojas')
+const TYK = enemy(tr('Gaujos vadas', 'Pack Boss'), 'gaujos-vadas')
 const SCOUT = 'Piratas žvalgas'
 const MISSION = 'Inkvizicijos misionierius'
 const HOK = 'Hokieg’as'
@@ -116,6 +117,7 @@ const chapter0: LessonSeed = {
   reward: { exp: 60, gold: 200, badge: 'tutorial-1' },
   config: {
     guideName: KORVAS,
+    enemyAvatar: 'av_gaujos_vadas',
     setup: {
       disableZmk: true,
       player: { gold: 100, hand: [SCOUT, MISSION, HOK], deck: ['Liucijus Dorys', 'Rimgaudas Servas', 'Ida', 'Irmugarda', 'Liucijus Dorys'] },
@@ -128,7 +130,7 @@ const chapter0: LessonSeed = {
 // ════════════════════════════════════════════════════════════════════════════
 // 1 SKYRIUS — TILTAS
 // ════════════════════════════════════════════════════════════════════════════
-const KER = enemy(tr('Kapitonas Kernis', 'Captain Kernis'), 'Kapitonas Kernis')
+const KER = enemy(tr('Kapitonė', 'The Captain'), 'kapitone')
 const SHI = 'Shiarxi'
 const DRAK = 'Apsukrusis Drakšlys'
 const LUTIS = 'Lutis Dolcas'
@@ -201,11 +203,12 @@ const chapter1: LessonSeed = {
   seedKey: 'tut-v4-c1', slug: 'v4-1-tiltas', sortOrder: -19,
   title: tr('1 skyrius. Tiltas', 'Chapter 1. The Bridge'),
   subtitle: tr('Kortos anatomija, mainai, Pasišaipymas, Sprintas, ŽMK', 'Card anatomy, trades, Taunt, Sprint, DMD'),
-  description: tr('Kapitonas Kernis reikalauja muito – skrynios. Laimės tas, kas moka skaityti kortas.', 'Captain Kernis demands a toll – the chest. Whoever can read the cards wins.'),
+  description: tr('Piratų kapitonė reikalauja muito – skrynios. Laimės tas, kas moka skaityti kortas.', 'The pirate Captain demands a toll – the chest. Whoever can read the cards wins.'),
   icon: '🌉', estMinutes: 4, status: 'active',
   reward: { exp: 80, gold: 250, badge: 'tutorial-2' },
   config: {
     guideName: KORVAS,
+    enemyAvatar: 'av_kapitone',
     setup: {
       disableZmk: true,
       player: { gold: 300, board: [SHI, MISSION], hand: [HOK, 'Liucijus Dorys'], deck: ['Rimgaudas Servas', 'Ida', 'Irmugarda', 'Liucijus Dorys'] },
@@ -227,7 +230,7 @@ const FREE: LessonStep['allow'] = [{ kind: 'any' }]
 // ════════════════════════════════════════════════════════════════════════════
 // 2 SKYRIUS — PELKĖS RŪKAS (burtai, Paskutinis noras, Kovos šūksnis, reakcijos)
 // ════════════════════════════════════════════════════════════════════════════
-const VAE = enemy(tr('Mirties baronė Vaela', 'Death Baroness Vaela'), 'Mirties baronė Vaela')
+const VAE = enemy(tr('Kapų giedotoja', 'Grave Singer'), 'kapu-giedotoja')
 const EMI = 'Emilija Saulėtakė'
 const BURST = 'Ugnies pliūpsnis'
 const TORN = 'Tornadas'
@@ -263,6 +266,7 @@ const C2_STEPS: LessonStep[] = [
     complete: { on: 'event', eventType: 'play', side: 'you', cardName: NECRO } },
   { id: 'c2-react-intro', dialogue: [K('c2-10')], showCard: TRAP, complete: { on: 'next' } },
   { id: 'c2-react-set', objective: tr('Padėk reakciją', 'Set the reaction'),
+    apply: { goldYou: 1000 },
     dialogue: [K('c2-11')], ...drag(hand(TRAP), anchor('reactions-you')), label: tr('Reakcijos', 'Reactions'),
     allow: [{ kind: 'play-any', cardName: TRAP }], wrongHint: HINT_GLOW,
     complete: { on: 'event', eventType: 'reactionSet', side: 'you' } },
@@ -271,7 +275,7 @@ const C2_STEPS: LessonStep[] = [
     enemyScript: [{ type: 'play', cardName: 'Anera Pūvančioji' }, { type: 'wait', ms: 500 }, { type: 'attack', attackerCard: 'Anera Pūvančioji', targetCard: NECRO }, { type: 'endTurn' }],
     complete: { on: 'enemyTurnDone' } },
   { id: 'c2-trap', dialogue: [K('c2-12'), VAE('c2-e6')], highlight: [anchor('reactions-you')], complete: { on: 'next' } },
-  { id: 'c2-finish', objective: tr('Nukalk baronės gyvybes iki nulio', 'Bring the Baroness’s health to zero'),
+  { id: 'c2-finish', objective: tr('Nukalk giedotojos gyvybes iki nulio', 'Bring the Singer’s health to zero'),
     dialogue: [K('c2-13')], highlight: [anchor('hp-ai')], allow: FREE, complete: { on: 'win' } },
   { id: 'c2-outro', dialogue: [VAE('c2-e4'), K('c2-14'), K('c2-15')], complete: { on: 'next' } },
 ]
@@ -285,9 +289,10 @@ const chapter2: LessonSeed = {
   reward: { exp: 100, gold: 300, cardMin: 'magic', badge: 'tutorial-3' },
   config: {
     guideName: KORVAS,
+    enemyAvatar: 'av_kapu_giedotoja',
     setup: {
       disableZmk: true,
-      player: { gold: 1000, board: [EMI], hand: [BURST, TORN, NECRO], deck: [TRAP, 'Zombis', 'Zombis', 'Liucijus Dorys', 'Ida'] },
+      player: { gold: 1000, board: [EMI], hand: [BURST, TORN, NECRO, TRAP], deck: ['Zombis', 'Zombis', 'Liucijus Dorys', 'Ida'] },
       enemy: { hp: 6, board: ['Zombis', 'Zombis', ZGUARD], hand: [], deck: ['Anera Pūvančioji', 'Zombis', 'Zombis'] },
     },
     steps: C2_STEPS,
@@ -326,7 +331,7 @@ const C3_STEPS: LessonStep[] = [
     wrongHint: tr('Sužaisk antros fazės kortą ir paaukok dvi kortas iš rankos arba karį nuo lauko.', 'Play the second-phase card and offer two cards from your hand or a fighter from the field.'),
     complete: { on: 'event', eventType: 'evolve', side: 'you' } },
   { id: 'c3-skills', dialogue: [K('c3-10'), K('c3-12')], highlight: [CHAMP], zoom: CHAMP, complete: { on: 'next' } },
-  { id: 'c3-finish', objective: tr('Įveik baronę', 'Defeat the Baroness'),
+  { id: 'c3-finish', objective: tr('Įveik giedotoją', 'Defeat the Singer'),
     dialogue: [K('c3-13')], highlight: [anchor('hp-ai')], allow: FREE, complete: { on: 'win' } },
   { id: 'c3-outro', dialogue: [VAE('c3-e3'), K('c3-14')], complete: { on: 'next' } },
 ]
@@ -340,6 +345,7 @@ const chapter3: LessonSeed = {
   reward: { exp: 120, gold: 350, cardMin: 'unique', badge: 'tutorial-4' },
   config: {
     guideName: KORVAS,
+    enemyAvatar: 'av_kapu_giedotoja',
     enemyAi: 'easy',
     setup: {
       disableZmk: true,
@@ -355,7 +361,7 @@ const chapter3: LessonSeed = {
 // ════════════════════════════════════════════════════════════════════════════
 // 4 SKYRIUS — APLEISTA KOPLYČIA (artefaktai, Magiškasis skydas, laukas, aura)
 // ════════════════════════════════════════════════════════════════════════════
-const MAD = enemy(tr('Inkvizitorius Madielius', 'Inquisitor Madielius'), 'Inkvizitorius Madielius')
+const MAD = enemy(tr('Vyriausiasis teisėjas', 'High Judge'), 'vyriausiasis-teisejas')
 const HEART = 'Magmos širdis'
 const MINE = 'Aukso kasykla'
 const KLAUS = 'Klausas'
@@ -376,7 +382,7 @@ const C4_STEPS: LessonStep[] = [
   { id: 'c4-art-works', dialogue: [K('c4-05')], highlight: [anchor('units-you')], zoom: anchor('units-you'), complete: { on: 'next' } },
   { id: 'c4-hit-art', objective: tr('Pulk priešo artefaktą misionieriumi', 'Attack the enemy artifact with the missionary'),
     dialogue: [K('c4-06')], highlight: [mine(MISSION), anchor('enemy-area')],
-    allow: [{ kind: 'attack-any', cardName: MISSION }],
+    allow: [{ kind: 'attack-any', cardName: MISSION, targetKind: 'artifact' }],
     wrongHint: tr('Tempk misionierių ant priešo artefakto.', 'Drag the missionary onto the enemy artifact.'),
     complete: { on: 'event', eventType: 'attack', side: 'you' } },
   { id: 'c4-shield', dialogue: [K('c4-08')], ...show(foe(SHIELDED), tr('Magiškasis skydas', 'Magic Shield')), complete: { on: 'next' } },
@@ -400,7 +406,7 @@ const C4_STEPS: LessonStep[] = [
     dialogue: [K('c4-12')], ...drag(hand(KLAUS), anchor('units-you')),
     allow: [{ kind: 'play-unit', cardName: KLAUS }], wrongHint: HINT_GLOW,
     complete: { on: 'event', eventType: 'play', side: 'you', cardName: KLAUS } },
-  { id: 'c4-finish', objective: tr('Įveik inkvizitorių', 'Defeat the inquisitor'),
+  { id: 'c4-finish', objective: tr('Įveik teisėją', 'Defeat the judge'),
     dialogue: [K('c4-13')], highlight: [mine('Riteris')], allow: FREE, complete: { on: 'win' } },
   { id: 'c4-outro', dialogue: [MAD('c4-e3'), K('c4-14')], complete: { on: 'next' } },
 ]
@@ -409,15 +415,16 @@ const chapter4: LessonSeed = {
   seedKey: 'tut-v4-c4', slug: 'v4-4-apleista-koplycia', sortOrder: -16,
   title: tr('4 skyrius. Apleista koplyčia', 'Chapter 4. The Abandoned Chapel'),
   subtitle: tr('Artefaktai, Magiškasis skydas, laukas, aura', 'Artifacts, Magic Shield, field, aura'),
-  description: tr('Koplyčią saugo inkvizitorius. Jam nesiginčijama – jam įrodoma.', 'An inquisitor guards the chapel. You do not argue with him – you prove yourself.'),
+  description: tr('Koplyčią saugo Inkvizicijos teisėjas. Jam nesiginčijama – jam įrodoma.', 'A judge of the Inquisition guards the chapel. You do not argue with him – you prove yourself.'),
   icon: '⛪', estMinutes: 4, status: 'active',
   reward: { exp: 140, gold: 350, cardMin: 'unique', badge: 'tutorial-5' },
   config: {
     guideName: KORVAS,
+    enemyAvatar: 'av_vyriausiasis_teisejas',
     setup: {
       disableZmk: true,
       player: { gold: 1000, board: [HOK, DORYS, MISSION, 'Riteris'], hand: [HEART, MINE, KLAUS], deck: ['Ida', 'Irmugarda', SCOUT] },
-      enemy: { hp: 8, board: [SHIELDED], hand: [], deck: [TOWER, 'Taldas Giedragynis'] },
+      enemy: { hp: 3, board: [SHIELDED], hand: [], deck: [TOWER, 'Taldas Giedragynis'] },
     },
     steps: C4_STEPS,
   },
@@ -426,7 +433,7 @@ const chapter4: LessonSeed = {
 // ════════════════════════════════════════════════════════════════════════════
 // 5 SKYRIUS — ŠALTIS IR LIEPSNA (būsenos)
 // ════════════════════════════════════════════════════════════════════════════
-const GOR = enemy(tr('Matriarchė Gorta', 'Matriarch Gorta'), 'Matriarchė Gorta')
+const GOR = enemy(tr('Pelkių žiniuonė', 'Swamp Wisewoman'), 'pelkiu-ziniuone')
 const CHIEF = 'Vadas Vryhiok’as'
 const ICE = 'Ledo spindulys'
 const FLAME = 'Liepsnos antspaudas'
@@ -472,7 +479,7 @@ const C5_STEPS: LessonStep[] = [
     allow: [{ kind: 'play-unit', cardName: NIGHT }],
     wrongHint: tr('Tempk Nakties tarną ant vado.', 'Drag the Night Servant onto the chief.'),
     complete: { on: 'event', eventType: 'play', side: 'you', cardName: NIGHT } },
-  { id: 'c5-finish', objective: tr('Įveik Gortą', 'Defeat Gorta'),
+  { id: 'c5-finish', objective: tr('Įveik žiniuonę', 'Defeat the Wisewoman'),
     dialogue: [GOR('c5-e5'), K('c5-11')], highlight: [anchor('hp-ai')], allow: FREE, complete: { on: 'win' } },
   { id: 'c5-outro', dialogue: [GOR('c5-e3'), K('c5-12')], complete: { on: 'next' } },
 ]
@@ -481,11 +488,12 @@ const chapter5: LessonSeed = {
   seedKey: 'tut-v4-c5', slug: 'v4-5-saltis-ir-liepsna', sortOrder: -15,
   title: tr('5 skyrius. Šaltis ir liepsna', 'Chapter 5. Frost and Flame'),
   subtitle: tr('Būsenos: šaltis, ugnis, nuodai, apsvaiginimas, nutildymas', 'Conditions: frost, fire, poison, stun, silence'),
-  description: tr('Matriarchės Gortos šamanai nekerta – jie nuodija, degina ir šaldo.', 'Matriarch Gorta’s shamans do not cut – they poison, burn and freeze.'),
+  description: tr('Pelkių žiniuonės šamanai nekerta – jie nuodija, degina ir šaldo.', 'The Swamp Wisewoman’s shamans do not cut – they poison, burn and freeze.'),
   icon: '❄', estMinutes: 4, status: 'active',
   reward: { exp: 160, gold: 400, cardMin: 'unique', badge: 'tutorial-6' },
   config: {
     guideName: KORVAS,
+    enemyAvatar: 'av_pelkiu_ziniuone',
     setup: {
       disableZmk: true,
       player: { gold: 1000, board: [MARG, HOK, DORYS], hand: [ICE, FLAME, CURE, NIGHT], deck: ['Ida', 'Irmugarda', SCOUT] },
@@ -498,7 +506,7 @@ const chapter5: LessonSeed = {
 // ════════════════════════════════════════════════════════════════════════════
 // 6 SKYRIUS — SUTARTIS (prakeiksmai)
 // ════════════════════════════════════════════════════════════════════════════
-const OGL = enemy(tr('Oglor’as Klaidintojas', 'Oglor’as the Deceiver'), 'Oglor’as Klaidintojas')
+const OGL = enemy(tr('Sutarčių ragana', 'Pact Witch'), 'sutarciu-ragana')
 const GAZE = 'Gniuždantis žvilgsnis'
 const KHEM = 'Khem’as'
 const CURSE = 'Kraujo skola'
@@ -523,7 +531,7 @@ const C6_STEPS: LessonStep[] = [
   endStep('c6-end2', { apply: { seedEnemyDeckTop: [CURSE] } }),
   { id: 'c6-enemy2', objective: OBJ_WATCH, enemyScript: [{ type: 'wait', ms: 500 }, { type: 'endTurn' }], complete: { on: 'enemyTurnDone' } },
   { id: 'c6-payback', dialogue: [K('c6-07'), OGL('c6-e3'), K('c6-08')], ...show(anchor('hp-ai'), tr('Prakeiksmas', 'Curse')), complete: { on: 'next' } },
-  { id: 'c6-finish', objective: tr('Įveik Oglor’ą', 'Defeat Oglor’as'),
+  { id: 'c6-finish', objective: tr('Įveik raganą', 'Defeat the Witch'),
     dialogue: [K('c6-09')], highlight: [anchor('hp-ai')], allow: FREE, complete: { on: 'win' } },
   { id: 'c6-outro', dialogue: [OGL('c6-e4'), K('c6-10')], complete: { on: 'next' } },
 ]
@@ -537,6 +545,7 @@ const chapter6: LessonSeed = {
   reward: { exp: 160, gold: 400, cardMin: 'epic', badge: 'tutorial-7' },
   config: {
     guideName: KORVAS,
+    enemyAvatar: 'av_sutarciu_ragana',
     setup: {
       disableZmk: true,
       player: { gold: 600, board: [HOK, MARG], hand: [GAZE, KHEM], deck: ['Ida', 'Irmugarda', SCOUT, DORYS],
@@ -568,11 +577,12 @@ const chapter7: LessonSeed = {
   seedKey: 'tut-v4-c7', slug: 'v4-7-varngrado-vartai', sortOrder: -13,
   title: tr('Finalas. Varngrado vartai', 'Finale. The Gates of Varngradas'),
   subtitle: tr('Tikra kova savo kalade: moneta, kortų keitimas, korta už auksą', 'A real battle with your own deck: coin toss, mulligan, card for gold'),
-  description: tr('Skrynia atplėšta. Joje – tavo kariuomenė. Oglor’as jau laukia prie vartų.', 'The chest is open. Inside – your army. Oglor’as is already waiting at the gates.'),
+  description: tr('Skrynia atplėšta. Joje – tavo kariuomenė. Sutarčių ragana jau laukia prie vartų.', 'The chest is open. Inside – your army. The Pact Witch is already waiting at the gates.'),
   icon: '🌅', estMinutes: 6, status: 'active',
   reward: { exp: 200, gold: 500, boosters: 1, cardMin: 'epic', badge: 'tutorial-8', cosmetics: ['title-ravenof-mokinys'] },
   config: {
     guideName: KORVAS,
+    enemyAvatar: 'av_sutarciu_ragana',
     matchStartFlow: true,
     enemyAi: 'easy',
     ownDeck: true,

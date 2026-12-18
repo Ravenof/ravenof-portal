@@ -61,6 +61,8 @@ export interface AllowedAction {
   cardName?: string
   /** Restrict attack/target to a specific enemy/unit by name. */
   targetName?: string
+  /** V4 — atakos taikinio rūšis (pvz. tik priešo artefaktas). */
+  targetKind?: 'unit' | 'artifact' | 'player'
 }
 
 /** How a step finishes and the next begins. */
@@ -190,6 +192,8 @@ export interface LessonStep {
 export interface LessonConfig {
   guideName?: string
   guidePortrait?: string | null
+  /** V4 — priešininko žaidėjo avataro id (cosmetics, pvz. 'av_kapitone'): jis stovi kitoje stalo pusėje ir kalba. */
+  enemyAvatar?: string
   /** Show the zones primer overlay before the first battle (Level 1). */
   primer?: boolean
   /**
