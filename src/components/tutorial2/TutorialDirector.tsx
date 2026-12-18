@@ -521,7 +521,7 @@ export function TutorialDirector({ lesson, onExit, starters }: { lesson: LessonR
   const introSpec = useMemo<{ panels: [string, string, string]; rgb: string } | null>(() => {
     const m = /^tut-v4-c(\d)$/.exec(lesson.seed_key ?? '')
     if (!m) return null
-    return { panels: [`/tutorial/v4/c${m[1]}-a.webp`, `/tutorial/v4/c${m[1]}-b.webp`, `/tutorial/v4/c${m[1]}-c.webp`], rgb: INTRO_RGB[Number(m[1])] ?? INTRO_RGB[0] }
+    return { panels: [`/tutorial/v4/c${m[1]}-a.webp?v=2`, `/tutorial/v4/c${m[1]}-b.webp?v=2`, `/tutorial/v4/c${m[1]}-c.webp?v=2`], rgb: INTRO_RGB[Number(m[1])] ?? INTRO_RGB[0] }
   }, [lesson.seed_key])
   useEffect(() => { introSpec?.panels.forEach((src) => { const im = new Image(); im.src = src }) }, [introSpec])
   const [titleCard, setTitleCard] = useState(false)
