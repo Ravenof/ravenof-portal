@@ -70,9 +70,11 @@ function clipsFrom(owner: AudioOwner, id: string, trigger: string, locale: Suppo
  * Čempiono gebėjimo balsai (saugomi prie gebėjimo: voiceLines / voiceLinesEn). Groja tik admine PATVIRTINTA kalba
  * (`voiceApproved`): pasirinkta kalba → ji; kitaip kita patvirtinta kalba; nepatvirtinta nieko → tyla.
  */
-export function skillVoiceUrls(lt?: string[] | null, en?: string[] | null, approved?: { lt?: boolean; en?: boolean } | null): string[] {
-  const L = approved?.lt ? (lt ?? []) : []
-  const E = approved?.en ? (en ?? []) : []
+export function skillVoiceUrls(lt?: string[] | null, en?: string[] | null, approved?: { lt?: boolean; en?: boolean } | null, approvedUrls?: string[] | null): string[] {
+  // patvirtinimas – po vieną įrašą (approvedUrls); senas „visa kalba" žymėjimas (approved) dar galioja
+  const ok = (u: string, all?: boolean) => !!all || !!approvedUrls?.includes(u)
+  const L = (lt ?? []).filter((u) => ok(u, approved?.lt))
+  const E = (en ?? []).filter((u) => ok(u, approved?.en))
   const own = voiceLocale() === 'lt' ? L : E
   return own.length ? own : (voiceLocale() === 'lt' ? E : L)
 }

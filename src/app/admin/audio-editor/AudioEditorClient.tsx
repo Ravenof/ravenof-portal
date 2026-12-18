@@ -461,14 +461,19 @@ export function AudioEditorClient() {
       const url = supabase.storage.from('card-audio').getPublicUrl(path).data.publicUrl
       if (cardClip.skill) {
         // gebėjimo įrašas gyvena kortos gameplay JSON: šviežiai nuskaitom, pakeičiam vieną URL, nuimam patvirtinimą
-        type G = { championSkillConfig?: { skills?: { voiceLines?: string[]; voiceLinesEn?: string[]; voiceApproved?: { lt?: boolean; en?: boolean } }[] } }
+        type G = { championSkillConfig?: { skills?: { voiceLines?: string[]; voiceLinesEn?: string[]; voiceApproved?: { lt?: boolean; en?: boolean }; voiceApprovedUrls?: string[] }[] } }
         const { data } = await supabase.from('cards').select('gameplay').eq('id', cardClip.ownerId).maybeSingle()
         const g = ((data as { gameplay?: G } | null)?.gameplay) ?? null
         const sk = g?.championSkillConfig?.skills?.[cardClip.skill.idx]
         const key = cardClip.locale === 'lt' ? 'voiceLines' : 'voiceLinesEn'
         if (!g || !sk || !sk[key]?.[cardClip.skill.n]) throw new Error('Įkelta, bet gebėjimo įrašas kortoje neberastas.')
+        const oldUrl = sk[key]![cardClip.skill.n]
+        // senas „visa kalba" žymėjimas išskleidžiamas į atskirus įrašus; pakeistas įrašas lieka nepatvirtintas
+        const okUrls = new Set<string>([...(sk.voiceApprovedUrls ?? []), ...(sk.voiceApproved?.lt ? sk.voiceLines ?? [] : []), ...(sk.voiceApproved?.en ? sk.voiceLinesEn ?? [] : [])])
+        okUrls.delete(oldUrl)
         sk[key] = sk[key]!.map((u, i) => (i === cardClip.skill!.n ? url : u))
-        sk.voiceApproved = { ...(sk.voiceApproved ?? {}), [cardClip.locale]: false }
+        sk.voiceApprovedUrls = [...okUrls]
+        sk.voiceApproved = {}
         const upd = await supabase.from('cards').update({ gameplay: g }).eq('id', cardClip.ownerId)
         if (upd.error) throw new Error('Įkelta, bet nepavyko pakeisti kortoje: ' + upd.error.message)
       } else {

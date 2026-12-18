@@ -127,6 +127,23 @@ export function packDialogue(idA: string | null | undefined, idB: string | null 
   return d.lines.map(([slug, file]) => `/avatars/v2/${slug}/vo/${lang}/${file}`)
 }
 
+/**
+ * Dialogas su PATVIRTINIMU: tinka tik tas, kurio VISOS eilutės patvirtintos (admin → Avatarų balsai → Dialogai).
+ * Pasirinkta kalba → ji; kitaip kita kalba; nėra patvirtintų → null (skamba įprasti pasisveikinimai, jei patvirtinti).
+ * Eilutės patvirtinimas = avatar_vo_overrides eilutė: avatar_id = kalbančiojo, event = failo vardas be .mp3, variant = 1.
+ */
+export function packDialogueApproved(idA: string | null | undefined, idB: string | null | undefined, locale: string,
+  rows: { avatar_id: string; lang: string; event: string; disabled: boolean; approved?: boolean }[]): string[] | null {
+  if (!idA || !idB) return null
+  const a = avatarSlug(idA), b = avatarSlug(idB), lang = voLang(locale)
+  const ok = (slug: string, file: string, lg: string) => rows.some((r) => r.approved && !r.disabled && r.lang === lg && r.event === file.replace(/\.mp3$/, '') && avatarSlug(r.avatar_id) === slug)
+  for (const lg of [lang, lang === 'lt' ? 'en' : 'lt'] as const) {
+    const opts = VO.dialogs.filter((d) => ((d.a === a && d.b === b) || (d.a === b && d.b === a)) && d.langs.includes(lg) && d.lines.every(([slug, file]) => ok(slug, file, lg)))
+    if (opts.length) { const d = opts[Math.floor(Math.random() * opts.length)]; return d.lines.map(([slug, file]) => `/avatars/v2/${slug}/vo/${lg}/${file}`) }
+  }
+  return null
+}
+
 // ── Emocijų ratas ir frazės kaspinas (823) ───────────────────────────────────
 // 5 vardinės emocijos: avataras pats „atlieka" – veidas, jo frazė (kaspinas), efektas, balsas.
 // Frazės (emocijos + laikmačio replikos) – avatarSayLines.json (generuoja tools/gen-avatar-vo-manifest.py).

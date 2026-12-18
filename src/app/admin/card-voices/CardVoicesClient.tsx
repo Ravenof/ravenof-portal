@@ -16,8 +16,8 @@ type CardRow = { id: string; card_number: string | null; name: string; image_url
 type Clip = { id: string; owner_id: string; locale: Lang; url: string; transcript: string | null; approved: boolean; sort_order: number }
 type St = 'none' | 'review' | 'ok'
 /** Čempiono gebėjimo balsai (cards.gameplay.championSkillConfig.skills[i]). */
-type Skill = { idx: number; name: string; lt: string[]; en: string[]; ap: { lt?: boolean; en?: boolean } }
-type RawSkill = { name?: string; voiceLines?: string[]; voiceLinesEn?: string[]; voiceApproved?: { lt?: boolean; en?: boolean } }
+type Skill = { idx: number; name: string; lt: string[]; en: string[]; ok: string[] }
+type RawSkill = { name?: string; voiceLines?: string[]; voiceLinesEn?: string[]; voiceApproved?: { lt?: boolean; en?: boolean }; voiceApprovedUrls?: string[] }
 type RawGameplay = { championSkillConfig?: { skills?: RawSkill[] } } & Record<string, unknown>
 type Filter = 'all' | 'review' | 'none' | 'ok' | 'partial'
 
@@ -177,8 +177,10 @@ export function CardVoicesClient() {
     setClips((cs) => [...cs, { ...(ins.data as unknown as Clip), approved: false }])
   }
 
-  // Čempiono gebėjimų balsai – užkraunam atidarius čempiono kortą
-  const readSkills = (g: RawGameplay | null): Skill[] => (g?.championSkillConfig?.skills ?? []).map((sk, idx) => ({ idx, name: sk.name || `Gebėjimas ${idx + 1}`, lt: sk.voiceLines ?? [], en: sk.voiceLinesEn ?? [], ap: sk.voiceApproved ?? {} }))
+  // Čempiono gebėjimų balsai – užkraunam atidarius čempiono kortą. Tvirtinama PO VIENĄ įrašą (voiceApprovedUrls);
+  // senas „visa kalba" žymėjimas (voiceApproved) išskleidžiamas į atskirus įrašus.
+  const approvedOf = (sk: RawSkill): string[] => Array.from(new Set([...(sk.voiceApprovedUrls ?? []), ...(sk.voiceApproved?.lt ? sk.voiceLines ?? [] : []), ...(sk.voiceApproved?.en ? sk.voiceLinesEn ?? [] : [])]))
+  const readSkills = (g: RawGameplay | null): Skill[] => (g?.championSkillConfig?.skills ?? []).map((sk, idx) => ({ idx, name: sk.name || `Gebėjimas ${idx + 1}`, lt: sk.voiceLines ?? [], en: sk.voiceLinesEn ?? [], ok: approvedOf(sk) }))
   useEffect(() => {
     setSkills(null)
     if (!open?.is_champion) return
@@ -189,7 +191,7 @@ export function CardVoicesClient() {
     return () => { alive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open?.id])
-  const setSkillApproved = async (cardId: string, idx: number, lang: Lang, approved: boolean) => {
+  const setSkillApproved = async (cardId: string, idx: number, url: string, approved: boolean) => {
     setBusy(true); setErr('')
     const supabase = createClient()
     // šviežias skaitymas: keičiam tik vieną lauką, kad neperrašytume kitų kortos pakeitimų
@@ -197,10 +199,30 @@ export function CardVoicesClient() {
     const g = ((data as { gameplay?: RawGameplay } | null)?.gameplay) ?? null
     const list = g?.championSkillConfig?.skills
     if (error || !g || !list?.[idx]) { setBusy(false); setErr('Nepavyko nuskaityti kortos gebėjimų.'); return }
-    list[idx] = { ...list[idx], voiceApproved: { ...(list[idx].voiceApproved ?? {}), [lang]: approved } }
+    const cur = approvedOf(list[idx]).filter((u) => u !== url)
+    list[idx] = { ...list[idx], voiceApprovedUrls: approved ? [...cur, url] : cur, voiceApproved: {} }
     const up = await supabase.from('cards').update({ gameplay: g }).eq('id', cardId)
     setBusy(false)
     if (up.error) { setErr('Nepavyko išsaugoti: ' + up.error.message); return }
+    setSkills(readSkills(g))
+  }
+  // Netinkamo gebėjimo įrašo trynimas: išimamas iš kortos (ir iš patvirtintų), failas pašalinamas iš saugyklos
+  const removeSkillClip = async (cardId: string, idx: number, lang: Lang, url: string) => {
+    if (!window.confirm('Ištrinti šį gebėjimo įrašą iš kortos? Failas saugykloje taip pat bus pašalintas.')) return
+    setBusy(true); setErr('')
+    if (playing === url) stop()
+    const supabase = createClient()
+    const { data, error } = await supabase.from('cards').select('gameplay').eq('id', cardId).maybeSingle()
+    const g = ((data as { gameplay?: RawGameplay } | null)?.gameplay) ?? null
+    const list = g?.championSkillConfig?.skills
+    if (error || !g || !list?.[idx]) { setBusy(false); setErr('Nepavyko nuskaityti kortos gebėjimų.'); return }
+    const key = lang === 'lt' ? 'voiceLines' : 'voiceLinesEn'
+    const ok = approvedOf(list[idx]).filter((u) => u !== url)
+    list[idx] = { ...list[idx], [key]: (list[idx][key] ?? []).filter((u) => u !== url), voiceApprovedUrls: ok, voiceApproved: {} }
+    const up = await supabase.from('cards').update({ gameplay: g }).eq('id', cardId)
+    if (!up.error) { const m = /\/card-audio\/(.+)$/.exec(url.split('?')[0]); if (m) await supabase.storage.from('card-audio').remove([decodeURIComponent(m[1])]) }
+    setBusy(false)
+    if (up.error) { setErr('Nepavyko ištrinti: ' + up.error.message); return }
     setSkills(readSkills(g))
   }
   const playUrl = (url: string) => play({ id: url, url } as Clip)
@@ -335,20 +357,24 @@ export function CardVoicesClient() {
                           <span style={{ fontSize: 13, fontWeight: 600 }}>{k.idx + 1}. {k.name}</span>
                           {LANGS.map((lang) => {
                             const urls = lang === 'lt' ? k.lt : k.en
-                            const ok = !!k.ap[lang]
+                            const nOk = urls.filter((u) => k.ok.includes(u)).length
                             return (
-                              <div key={lang} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                                {chip(lang, urls.length === 0 ? 'none' : ok ? 'ok' : 'review')}
-                                {urls.map((u, n) => (
-                                  <span key={u} style={{ display: 'inline-flex', gap: 6 }}>
-                                    <button type="button" style={btn(playing === u ? 'gold' : 'plain')} onClick={() => playUrl(u)}>{playing === u ? '■' : '▶'} {urls.length > 1 ? n + 1 : 'Klausyti'}</button>
-                                    <Link href={`/admin/audio-editor?skill=${open.id}:${k.idx}:${lang}:${n}`} style={{ ...btn(), display: 'inline-flex', alignItems: 'center' }}>Redaguoti</Link>
-                                  </span>
-                                ))}
-                                <span style={{ flex: 1 }} />
-                                {urls.length > 0 && (ok
-                                  ? <button type="button" style={btn('green', busy)} disabled={busy} onClick={() => void setSkillApproved(open.id, k.idx, lang, false)}>✓ Patvirtinta</button>
-                                  : <button type="button" style={btn('gold', busy)} disabled={busy} onClick={() => void setSkillApproved(open.id, k.idx, lang, true)}>Patvirtinti</button>)}
+                              <div key={lang} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                                <div>{chip(lang, urls.length === 0 ? 'none' : nOk > 0 ? 'ok' : 'review')}{urls.length > 1 && <span style={{ marginLeft: 8, fontSize: 12, color: 'var(--text-secondary)' }}>patvirtinta {nOk} iš {urls.length}</span>}</div>
+                                {urls.map((u, n) => {
+                                  const ok = k.ok.includes(u)
+                                  return (
+                                    <div key={u} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: 6, borderRadius: 8, background: ok ? 'rgba(78,201,138,0.07)' : 'transparent' }}>
+                                      <button type="button" style={{ ...btn(playing === u ? 'gold' : 'plain'), minWidth: 64 }} onClick={() => playUrl(u)}>{playing === u ? '■' : '▶'} {n + 1}</button>
+                                      <Link href={`/admin/audio-editor?skill=${open.id}:${k.idx}:${lang}:${n}`} style={{ ...btn(), display: 'inline-flex', alignItems: 'center' }}>Redaguoti</Link>
+                                      <span style={{ flex: 1 }} />
+                                      {ok
+                                        ? <button type="button" style={btn('green', busy)} disabled={busy} onClick={() => void setSkillApproved(open.id, k.idx, u, false)}>✓ Patvirtinta</button>
+                                        : <button type="button" style={btn('gold', busy)} disabled={busy} onClick={() => void setSkillApproved(open.id, k.idx, u, true)}>Patvirtinti</button>}
+                                      <button type="button" style={btn('red', busy)} disabled={busy} onClick={() => void removeSkillClip(open.id, k.idx, lang, u)}>Ištrinti</button>
+                                    </div>
+                                  )
+                                })}
                               </div>
                             )
                           })}
