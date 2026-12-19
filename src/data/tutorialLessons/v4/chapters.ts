@@ -174,7 +174,8 @@ const C1_STEPS: LessonStep[] = [
   // ── ŽMK ──
   { id: 'c1-zmk', dialogue: [K('c1-09')], ...show(anchor('zmk'), tr('ŽMK', 'DMD')), zoomLevel: 2.2, complete: { on: 'next' } },
   { id: 'c1-zmk-attack', objective: tr('Pulk Hokieg’u likusį plėšiką', 'Attack the remaining raider with Hokieg’as'),
-    apply: { zmkNextYou: ['+1'], goldYou: 300 },
+    // saugiklis: jei mainų žingsnis praleistas, Pasišaipymo plėšikas negali likti lauke (blokuotų ataką)
+    apply: { zmkNextYou: ['+1'], goldYou: 300, removeBoardAi: [DRAK] },
     dialogue: [K('c1-10')], ...drag(mine(HOK), foe(LUTIS)),
     allow: [{ kind: 'attack-unit', cardName: HOK, targetName: LUTIS }],
     wrongHint: tr('Tempk Hokieg’ą ant plėšiko.', 'Drag Hokieg’as onto the raider.'),
@@ -561,7 +562,9 @@ const chapter6: LessonSeed = {
 // 7 SKYRIUS — FINALAS: VARNGRADO VARTAI (tikra kova savo starter kalade)
 // ════════════════════════════════════════════════════════════════════════════
 const C7_STEPS: LessonStep[] = [
-  { id: 'c7-intro', dialogue: [N('c7-n1'), N('c7-n2'), K('c7-01'), K('c7-02'), OGL('c7-e1')], complete: { on: 'next' } },
+  // Po įžangos (skrynia atplėšta) žaidėjas MOKYMŲ VIDUJE pasirenka kaladę; tada ragana pasitinka jo „popierinį pulką".
+  { id: 'c7-intro', dialogue: [N('c7-n1'), N('c7-n2'), K('c7-01'), K('c7-02')], complete: { on: 'next' } },
+  { id: 'c7-foe', dialogue: [OGL('c7-e1')], complete: { on: 'next' } },
   { id: 'c7-coin', dialogue: [K('c7-03')], highlight: [anchor('coin')], complete: { on: 'next' } },
   { id: 'c7-mulligan', objective: tr('Pakeisk brangias pradines kortas arba pasilik visas', 'Swap costly opening cards or keep them all'),
     dialogue: [K('c7-04'), K('c7-05')], allow: [{ kind: 'mulligan' }],

@@ -104,11 +104,13 @@ export default function DigitalLayout({ children }: { children: React.ReactNode 
   // (pvz. po kovos, grįžus iš kitos kortelės ar po Esc). Electron/Capacitor turi savo pilną ekraną.
   useEffect(() => {
     if (!isWebClient() || !canFullscreen()) return
-    const onGesture = () => { if (!isFullscreen()) void enterFullscreen() }
-    window.addEventListener('pointerdown', onGesture, true)
+    // Pilno ekrano nėra → įjungiam (kartu užrakina gulsčiai); yra, bet telefonas stačias → tik užrakinam gulsčiai
+    const onGesture = () => { if (!isFullscreen()) void enterFullscreen(); else if (isPortraitNow()) void lockLandscape() }
+    // pointerUP: Android Chrome lietimą laiko vartotojo gestu tik atleidus pirštą (pointerdown netinka)
+    window.addEventListener('pointerup', onGesture, true)
     window.addEventListener('keydown', onGesture, true)
     return () => {
-      window.removeEventListener('pointerdown', onGesture, true)
+      window.removeEventListener('pointerup', onGesture, true)
       window.removeEventListener('keydown', onGesture, true)
     }
   }, [])

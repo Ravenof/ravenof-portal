@@ -1835,12 +1835,12 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
     reqFs()
     // jei auto fullscreen neleido (reikia gesto) – pirmas palietimas įjungs
     const onFirstTap = () => { reqFs(); reqWake() }
-    window.addEventListener('pointerdown', onFirstTap, { once: true })
+    window.addEventListener('pointerup', onFirstTap, { once: true, capture: true })  // pointerUP – lietimas gestu laikomas tik atleidus
     const onVis = () => { if (document.visibilityState === 'visible' && !dead) reqWake() }
     document.addEventListener('visibilitychange', onVis)
     return () => {
       dead = true
-      window.removeEventListener('pointerdown', onFirstTap)
+      window.removeEventListener('pointerup', onFirstTap, true)
       document.removeEventListener('visibilitychange', onVis)
       try { wakeLock?.release?.() } catch { /* */ }
       // Pilno ekrano NEišjungiam: po kovos žaidėjas lieka žaidime (meniu), o išėjus iš

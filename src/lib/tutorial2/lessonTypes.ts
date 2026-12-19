@@ -129,6 +129,10 @@ export interface StepMutation {
   /** Nuvalyti lentą prieš demonstraciją. */
   clearBoardYou?: boolean
   clearBoardAi?: boolean
+  /** (897) Nuimti konkrečius padarus nuo lentos (į kapinyną) pagal vardą. Saugiklis, kai
+   *  ankstesnis žingsnis buvo praleistas („Įstrigo? Tęsti") ir laukiama būsena neatsirado. */
+  removeBoardYou?: string[]
+  removeBoardAi?: string[]
   /** Uždėti būseną/raktažodį ant padaro (demonstracijoms). */
   setStatus?: { side: 'you' | 'ai'; cardName: string; status: 'frozen' | 'burning' | 'poisoned' | 'stunned' | 'silenced' | 'blessed' | 'shield' | 'stealth' | 'taunt' | 'sprint' }[]
   /** Prakeiksmų šoninė kaladė (L7): kortų vardai. */

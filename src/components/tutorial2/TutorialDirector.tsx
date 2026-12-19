@@ -40,6 +40,7 @@ import { useT, useLocale } from '@/lib/i18n/react'
 import { V4_RETRY, V4_LEAVE } from '@/data/tutorialLessons/v4'
 import { tutorialLessonSeeds } from '@/data/tutorialLessons/lessonSeeds'
 import type { StarterDeck } from '@/lib/starterDecks'
+import { StarterDeckOnboarding } from '@/components/digital/onboarding/StarterDeckOnboarding'
 
 /** Finalo priešininkas: Demonų orda; jei žaidėjas pats žaidžia demonais – Mirties maršas. */
 const FINALE_FOE_FACTION = 9
@@ -63,7 +64,7 @@ const STUCK_MS = 15000
 /** Kaip dažnai perkraunam užbaigimo sąlygą be naujų įvykių (enemyTurnDone ir pan.). */
 const RECHECK_MS = 1200
 
-export function TutorialDirector({ lesson, onExit, starters }: { lesson: LessonRow; onExit: (completed: boolean) => void; starters?: StarterDeck[] | null }) {
+export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { lesson: LessonRow; onExit: (completed: boolean) => void; starters?: StarterDeck[] | null; onDeckClaimed?: () => Promise<void> }) {
   const t = useT()
   const locale = useLocale()
   const [pool, setPool] = useState<CardPool | null>(null)
@@ -183,9 +184,13 @@ export function TutorialDirector({ lesson, onExit, starters }: { lesson: LessonR
     advanceDialogue()
   }, [advanceDialogue])
 
+  // V4 finalas be kaladės: įžanga (skrynia atplėšiama) → kaladės pasirinkimas MOKYMŲ VIDUJE → kova.
+  const needsDeck = !!cfg.ownDeck && !!starters?.length && !starters.some((d) => d.claimed && d.deckId)
+  const deckGate = needsDeck && stepIdx >= 1
+
   // Balso grojimas kiekvienai dialogo eilutei + auto-advance jai pasibaigus.
   useEffect(() => {
-    if (phase !== 'play') return
+    if (phase !== 'play' || deckGate) return
     const s = steps[stepIdx]
     const d: Dialogue | undefined = s?.dialogue?.[dialogueIdx]
     if (!d) { setVoicePlaying(false); return }
@@ -203,7 +208,7 @@ export function TutorialDirector({ lesson, onExit, starters }: { lesson: LessonR
     })()
     return () => { window.clearTimeout(timer) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stepIdx, dialogueIdx, phase])
+  }, [stepIdx, dialogueIdx, phase, deckGate])
 
   // ── žingsnio `apply` mutacijos ──
   const runMutation = useCallback((m: StepMutation) => {
@@ -224,6 +229,18 @@ export function TutorialDirector({ lesson, onExit, starters }: { lesson: LessonR
       if (typeof m.goldAi === 'number') g.ai.gold = m.goldAi
       if (m.clearBoardYou) g.you.units = [null, null, null, null, null]
       if (m.clearBoardAi) g.ai.units = [null, null, null, null, null]
+      const remove = (side: Side, names: string[]) => {
+        const ps = P(g, side)
+        for (const nm of names) {
+          const i = ps.units.findIndex((u) => u?.card.name === nm)
+          if (i < 0) continue
+          const u = ps.units[i]!
+          ps.discard.push(u.card)
+          ps.units[i] = null
+        }
+      }
+      if (m.removeBoardYou?.length) remove('you', m.removeBoardYou)
+      if (m.removeBoardAi?.length) remove('ai', m.removeBoardAi)
       if (m.addHandYou?.length) g.you.hand = [...g.you.hand, ...p.cards(m.addHandYou, 'mh')]
       const place = (side: Side, names: string[]) => {
         const ps = P(g, side)
@@ -347,6 +364,30 @@ export function TutorialDirector({ lesson, onExit, starters }: { lesson: LessonR
       if (eventHitStep.current === stepIdxRef.current && !hasPendingPick(g)) { eventHitStep.current = -1; advanceStep() }
     }
   }, [steps, advanceStep])
+
+  // (897) „Įstrigo? Tęsti" anksčiau tik peršokdavo žingsnį – lauke likdavo tai, ką žingsnis
+  // turėjo pašalinti (pvz. Pasišaipymo plėšikas), ir kitas priverstinis žingsnis tapdavo
+  // neįmanomas. Dabar praleidžiant pritaikom laukiamą rezultatą: priverstinės atakos
+  // taikinys krenta, priverstinai žaidžiamas padaras atsiduria lauke.
+  const applySkipOutcome = useCallback(() => {
+    const s = steps[stepIdxRef.current]
+    const allow = s?.allow ?? []
+    if (allow.length !== 1) return
+    const a = allow[0]
+    if (a.kind === 'attack-unit' && a.targetName) runMutation({ removeBoardAi: [a.targetName] })
+    else if (a.kind === 'play-unit' && a.cardName) {
+      const g = gameRef.current
+      const inHand = g?.you.hand.some((c) => c.name === a.cardName)
+      const onBoard = g?.you.units.some((u) => u?.card.name === a.cardName)
+      if (inHand && !onBoard) {
+        apiRef.current?.mutate((gg) => {
+          const i = gg.you.hand.findIndex((c) => c.name === a.cardName)
+          if (i >= 0) gg.you.hand.splice(i, 1)
+        })
+        runMutation({ addBoardYou: [a.cardName] })
+      }
+    }
+  }, [steps, runMutation])
 
   // ── Anti-deadlock (QA 2026-08-18) ──
   // checkComplete kviečiamas TIK atėjus naujiems žaidimo įvykiams. Jei sąlyga
@@ -529,12 +570,12 @@ export function TutorialDirector({ lesson, onExit, starters }: { lesson: LessonR
   const [titleCard, setTitleCard] = useState(false)
   const leftIntro = useRef(false)
   useEffect(() => {
-    if (!introSpec || phase !== 'play' || stepIdx !== 1 || leftIntro.current) return
+    if (!introSpec || phase !== 'play' || stepIdx !== 1 || deckGate || leftIntro.current) return
     leftIntro.current = true
     setTitleCard(true)
     const tm = window.setTimeout(() => setTitleCard(false), 3400)
     return () => window.clearTimeout(tm)
-  }, [introSpec, phase, stepIdx])
+  }, [introSpec, phase, stepIdx, deckGate])
 
   // ── overlay data ──
   const pointerFine = useMemo(() => isPointerFine(), [])
@@ -600,8 +641,12 @@ export function TutorialDirector({ lesson, onExit, starters }: { lesson: LessonR
 
   return (
     <>
-      <TutorialGame key={attempt} deckId={ownDeckId ?? DEMO_DECK_ID} opponentStarterId={foeStarter?.id ?? null} opponentFaction={foeStarter?.factionId ?? null} opponentName={foeStarter ? 'Zel’ira' : undefined}
-        deckName={lessonText(lesson.title, locale, false)} onClose={() => { stopTutorialVoice(); onExit(false) }} tutorial={hooks} />
+      {needsDeck ? <div aria-hidden style={{ position: 'fixed', inset: 0, zIndex: 200, background: '#06040b' }} /> : <TutorialGame key={`${attempt}-${ownDeckId ?? 'demo'}`} deckId={ownDeckId ?? DEMO_DECK_ID} opponentStarterId={foeStarter?.id ?? null} opponentFaction={foeStarter?.factionId ?? null} opponentName={foeStarter ? 'Zel’ira' : undefined}
+        deckName={lessonText(lesson.title, locale, false)} onClose={() => { stopTutorialVoice(); onExit(false) }} tutorial={hooks} />}
+      {phase === 'play' && deckGate && typeof document !== 'undefined' && createPortal(
+        <div style={{ position: 'fixed', inset: 0, zIndex: 330 }}>
+          <StarterDeckOnboarding embedded={{ onClaimed: async () => { await onDeckClaimed?.() } }} />
+        </div>, document.body)}
       {phase === 'lost' && typeof document !== 'undefined' && createPortal(
         <div className="ravenof-body" role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, zIndex: 360, display: 'grid', placeItems: 'center', padding: 16, background: 'rgba(4,3,7,0.9)' }}>
           <div className="combat-plate" style={{ width: 'min(520px, 94vw)', padding: '18px 20px', textAlign: 'center' }}>
@@ -616,7 +661,7 @@ export function TutorialDirector({ lesson, onExit, starters }: { lesson: LessonR
             </div>
           </div>
         </div>, document.body)}
-      {phase === 'play' && (
+      {phase === 'play' && !deckGate && (
         <TutorialOverlay
           labels={{
             objective: t('onboarding.tutorial.objectiveLabel'),
@@ -643,7 +688,7 @@ export function TutorialDirector({ lesson, onExit, starters }: { lesson: LessonR
           total={steps.length}
           showNext={!!curDialogue}
           voicePlaying={voicePlaying}
-          onForceNext={stuck ? () => { setStuck(false); advanceStep() } : null}
+          onForceNext={stuck ? () => { setStuck(false); applySkipOutcome(); advanceStep() } : null}
           onNext={onNext}
           onSkipLesson={() => { stopTutorialVoice(); analytics.current?.lessonSkip(); onExit(false) }}
           onExit={() => { stopTutorialVoice(); onExit(false) }}
