@@ -14,9 +14,9 @@
 import type { LessonSeed, Dialogue, LessonStep, HighlightTarget } from '@/lib/tutorial2/lessonTypes'
 import { LINES, tr, type V4LineId } from './lines'
 
-const KORVAS = tr('Senasis Korvas', 'Old Korvas')
+const KORVAS = tr('Senasis Vilgaudas', 'Old Vilgaudas')
 
-/** Korvo replika. */
+/** Vilgaudo replika. */
 const K = (id: V4LineId): Dialogue => ({ id, speaker: 'guide', name: KORVAS, text: LINES[id].lt })
 /** Pasakotojo eilutė (skyriaus įžangos komikso metu). */
 const NARR = tr('Naktis prieš Varngradą', 'The Night Road')
@@ -112,7 +112,7 @@ const chapter0: LessonSeed = {
   seedKey: 'tut-v4-c0', slug: 'v4-prologas-lauzas', sortOrder: -20,
   title: tr('Prologas. Laužas', 'Prologue. The Campfire'),
   subtitle: tr('Auksas, pirmas karys, pirma pergalė', 'Gold, your first fighter, your first victory'),
-  description: tr('Naktį stovyklą užpuola goblinų žvalgai. Korvas moko vadovauti greičiau, nei planavo.', 'Goblin scouts raid the camp at night. Korvas teaches you to command sooner than he planned.'),
+  description: tr('Naktį stovyklą užpuola goblinų žvalgai. Vilgaudas moko vadovauti greičiau, nei planavo.', 'Goblin scouts raid the camp at night. Vilgaudas teaches you to command sooner than he planned.'),
   icon: '🔥', estMinutes: 3, status: 'active',
   reward: { exp: 60, gold: 200, badge: 'tutorial-1' },
   config: {
