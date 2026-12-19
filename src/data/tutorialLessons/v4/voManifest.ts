@@ -8,13 +8,16 @@
 /** Priešai: Urgok’as (Prologas), Mara Juodbangė (1 sk.). */
 const ENEMIES = ['c0-e1', 'c0-e2', 'c0-e3', 'c0-e4', 'c0-e5', 'c1-e1', 'c1-e2', 'c1-e3', 'c1-e4', 'c1-e5', 'c1-e6']
 
+/** Kol kas tik EN įrašas (LT žaidėjas girdi EN, kol nėra LT): Bruzga (5 sk.). */
+const EN_ONLY = ['c5-e1', 'c5-e2', 'c5-e3', 'c5-e4', 'c5-e5']
+
 export const V4_VO_VER = 1
 
 const NARRATOR = ['c0-n1', 'c0-n2', 'c1-n1', 'c1-n2', 'c2-n1', 'c2-n2', 'c3-n1', 'c3-n2', 'c4-n1', 'c4-n2', 'c5-n1', 'c5-n2', 'c6-n1', 'c6-n2', 'c7-n1', 'c7-n2']
 
 export const V4_VO: Record<'lt' | 'en', ReadonlySet<string>> = {
   lt: new Set<string>([...NARRATOR, ...ENEMIES]),
-  en: new Set<string>([...NARRATOR, ...ENEMIES]),
+  en: new Set<string>([...NARRATOR, ...ENEMIES, ...EN_ONLY]),
 }
 
 /** Balso ID direktoriui: `v4:<eilutė>:<kalba>` arba undefined, jei įrašo dar nėra. */
