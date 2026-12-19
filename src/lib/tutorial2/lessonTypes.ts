@@ -13,7 +13,7 @@ export type TutorialAnchor =
   | 'discard-you' | 'discard-ai' | 'units-you' | 'units-ai'
   | 'zmk' | 'curses-you' | 'artifacts-you' | 'reactions-you' | 'field'
   | 'end-turn' | 'discard-gold' | 'enemy-area' | 'champion-you' | 'champion-ai' | 'board'
-  | 'coin' | 'pick-scene'
+  | 'coin' | 'pick-scene' | 'artifacts-ai'
 
 /** A thing on screen the director can target for highlight / arrow / zoom. */
 export type HighlightTarget =
@@ -69,7 +69,7 @@ export interface AllowedAction {
 export type CompletionTrigger =
   | { on: 'next' }                                            // player taps "Toliau"
   | { on: 'auto'; delayMs?: number }                          // auto-advance
-  | { on: 'event'; eventType: string; side?: 'you' | 'ai'; cardName?: string; count?: number }
+  | { on: 'event'; eventType: string; side?: 'you' | 'ai'; cardName?: string; count?: number; /** Palaukti prieš kitą žingsnį (ms) – kad matytųsi efekto animacija. */ afterMs?: number }
   | { on: 'enemyTurnDone' }                                   // after scripted enemy turn
   | { on: 'win' }                                             // enemy champion/HP at 0
   | { on: 'inspect'; cardName?: string }                      // V3: žaidėjas palaikė pirštą ant kortos (hold-to-view)
@@ -183,6 +183,8 @@ export interface LessonStep {
    * Peržiūros metu vedimo akcentai (žiedai/rodyklė) automatiškai slepiami.
    */
   showCard?: string
+  /** Įžengus į žingsnį: ši korta atskrenda nuo priešo avataro į žaidėjo kaladę (pvz. įmaišytas prakeiksmas). Tik vizualas. */
+  flyToDeck?: string
   /** Whitelisted actions; everything else is blocked (no failing the lesson). */
   allow?: AllowedAction[]
   /** Scripted enemy actions to run when this step hands the turn to the enemy. */

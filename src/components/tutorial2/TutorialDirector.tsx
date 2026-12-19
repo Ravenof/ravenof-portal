@@ -21,7 +21,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { lessonText, isPointerFine } from '@/lib/tutorial2/deskText'
 import { createPortal } from 'react-dom'
 import { TutorialGame, DEMO_DECK_ID, type TutorialHooks, type TutorialGameApi } from '@/components/tutorial/TutorialGame'
-import { applyNetAction, beginTurn, endTurn, recomputeAuras, P, PERMANENT, type GameState, type GameEvent, type NetAction, type TargetRef, type Side, type BoardArtifact, type TutCard, type TutStatus } from '@/lib/tutorial/engine'
+import { applyNetAction, beginTurn, endTurn, recomputeAuras, canUnitAttack, effectiveCost, P, PERMANENT, type GameState, type GameEvent, type NetAction, type TargetRef, type Side, type BoardArtifact, type TutCard, type TutStatus } from '@/lib/tutorial/engine'
 import { CardPool } from '@/lib/tutorial2/cardPool'
 import { aiNextAction } from '@/lib/tutorial/ai'
 import { TutorialAnalytics } from '@/lib/tutorial2/analytics'
@@ -36,6 +36,9 @@ import { CelebrationStyles, CelebrationFx, CelebrationTiles, celebrationCtaDelay
 import type { GrantedReward } from '@/lib/progression/types'
 import { WRONG_VOICE_IDS, GOOD_VOICE_IDS } from '@/data/tutorialLessons/systemVoice'
 import { v4VoiceId } from '@/data/tutorialLessons/v4/voManifest'
+import { tr } from '@/data/tutorialLessons/v4/lines'
+import { cineBusyLeft } from '@/lib/game/cineBusy'
+import { flyCardToDeck } from '@/lib/tutorial2/flyCard'
 import { useT, useLocale } from '@/lib/i18n/react'
 import { V4_RETRY, V4_LEAVE } from '@/data/tutorialLessons/v4'
 import { tutorialLessonSeeds } from '@/data/tutorialLessons/lessonSeeds'
@@ -56,6 +59,11 @@ const ANCHOR_TUT: Record<string, string> = {
 
 /** Pauzė po balso, kol pereinam prie kitos eilutės (kad kvėptų). */
 const AFTER_VOICE_MS = 520
+/** Pauzė po atlikto veiksmo prieš kitą žingsnį (žr. checkComplete). */
+const EVENT_PAUSE_MS = 1400
+/** Kai laisvos kovos ėjime nebėra kuo pulti / ką žaisti – tikslas ir žiedas pereina ant „Baigti ėjimą". */
+const IDLE_OBJ = tr('Šį ėjimą niekas nebegali pulti – užbaik ėjimą', 'No one can attack this turn – end your turn')
+const IDLE_SEL = '[data-tut="end-turn"]'
 const WRONG_VOICES = WRONG_VOICE_IDS
 /** Muzikos garsumo daugiklis visai pamokai (pasakotojas > muzika). */
 const LESSON_MUSIC_SCALE = 0.45
@@ -83,6 +91,12 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
   const [voicePlaying, setVoicePlaying] = useState(false)
   const [stuck, setStuck] = useState(false)
   const [selTick, setSelTick] = useState(0)
+  /** Laisvos kovos žingsnis, o šį ėjimą nebėra kuo pulti ir nėra ką sužaisti → vedam prie „Baigti ėjimą". */
+  const [idleTurn, setIdleTurn] = useState(false)
+  /** Atviras kortų pasirinkimo langas (iškvietimas, šūksnio taikinys ir pan.) – tada jokių žiedų / rodyklių. */
+  const [pickOpen, setPickOpen] = useState(false)
+  /** Rodomas komikso intarpas – jokių rėmelių / rodyklių ant jo. */
+  const [cineHide, setCineHide] = useState(false)
 
   const stepIdxRef = useRef(0)
   const dialogueActiveRef = useRef(true)
@@ -286,6 +300,18 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
     runMutation(s.apply)
   }, [stepIdx, steps, phase, runMutation])
 
+  // ── `flyToDeck`: korta matomai atskrenda nuo priešo į žaidėjo kaladę (prakeiksmo įmaišymas) ──
+  const flownStep = useRef<string | null>(null)
+  useEffect(() => {
+    if (phase !== 'play') return
+    const s = steps[stepIdx]
+    if (!s?.flyToDeck || flownStep.current === `${attempt}:${s.id}`) return
+    flownStep.current = `${attempt}:${s.id}`
+    const img = pool?.card(s.flyToDeck, 'fly')?.image ?? null
+    const tm = window.setTimeout(() => { void flyCardToDeck(img, ['[data-tut="hp-ai"]', '[data-tut="ai-area"]'], ['[data-pile="deck-you"]', '[data-tut="deck"]']) }, 350)
+    return () => window.clearTimeout(tm)
+  }, [stepIdx, steps, phase, pool, attempt])
+
   // ── `showCard`: kalbant apie kortą ji rodoma detalioje peržiūroje ──
   useEffect(() => {
     if (phase !== 'play') return
@@ -347,6 +373,7 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
 
   // ── completion matcher ──
   const eventHitStep = useRef(-1)
+  const delayedAdvance = useRef(-1)
   const checkComplete = useCallback((fresh: GameEvent[], g: GameState) => {
     const s = steps[stepIdxRef.current]; if (!s || dialogueActiveRef.current) return
     const c = s.complete
@@ -361,7 +388,22 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
       // Kol atviras žaidėjo pasirinkimas (Kovos šūksnio taikiniai, iškvietimas iš kapinyno ir pan.),
       // į kitą žingsnį neinam – kitaip mokytojas jau aiškina kitą dalyką, o ekrane dar pasirinkimo langas.
       if (hit) eventHitStep.current = stepIdxRef.current
-      if (eventHitStep.current === stepIdxRef.current && !hasPendingPick(g)) { eventHitStep.current = -1; advanceStep() }
+      if (eventHitStep.current === stepIdxRef.current && !hasPendingPick(g)) {
+        eventHitStep.current = -1
+        // Numatyta pauzė po KIEKVIENO veiksmo (1,4 s): naujokas turi spėti pamatyti, kas įvyko,
+        // kol mokytojas pradeda kalbėti apie kitą dalyką. Žingsnis gali nurodyti ilgesnę (afterMs).
+        // Jei rodomas komikso intarpas (legendinis iškvietimas / gebėjimas) – laukiam, kol jis baigsis.
+        const cine = cineBusyLeft()
+        const wait = Math.max(c.afterMs ?? EVENT_PAUSE_MS, cine > 0 ? cine + 700 : 0)
+        if (cine > 0) { setCineHide(true); window.setTimeout(() => setCineHide(false), cine + 300) }
+        if (wait > 0) {
+          // Efektas (pvz. Tornadas) turi suvaidinti iki galo – tik tada kalba mokytojas / iššoka kortos peržiūra.
+          const at = stepIdxRef.current
+          if (delayedAdvance.current === at) return
+          delayedAdvance.current = at
+          window.setTimeout(() => { if (stepIdxRef.current === at) advanceStep(); delayedAdvance.current = -1 }, wait)
+        } else advanceStep()
+      }
     }
   }, [steps, advanceStep])
 
@@ -545,6 +587,14 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
       // V4 finalas: tikrą kovą galima pralaimėti – rodom Korvo repliką ir „Dar kartą"
       if (g.winner === 'ai' && cfg.ownDeck) { stopTutorialVoice(); setPhase('lost'); return }
       checkComplete(fresh, g)
+      setPickOpen(hasPendingPick(g))
+      {
+        const cs = steps[stepIdxRef.current]
+        const me = P(g, 'you')
+        setIdleTurn(cs?.complete.on === 'win' && g.active === 'you' && !g.winner && !hasPendingPick(g)
+          && !me.units.some((u) => !!u && canUnitAttack(g, 'you', u).ok)
+          && !me.hand.some((c) => me.gold >= effectiveCost(g, 'you', c)))
+      }
     },
   }), [applySetup, steps, matchAction, runScripted, checkComplete, onInspect, onInspectEnd, cfg.matchStartFlow, cfg.enemyAi, cfg.enemyAvatar, t, locale])
 
@@ -564,7 +614,7 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
   const introSpec = useMemo<{ panels: [string, string, string]; rgb: string } | null>(() => {
     const m = /^tut-v4-c(\d)$/.exec(lesson.seed_key ?? '')
     if (!m) return null
-    return { panels: [`/tutorial/v4/c${m[1]}-a.webp?v=2`, `/tutorial/v4/c${m[1]}-b.webp?v=2`, `/tutorial/v4/c${m[1]}-c.webp?v=2`], rgb: INTRO_RGB[Number(m[1])] ?? INTRO_RGB[0] }
+    return { panels: [`/tutorial/v4/c${m[1]}-a.webp?v=${m[1] === '2' ? 3 : 2}`, `/tutorial/v4/c${m[1]}-b.webp?v=2`, `/tutorial/v4/c${m[1]}-c.webp?v=2`], rgb: INTRO_RGB[Number(m[1])] ?? INTRO_RGB[0] }
   }, [lesson.seed_key])
   useEffect(() => { introSpec?.panels.forEach((src) => { const im = new Image(); im.src = src }) }, [introSpec])
   const [titleCard, setTitleCard] = useState(false)
@@ -600,6 +650,11 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
         const ch = g ? P(g, side).units.find((x) => x?.isChampion) : null
         return ch ? `[data-unit-uid="${ch.uid}"]` : `[data-tut="units-${side}"]`
       }
+      if (tg.anchor === 'artifacts-ai') {
+        // Priešo artefaktas: žiedas ant PAČIOS kortos (ne ant visos priešo zonos)
+        const a = gameRef.current ? P(gameRef.current, 'ai').artifacts.find((x) => !!x) : null
+        return a ? `[data-artifact-uid="${a.uid}"]` : '[data-tut="ai-area"]'
+      }
       return `[data-tut="${ANCHOR_TUT[tg.anchor] ?? tg.anchor}"]`
     }
     if (tg.kind === 'button') return `[data-tut="${tg.id}"]`
@@ -623,7 +678,8 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
   }, [])
 
   // Kol rodomas skyriaus įžangos komiksas – jokių žiedų / rodyklių / zoom (kitaip rėmelis „kabo" ant paveikslėlio).
-  const introShown = !!introSpec && stepIdx === 0
+  const introShown = (!!introSpec && stepIdx === 0) || pickOpen || cineHide
+  const idleNow = idleTurn && steps[stepIdx]?.complete.on === 'win'
   const highlightSelectors = useMemo(() => (introShown ? [] : (step?.highlight ?? []).map(resolveSel).filter((x): x is string => !!x)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [step, resolveSel, stepIdx, dialogueIdx, selTick, introShown])
@@ -677,13 +733,13 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
             confirmNo: t('onboarding.tutorial.skipConfirmNo'),
           }}
           portraitUrl={cfg.guidePortrait ?? undefined}
-          objective={objective}
+          objective={idleNow ? lessonText(IDLE_OBJ, locale, pointerFine) : objective}
           dialogue={curDialogue}
-          highlightSelectors={highlightSelectors}
-          arrowSelector={arrowSelector}
-          arrowStyle={step?.arrowStyle}
+          highlightSelectors={idleNow ? [IDLE_SEL] : highlightSelectors}
+          arrowSelector={idleNow ? IDLE_SEL : arrowSelector}
+          arrowStyle={idleNow ? 'pulse' : step?.arrowStyle}
           arrowFromSelector={arrowFromSelector}
-          zoomSelector={zoomSelector}
+          zoomSelector={idleNow ? null : zoomSelector}
           zoomLevel={step?.zoomLevel ?? null}
           label={dialogueDone || introShown ? null : lessonText(step?.label, locale, false) ?? null}
           step={stepIdx + 1}
@@ -802,8 +858,8 @@ function RewardScreen({ title, subtitle, reward, onDone }: { title: string; subt
   if (reward.gold) items.push({ kind: 'reward', reward: { type: 'silver', amount: reward.gold } as GrantedReward })
   if (reward.exp) items.push({ kind: 'reward', reward: { type: 'account_xp', amount: reward.exp } as unknown as GrantedReward })
   if (reward.boosters) items.push({ kind: 'booster', count: reward.boosters, label: t('onboarding.tutorial.rewardBooster') })
-  if (reward.cardMin) items.push({ kind: 'reward', reward: { type: 'item', item_type: 'card', item_id: t('onboarding.tutorial.rewardCard') } as unknown as GrantedReward, label: t('rewards.label.card') })
-  if (reward.badge) items.push({ kind: 'reward', reward: { type: 'item', item_type: 'badge' } as unknown as GrantedReward, label: t('rewards.label.badge') })
+  if (reward.cardMin) items.push({ kind: 'reward', reward: { type: 'card', rarity: reward.cardMin } as unknown as GrantedReward })
+  if (reward.badge) items.push({ kind: 'reward', reward: { type: 'badge' } as unknown as GrantedReward })
   const cta = celebrationCtaDelay(items.length)
   const short = typeof window !== 'undefined' && window.innerHeight < 640
   if (typeof document === 'undefined') return null

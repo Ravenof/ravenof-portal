@@ -400,12 +400,13 @@ export function TutorialOverlay(p: TutorialOverlayProps) {
       {/* Dialogue bubble (+ titrai) */}
       {p.dialogue && (
         <div className={'rvn-tut-bubble' + (bubbleTop ? ' rvn-tut-bubble-top' : '')} style={{ borderColor: accent, flexDirection: speaker === 'enemy' ? 'row-reverse' : 'row' }} onClick={p.showNext ? p.onNext : undefined}>
+          {/* Pasakotojas – ne veikėjas: be veido (anksčiau rodydavo Vilgaudo portretą) */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="rvn-tut-portrait" src={p.dialogue.portrait ?? (speaker === 'enemy' ? '/tutorial/korvas.webp' : (p.portraitUrl ?? '/tutorial/korvas.webp'))} alt="" draggable={false}
-            style={p.dialogue.portrait ? { objectFit: 'cover', objectPosition: '50% 24%' } : undefined} />
+          {!(speaker === 'narrator' && !p.dialogue.portrait) && <img className="rvn-tut-portrait" src={p.dialogue.portrait ?? (speaker === 'enemy' ? '/tutorial/korvas.webp' : (p.portraitUrl ?? '/tutorial/korvas.webp'))} alt="" draggable={false}
+            style={p.dialogue.portrait ? { objectFit: 'cover', objectPosition: '50% 24%' } : undefined} />}
           <div style={{ flex: 1, minWidth: 0 }}>
             {p.dialogue.name && <div style={{ fontSize: 12, fontWeight: 800, color: accent, fontFamily: 'var(--rvn-font-display, Cinzel, serif)', letterSpacing: '0.04em' }}>{p.dialogue.name}</div>}
-            <div style={{ fontSize: 14, color: '#f3ead3', lineHeight: 1.4 }}>{p.dialogue.text}</div>
+            <div style={{ fontSize: 14, color: '#f3ead3', lineHeight: 1.4, fontStyle: speaker === 'narrator' ? 'italic' : undefined }}>{p.dialogue.text}</div>
             {p.dialogue.subtitle && (
               <div style={{ marginTop: 5, paddingTop: 5, borderTop: '1px solid rgba(255,255,255,0.08)', fontSize: 11, lineHeight: 1.35, color: 'rgba(243,234,211,0.62)' }}>
                 {p.dialogue.subtitle}

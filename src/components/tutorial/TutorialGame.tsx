@@ -90,6 +90,7 @@ import { RavenofCinematicOverlay } from './RavenofCinematicOverlay'
 import { useCinematicQueue } from '@/lib/game/cinematicQueue'
 import { collectDeckCinematicPosters, preloadCinematicPosters, collectDeckCinematicVideos, preloadCinematicVideos, buildSummonCinematic, buildSkillCinematic, peekSummonComicTimes, resetComicSeen, type CinematicCardInput } from '@/lib/game/cinematics'
 import { comicTimes } from '@/lib/game/comicStage'
+import { markCineBusy } from '@/lib/game/cineBusy'
 import { ArenaBackground, randomArena, type ArenaKey } from './ArenaBackground'
 import { BattleFxLayer, type BattleFxHandle, type AoeVariant } from './BattleFxLayer'
 import BattleLayout from './BattleLayout'
@@ -1799,6 +1800,18 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
   const touchS = isTouch && !desktopLayout
   // Lietimas: bakstelėjimas į ranką ją išskleidžia / sutraukia, žaidžiama tempiant (telefone ir planšetėje).
   const tapExpands = hMobile || (desktopLayout && isTouch)
+  // Ranka telefone: numatytai IŠSKLEISTA (geriau matosi visos kortos). Bakst ant rankos perjungia
+  // kaip anksčiau, o pasirinkimas įsimenamas (rvn-hand-expanded). Tempiant kortą ar renkantis taikinį
+  // ranka laikinai susitraukia, po to grįžta į pasirinktą būseną.
+  const [handPrefInit] = useState<boolean>(() => { try { return window.localStorage.getItem('rvn-hand-expanded') !== '0' } catch { return true } })
+  const handPrefRef = useRef<boolean>(handPrefInit)
+  const setHandPref = (v: boolean) => { handPrefRef.current = v; try { window.localStorage.setItem('rvn-hand-expanded', v ? '1' : '0') } catch { /* privatus režimas */ } }
+  useEffect(() => {
+    if (!hMobile) return
+    if (drag) return
+    if (select) { if (select.kind !== 'discard') setHandExpanded(false); return }
+    setHandExpanded(handPrefRef.current)
+  }, [hMobile, select, drag])
   const handW = deskSizes ? (handExpanded ? deskSizes.handWBig : deskSizes.handW) : hMobile ? ms(48) : isTouch ? 80 : 124
   const unitW = deskSizes ? deskSizes.unitW : hMobile ? ms(57) : isTouch ? 50 : 92
   // Mažas ekranas – pop-up'ai rodomi kaip bottom sheet, kad tilptų
@@ -2130,6 +2143,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
   // Ivykio nestabdom: bakstelejimas lentoje toliau veikia normaliai.
   useEffect(() => {
     if (!handExpanded) return
+    if (hMobile && handPrefRef.current) return   // telefone išskleista ranka – numatytoji būsena, bakst šalia jos nesutraukia
     const onDown = (ev: PointerEvent) => {
       const t = ev.target as Element | null
       if (t && handRef.current && handRef.current.contains(t)) return // ant rankos – tvarko beginHandPointer
@@ -2139,7 +2153,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
     }
     window.addEventListener('pointerdown', onDown, true)
     return () => window.removeEventListener('pointerdown', onDown, true)
-  }, [handExpanded])
+  }, [handExpanded, hMobile])
 
   const rectFor = useCallback((ref?: { side?: Side; uid?: string; kind?: string }): { x: number; y: number } | null => {
     if (!ref) return null
@@ -2461,7 +2475,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
               : 'playedFromHand'
             const built = buildSummonCinematic(toCineCard(sc), { source: csrc })
             const started = cine.enqueue(built)
-            if (built?.comic && started === 'now') { const ct = comicTimes(built.comic); comicWait = ct.exitAt + COMIC_LAND_GAP; comicHero = ct.heroAt }
+            if (built?.comic && started === 'now') { const ct = comicTimes(built.comic); comicWait = ct.exitAt + COMIC_LAND_GAP; comicHero = ct.heroAt; markCineBusy(comicWait) }
           }
           if (sc?.type === 'champion') { for (const sk of sc.gameplay?.championSkillConfig?.skills ?? []) prefetchCardVoice(skillVoiceUrls(sk.voiceLines, sk.voiceLinesEn, sk.voiceApproved, sk.voiceApprovedUrls)) }   // gebėjimų balsai – kad suskambėtų be vėlavimo
           if (sc) { const vUrls = cardVoiceUrls(sc.id, sc.gameplay?.voiceLines), vId = sc.id
@@ -2543,7 +2557,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
             if (cc) {
               const builtS = buildSkillCinematic(toCineCard(cc), e.skillIndex)
               const startedS = cine.enqueue(builtS)
-              if (builtS?.comic && startedS === 'now') { const ct = comicTimes(builtS.comic); skWait = ct.exitAt + COMIC_LAND_GAP; skHit = ct.heroAt }
+              if (builtS?.comic && startedS === 'now') { const ct = comicTimes(builtS.comic); skWait = ct.exitAt + COMIC_LAND_GAP; skHit = ct.heroAt; markCineBusy(skWait) }
               // Gebėjimo balsas skamba kaskart (ir pakartojus toje pačioje kovoje) – ant kadro smūgio.
               const skc = cc.gameplay?.championSkillConfig?.skills?.[e.skillIndex]
               const sv = skillVoiceUrls(skc?.voiceLines, skc?.voiceLinesEn, skc?.voiceApproved, skc?.voiceApprovedUrls)
@@ -4844,8 +4858,8 @@ doAction({ t: 'endTurn', actor: 'you' })
           if (selKind === 'discard') { onHandCardClick(card); return }
           if (!tapExpands) { onHandCardClick(card); return }  // pelė: bakstelėjimas = žaisti/pasirinkti
           // Kompaktiška ranka: 1-as bakst = išsiskleisti; 2-as bakst = tik sutraukti (žaidžiama TIK tempiant aukštyn – drag&drop)
-          if (!handExpanded) { playUiClick(); setHandExpanded(true) }
-          else { playUiClick(); setHandExpanded(false) }
+          if (!handExpanded) { playUiClick(); setHandExpanded(true); if (hMobile) setHandPref(true) }
+          else { playUiClick(); setHandExpanded(false); if (hMobile) setHandPref(false) }
         }
         return
       }
@@ -7362,7 +7376,7 @@ doAction({ t: 'endTurn', actor: 'you' })
           const stYou = vsRemote ? collectMatchStats(game, 'you') : null
           const stOpp = vsRemote ? collectMatchStats(game, 'ai') : null
           const kicker = [vsRemote ? t('battle.game.modePvp') : t('battle.game.modePve'), opponentName ? t('battle.game.vsName', { name: opponentName }) : null].filter(Boolean).join(' · ')
-          const subText = vsRemote ? (won ? t('battle.game.pvpVictoryText') : t('battle.game.pvpDefeatText')) : (won ? t('battle.game.victoryText') : t('battle.game.defeatText'))
+          const subText = tutorial ? '' : vsRemote ? (won ? t('battle.game.pvpVictoryText') : t('battle.game.pvpDefeatText')) : (won ? t('battle.game.victoryText') : t('battle.game.defeatText'))
           const statCell = (v: string | number, l: string, last = false) => (
             <div key={l} className="flex flex-col items-center" style={{ gap: 3, padding: dk ? '10px 22px' : short ? '5px 10px' : '7px 12px', borderRight: last ? 0 : '1px solid var(--ravenof-border-hairline)' }}>
               <b style={{ font: `700 ${dk ? 18 : short ? 13 : 14}px var(--ravenof-font-display)`, color: 'var(--ravenof-text-primary)' }}>{v}</b>
@@ -7380,10 +7394,10 @@ doAction({ t: 'endTurn', actor: 'you' })
             <CelebrationFx tone={won ? 'gold' : 'red'} />
             {/* margin:auto – centruota, kai telpa; slenkama, kai daug pasiekimų (mygtukai visada pasiekiami) */}
             <div className="rvn-cele-panel" style={{ maxWidth: 980, gap: dk ? 18 : 12, margin: 'auto' }}>
-              <div className="rvn-cele-kicker">{kicker}</div>
+              {!tutorial && <div className="rvn-cele-kicker">{kicker}</div>}
               <h1 className={'rvn-cele-title' + (won ? '' : ' lose')}>{won ? t('battle.game.victory') : t('battle.game.defeat')}</h1>
               <div className="rvn-cele-rule" />
-              <p className="rvn-cele-sub">{subText}</p>
+              {subText && <p className="rvn-cele-sub">{subText}</p>}
 
               {/* ── Atlygio plytelės (žiedai, kibirkštys, count-up) ── */}
               {endItems.length > 0 && <CelebrationTiles items={endItems} />}
@@ -7467,7 +7481,8 @@ doAction({ t: 'endTurn', actor: 'you' })
                   {friendAdded === 'sent' ? t('battle.game.friendSent') : friendAdded === 'exists' ? t('battle.game.friendExists') : t('battle.game.friendAdd', { name: opponentName ?? t('battle.game.opponent') })}
                 </button>
               )}
-              <div className="rvn-cele-extra flex gap-3 justify-center flex-wrap" style={{ ['--cta' as string]: extraDelay, marginTop: short ? 2 : 6 }}>
+              {/* Mokymuose (tutorial hooks) pergalės langas be mygtukų: tęsinį veda režisierius (replika → atlygis). */}
+              {!tutorial && <div className="rvn-cele-extra flex gap-3 justify-center flex-wrap" style={{ ['--cta' as string]: extraDelay, marginTop: short ? 2 : 6 }}>
                 <button onClick={() => { playUiClick(); if (deckCards) { shownTipsRef.current.clear(); setStepIdx(GUIDED_STEPS.length); setTipQueue([]); initGame(deckCards) } }}
                   className="ravenof-press"
                   style={{ font: `800 ${btnFont}px var(--ravenof-font-display)`, letterSpacing: dk ? 3 : 2.5, textTransform: 'uppercase',
@@ -7482,7 +7497,7 @@ doAction({ t: 'endTurn', actor: 'you' })
                     color: 'var(--ravenof-text-primary)', padding: dk ? '18px 34px' : short ? '10px 18px' : '14px 24px', cursor: 'pointer' }}>
                   {t('battle.game.closeBtn')}
                 </button>
-              </div>
+              </div>}
             </div>
 
             {/* ── Level-up šventė (prototipo level-up-modal — virš rezultato) ── */}

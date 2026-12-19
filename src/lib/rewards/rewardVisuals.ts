@@ -148,6 +148,11 @@ export function resolveRewardVisualV2(r: { type?: string; amount?: number; quant
     case 'card_choice':
       // NE plikas būdvardis „Reta" — pilna etiketė „Reta korta" (pasirinkimo atlygis)
       return mkV2('card_choice', t('rewards.label.cardMin', { rarity: t(`progression.rarity.${r?.rarity ?? 'rare'}`) }), V2_DEFS.card_choice)
+    // Mokymų atlygiai: korta (min. retumas) ir ženklelis – tie patys registro asset'ai kaip v1 'card' / 'badge'
+    case 'card':
+      return mkV2('card', r?.rarity ? t('rewards.label.cardMin', { rarity: t(`progression.rarity.${r.rarity}`) }) : t('rewards.label.card'))
+    case 'badge':
+      return mkV2('badge', t('rewards.label.badge'))
     case 'card_back': {
       const ci = cosmeticInfo((r as { cosmeticId?: string })?.cosmeticId)
       const base = mkV2('card_back', ci?.name ?? t('rewards.label.cardBack'))

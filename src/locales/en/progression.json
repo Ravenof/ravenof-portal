@@ -187,7 +187,8 @@
     "epic": "Epic",
     "legendary": "Legendary",
     "magic": "Magic",
-    "rare": "Rare"
+    "rare": "Rare",
+    "unique": "Unique"
   },
   "reward": {
     "card_back": "Card back",

@@ -160,7 +160,8 @@ const C1_STEPS: LessonStep[] = [
     dialogue: [KER('c1-e2')], ...drag(hand(HOK), anchor('units-you')),
     allow: [{ kind: 'play-unit', cardName: HOK }], wrongHint: HINT_GLOW,
     complete: { on: 'event', eventType: 'play', side: 'you', cardName: HOK } },
-  { id: 'c1-end1', objective: OBJ_END,
+  // Misionierius dar galėtų pulti – paaiškinam, kodėl jo nesiunčiam (kitaip „Užbaik ėjimą" atrodo nelogiškai).
+  { id: 'c1-end1', objective: OBJ_END, dialogue: [K('c1-16')],
     highlight: [{ kind: 'button', id: 'end-turn' }], arrowTo: { kind: 'button', id: 'end-turn' }, arrowStyle: 'pulse',
     allow: [{ kind: 'end-turn' }], wrongHint: HINT_END,
     complete: { on: 'event', eventType: 'endTurn', side: 'you' } },
@@ -236,7 +237,9 @@ const EMI = 'Emilija Saulėtakė'
 const BURST = 'Ugnies pliūpsnis'
 const TORN = 'Tornadas'
 const NECRO = 'Kapinių nekromantas'
-const TRAP = 'Paslėpta galia'
+// Reakcija: suveikia, kai priešas IŠKVIEČIA padarą (−6 jam, perteklius – priešui). Paslėpta galia
+// suveikdavo tik puolant ir mokyme atrodė nelogiškai.
+const TRAP = 'Liepsnos liežuviai'
 const ZGUARD = 'Zombis sargas'
 
 const C2_STEPS: LessonStep[] = [
@@ -258,13 +261,17 @@ const C2_STEPS: LessonStep[] = [
     apply: { addBoardAi: ['Zombis', 'Zombis'], goldYou: 1000 },
     dialogue: [VAE('c2-e2'), K('c2-04')], ...drag(hand(TORN), anchor('units-ai')),
     allow: [{ kind: 'play-spell', cardName: TORN }], wrongHint: HINT_GLOW,
-    complete: { on: 'event', eventType: 'spell', side: 'you', cardName: TORN } },
-  { id: 'c2-bc-intro', dialogue: [K('c2-05')], showCard: NECRO, complete: { on: 'next' } },
+    complete: { on: 'event', eventType: 'spell', side: 'you', cardName: TORN, afterMs: 2200 } },
+  // Tvarka: Tornadas išvalo lentą (matosi) → Vilgaudas pamini nekromantą → TIK TADA iššoka kortos peržiūra.
+  { id: 'c2-bc-intro', dialogue: [K('c2-05')], complete: { on: 'next' } },
+  { id: 'c2-bc-card', dialogue: [K('c2-17')], showCard: NECRO, complete: { on: 'next' } },
   { id: 'c2-bc', objective: tr('Iškviesk Kapinių nekromantą', 'Summon the Graveyard Necromancer'),
     apply: { goldYou: 1000 },
     dialogue: [K('c2-06')], ...drag(hand(NECRO), anchor('units-you')),
     allow: [{ kind: 'play-unit', cardName: NECRO }], wrongHint: HINT_GLOW,
-    complete: { on: 'event', eventType: 'play', side: 'you', cardName: NECRO } },
+    complete: { on: 'event', eventType: 'play', side: 'you', cardName: NECRO, afterMs: 1800 } },
+  // Atokvėpis: parodom, kas atsirado lauke, prieš pereinant prie reakcijų.
+  { id: 'c2-bc-done', dialogue: [K('c2-18')], highlight: [anchor('units-you')], zoom: anchor('units-you'), complete: { on: 'next' } },
   { id: 'c2-react-intro', dialogue: [K('c2-10')], showCard: TRAP, complete: { on: 'next' } },
   { id: 'c2-react-set', objective: tr('Padėk reakciją', 'Set the reaction'),
     apply: { goldYou: 1000 },
@@ -273,7 +280,7 @@ const C2_STEPS: LessonStep[] = [
     complete: { on: 'event', eventType: 'reactionSet', side: 'you' } },
   endStep('c2-end'),
   { id: 'c2-enemy', objective: OBJ_WATCH, dialogue: [VAE('c2-e3')],
-    enemyScript: [{ type: 'play', cardName: 'Anera Pūvančioji' }, { type: 'wait', ms: 500 }, { type: 'attack', attackerCard: 'Anera Pūvančioji', targetCard: NECRO }, { type: 'endTurn' }],
+    enemyScript: [{ type: 'play', cardName: 'Anera Pūvančioji' }, { type: 'wait', ms: 1400 }, { type: 'endTurn' }],
     complete: { on: 'enemyTurnDone' } },
   { id: 'c2-trap', dialogue: [K('c2-12'), VAE('c2-e6')], highlight: [anchor('reactions-you')], complete: { on: 'next' } },
   { id: 'c2-finish', objective: tr('Nukalk giedotojos gyvybes iki nulio', 'Bring the Singer’s health to zero'),
@@ -294,7 +301,8 @@ const chapter2: LessonSeed = {
     setup: {
       disableZmk: true,
       player: { gold: 1000, board: [EMI], hand: [BURST, TORN, NECRO, TRAP], deck: ['Zombis', 'Zombis', 'Liucijus Dorys', 'Ida'] },
-      enemy: { hp: 6, board: ['Zombis', 'Zombis', ZGUARD], hand: [], deck: ['Anera Pūvančioji', 'Zombis', 'Zombis'] },
+      // hp 9: Liepsnos liežuvių perteklius (3) neturi užbaigti kovos dar priešo ėjime
+      enemy: { hp: 9, board: ['Zombis', 'Zombis', ZGUARD], hand: [], deck: ['Anera Pūvančioji', 'Zombis', 'Zombis'] },
     },
     steps: C2_STEPS,
   },
@@ -382,7 +390,7 @@ const C4_STEPS: LessonStep[] = [
     enemyScript: [{ type: 'play', cardName: TOWER }, { type: 'endTurn' }], complete: { on: 'enemyTurnDone' } },
   { id: 'c4-art-works', dialogue: [K('c4-05')], highlight: [anchor('units-you')], zoom: anchor('units-you'), complete: { on: 'next' } },
   { id: 'c4-hit-art', objective: tr('Pulk priešo artefaktą misionieriumi', 'Attack the enemy artifact with the missionary'),
-    dialogue: [K('c4-06')], highlight: [mine(MISSION), anchor('enemy-area')],
+    dialogue: [K('c4-06')], ...drag(mine(MISSION), anchor('artifacts-ai')),
     allow: [{ kind: 'attack-any', cardName: MISSION, targetKind: 'artifact' }],
     wrongHint: tr('Tempk misionierių ant priešo artefakto.', 'Drag the missionary onto the enemy artifact.'),
     complete: { on: 'event', eventType: 'attack', side: 'you' } },
@@ -399,8 +407,10 @@ const C4_STEPS: LessonStep[] = [
     ...drag(mine(HOK), foe(SHIELDED)),
     allow: [{ kind: 'attack-unit', cardName: HOK, targetName: SHIELDED }],
     wrongHint: tr('Tempk Hokieg’ą ant pėstininko.', 'Drag Hokieg’as onto the footman.'),
-    complete: { on: 'event', eventType: 'attack', side: 'you' } },
-  { id: 'c4-field-intro', dialogue: [MAD('c4-e5'), K('c4-10')], showCard: MINE, complete: { on: 'next' } },
+    complete: { on: 'event', eventType: 'attack', side: 'you', afterMs: 1900 } },
+  // Pirma matosi, kad pėstininkas krito, ir teisėjo replika; lauko korta iššoka tik su Vilgaudo paaiškinimu.
+  { id: 'c4-field-foe', dialogue: [MAD('c4-e5')], complete: { on: 'next' } },
+  { id: 'c4-field-intro', dialogue: [K('c4-10')], showCard: MINE, complete: { on: 'next' } },
   { id: 'c4-field', objective: tr('Sužaisk lauko kortą', 'Play the field card'),
     apply: { goldYou: 1000 },
     dialogue: [K('c4-11')], ...drag(hand(MINE), anchor('field')), label: tr('Laukas', 'Field'),
@@ -517,7 +527,7 @@ const CURSE = 'Kraujo skola'
 
 const C6_STEPS: LessonStep[] = [
   { id: 'c6-intro', dialogue: [N('c6-n1'), N('c6-n2'), OGL('c6-e1'), K('c6-01')], complete: { on: 'next' } },
-  { id: 'c6-gift', apply: { seedYouDeckTop: [CURSE] },
+  { id: 'c6-gift', apply: { seedYouDeckTop: [CURSE] }, flyToDeck: CURSE,
     dialogue: [OGL('c6-e2'), K('c6-02')], ...show(anchor('deck-you'), tr('Tavo kaladė', 'Your deck')), complete: { on: 'next' } },
   endStep('c6-end1'),
   { id: 'c6-enemy1', objective: OBJ_WATCH, enemyScript: [{ type: 'wait', ms: 500 }, { type: 'endTurn' }], complete: { on: 'enemyTurnDone' } },

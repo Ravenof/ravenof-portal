@@ -187,7 +187,8 @@
     "epic": "Epinė",
     "legendary": "Legendinė",
     "magic": "Magiška",
-    "rare": "Reta"
+    "rare": "Reta",
+    "unique": "Unikali"
   },
   "reward": {
     "card_back": "Kortų nugarėlė",
