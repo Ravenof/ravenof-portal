@@ -18,6 +18,7 @@ import { isUiSoundEnabled } from '@/lib/ui-sound'
 import { getSfxVolume } from '@/lib/settings'
 import { cachedFetch } from '@/lib/game/mediaCache'
 import { duckMusic, restoreMusic } from '@/lib/game/musicManager'
+import { v4VoiceUrl } from '@/data/tutorialLessons/v4/voManifest'
 
 const BUCKET_PATH = '/storage/v1/object/public/card-audio/tutorial/'
 /**
@@ -45,6 +46,9 @@ export function estimateReadMs(text: string): number {
 
 /** Galimi failo vardai (eilės tvarka): `{id}.mp3`, tada senasis `tut-{id}.mp3`. */
 export function tutorialVoiceUrls(voiceId: string): string[] {
+  // V4: įrašai guli repo (public/tutorial/v4/vo), ne Supabase saugykloje.
+  const local = v4VoiceUrl(voiceId)
+  if (local) return [local]
   const base = process.env.NEXT_PUBLIC_SUPABASE_URL
   if (!base) return []
   const root = `${base.replace(/\/$/, '')}${BUCKET_PATH}`

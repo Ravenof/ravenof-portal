@@ -35,6 +35,7 @@ import { TutorialOverlay, type OverlayDialogue } from './TutorialOverlay'
 import { CelebrationStyles, CelebrationFx, CelebrationTiles, celebrationCtaDelay, type CelebrationItem } from '@/components/digital/progression/RewardCelebration'
 import type { GrantedReward } from '@/lib/progression/types'
 import { WRONG_VOICE_IDS, GOOD_VOICE_IDS } from '@/data/tutorialLessons/systemVoice'
+import { v4VoiceId } from '@/data/tutorialLessons/v4/voManifest'
 import { useT, useLocale } from '@/lib/i18n/react'
 import { V4_RETRY, V4_LEAVE } from '@/data/tutorialLessons/v4'
 import { tutorialLessonSeeds } from '@/data/tutorialLessons/lessonSeeds'
@@ -111,7 +112,7 @@ export function TutorialDirector({ lesson, onExit, starters }: { lesson: LessonR
   useEffect(() => {
     let alive = true
     analytics.current = new TutorialAnalytics(lesson.slug, lesson.id)
-    const ids = cfg.voiceIds ?? collectVoiceIds(steps)
+    const ids = cfg.voiceIds ?? collectVoiceIds(steps, locale)
     prefetchLessonVoices([...ids, ...WRONG_VOICES, ...GOOD_VOICE_IDS])
     CardPool.load().then((p) => {
       if (!alive) return
@@ -192,7 +193,7 @@ export function TutorialDirector({ lesson, onExit, starters }: { lesson: LessonR
     let timer = 0
     setVoicePlaying(true)
     void (async () => {
-      const res = await playTutorialVoice(d.voiceId)
+      const res = await playTutorialVoice(d.voiceId ?? v4VoiceId(d.id, locale))
       if (seq !== voiceSeq.current) return
       setVoicePlaying(false)
       // Be balso: aiškinamuose žingsniuose („Toliau") skaitytojas pats sprendžia, kada tęsti
@@ -739,9 +740,9 @@ function hasPendingPick(g: GameState): boolean {
     || g.pendingReveal || g.pendingReturn || g.pendingLastwish || (g.pendingResurrect && g.pendingResurrect.length))
 }
 
-function collectVoiceIds(steps: LessonStep[]): string[] {
+function collectVoiceIds(steps: LessonStep[], locale: string): string[] {
   const out: string[] = []
-  for (const s of steps) for (const d of s.dialogue ?? []) if (d.voiceId) out.push(d.voiceId)
+  for (const s of steps) for (const d of s.dialogue ?? []) { const v = d.voiceId ?? v4VoiceId(d.id, locale); if (v) out.push(v) }
   return out
 }
 

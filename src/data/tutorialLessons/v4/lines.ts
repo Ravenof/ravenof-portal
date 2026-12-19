@@ -163,9 +163,9 @@ export const LINES = {
   'c6-07': L('Ji ištraukė prakeiksmą – jos pačios ginklas kirto jai.', 'She drew the curse – her own weapon bit her.'),
   'c6-e3': L('Ai. Mokinys greitai mokosi. Nemėgstu greitų mokinių.', 'Ah. The pupil learns fast. I dislike fast pupils.'),
   'c6-08': L('Kuo daugiau prakeiksmų priešo kaladėje, tuo dažniau jis juos trauks. Demonai laimi ne smūgiais, o kantrybe.', 'The more curses in the enemy’s deck, the more often they get drawn. Demons win not by blows but by patience.'),
-  'c6-09': L('Jis susvyravo. Spausk, kol nesugalvojo naujos sutarties.', 'He is reeling. Press on before he drafts another contract.'),
+  'c6-09': L('Ji susvyravo. Spausk, kol nesugalvojo naujos sutarties.', 'She is reeling. Press on before she drafts another contract.'),
   'c6-e4': L('Puiku. Be sutarties, tai be sutarties. Susitiksime prie vartų, vade – ten derybų nebebus.', 'Very well. No contract, then. We shall meet at the gates, commander – there will be no bargaining there.'),
-  'c6-10': L('Jis žino, kur mes jojam. Vade, prie vartų teks kautis iš tikrųjų – ir nebe mano būriu.', 'He knows where we ride. Commander, at the gates you will have to fight for real – and no longer with my squad.'),
+  'c6-10': L('Ji žino, kur mes jojam. Vade, prie vartų teks kautis iš tikrųjų – ir nebe mano būriu.', 'She knows where we ride. Commander, at the gates you will have to fight for real – and no longer with my squad.'),
 
   // ── 7 skyrius. Finalas ──
   'c7-01': L('Varngrado vartai. Atsidarys su pirmu saulės spinduliu – o iki jo dar reikia išgyventi.', 'The gates of Varngradas. They open with the first ray of sun – and we still have to live that long.'),
@@ -183,7 +183,7 @@ export const LINES = {
   'c7-10': L('Dar ne aušra, vade. Kelkis – ji nelaimėjo, kol tu nepasidavei. Dar kartą.', 'It is not dawn yet, commander. Get up – she has not won until you give up. Once more.'),
 
   // ── Pasakotojo įžangos (skyriaus komikso metu) ──
-  'c0-n1': L('Trečia naktis kelyje į Varngradą. Vienas vežimas, viena užantspauduota skrynia ir įsakymas, kurio niekas nepaaiškino: nugabenti ją iki vartų prieš aušrą.', 'The third night on the road to Varngradas. One wagon, one sealed chest, and an order nobody explained: deliver it to the gates before dawn.'),
+  'c0-n1': L('Trečioji naktis kelyje į Varngradą. Vienas vežimas, viena užantspauduota skrynia ir įsakymas, kurio niekas nepaaiškino: nugabenti ją iki vartų prieš aušrą.', 'The third night on the road to Varngradas. One wagon, one sealed chest, and an order nobody explained: deliver it to the gates before dawn.'),
   'c0-n2': L('Tau pirmą kartą patikėtas būrys. Šalia joja Senasis Vilgaudas – žvalgas, kuris šiuo keliu ėjo dar tada, kai jis turėjo kitą vardą.', 'It is the first time you have been trusted with a squad. Beside you rides Old Vilgaudas – a scout who walked this road back when it had a different name.'),
   'c1-n1': L('Miškas baigėsi prie tarpeklio. Per jį – vienintelis tiltas penkių dienų kelio spinduliu, ir visi šiose apylinkėse žino, kas jame renka muitą.', 'The forest ended at a gorge. Across it lies the only bridge within five days’ ride, and everyone in these parts knows who collects the toll there.'),
   'c1-n2': L('Vilgaudas sulėtino žirgą dar nepamatęs žibinto. Kardą jis paliko makštyje – kol kas.', 'Vilgaudas slowed his horse before the lantern even came into view. He left his sword in its sheath – for now.'),
