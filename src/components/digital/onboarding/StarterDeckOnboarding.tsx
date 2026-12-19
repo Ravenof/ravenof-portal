@@ -191,7 +191,9 @@ const CSS = `
 const HEX_CLIP = 'polygon(50% 0,93% 25%,93% 75%,50% 100%,7% 75%,7% 25%)'
 
 // ── Pagrindinis ekranas ───────────────────────────────────────────────────────
-export function StarterDeckOnboarding() {
+/** `embedded`: kaladės pasirinkimas MOKYMŲ VIDUJE (finalas, po skrynios atplėšimo scenos) –
+ *  tik kaladės žingsnis, be avataro / atgal / žingsnių skaitiklio; pasirinkus kviečiamas `onClaimed`. */
+export function StarterDeckOnboarding({ embedded }: { embedded?: { onClaimed: () => void | Promise<void> } } = {}) {
   const router = useRouter()
   const t = useT()
   const rm = useReducedMotion()
@@ -200,12 +202,13 @@ export function StarterDeckOnboarding() {
   const toggleLang = () => { playUiClick(); const other = LANGUAGE_OPTIONS.find((o) => o.locale !== locale) ?? LANGUAGE_OPTIONS[0]; void setLocale(other.locale) }
   // Tvarka (881+): 1) avataras → mokymai; 2) kaladė – tik atplėšus skrynią prieš finalą (?step=deck)
   //   arba praleidus mokymus (?step=deck&skip=1 / mygtukas avataro žingsnyje).
-  const [step, setStep] = useState<'deck' | 'avatar'>(() => { try { return new URLSearchParams(window.location.search).get('step') === 'deck' ? 'deck' : 'avatar' } catch { return 'avatar' } })
-  const [skipTut, setSkipTut] = useState<boolean>(() => { try { return new URLSearchParams(window.location.search).get('skip') === '1' } catch { return false } })
+  const [step, setStep] = useState<'deck' | 'avatar'>(() => { if (embedded) return 'deck'; try { return new URLSearchParams(window.location.search).get('step') === 'deck' ? 'deck' : 'avatar' } catch { return 'avatar' } })
+  const [skipTut, setSkipTut] = useState<boolean>(() => { if (embedded) return false; try { return new URLSearchParams(window.location.search).get('skip') === '1' } catch { return false } })
   const [viaSkipBtn, setViaSkipBtn] = useState(false)
   // Avataras jau pasirinktas, o čia atėjom ne kaladės → grįžtam į mokymus
   useEffect(() => {
     let alive = true
+    if (embedded) return
     try { if (new URLSearchParams(window.location.search).get('step') === 'deck') return } catch { return }
     void obUid().then((uid) => { if (alive && obGet(uid, 'avatar')) router.replace('/digital/tutorial') })
     return () => { alive = false }
@@ -414,6 +417,7 @@ export function StarterDeckOnboarding() {
     }
     setOpening(true); setDetailOpen(false)
     try { await playOpen() } finally { setOpening(false) }
+    if (embedded) { playSuccess(); await embedded.onClaimed(); return }
     // Kaladė pasirinkta: praleidus mokymus – į žaidimą, kitaip – tiesiai į finalą su savo kalade
     if (skipTut) obSet(await obUid(), 'skipTut')
     router.replace(skipTut ? '/digital' : '/digital/tutorial?auto=1')
@@ -516,7 +520,7 @@ export function StarterDeckOnboarding() {
         </div>
         <div className="flex items-center gap-2" style={{ justifySelf: 'end' }}>
           <button onClick={toggleLang} aria-label="Kalba / Language" className="ravenof-press" style={{ font: '700 10px var(--ravenof-font-display)', color: 'var(--ravenof-text-secondary)', border: '1px solid var(--ravenof-border-strong)', background: 'rgba(11,9,16,0.6)', padding: '3px 8px', cursor: 'pointer', letterSpacing: 1 }}>{locale.toUpperCase()}</button>
-          <span style={{ font: `700 ${shortVp ? 10 : 12}px var(--ravenof-font-display)`, letterSpacing: 2, color: 'var(--ravenof-text-secondary)', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>{t('onboarding.ob.stepOf', { step: onDeck ? 2 : 1, total: 2 })}</span>
+          {!embedded && <span style={{ font: `700 ${shortVp ? 10 : 12}px var(--ravenof-font-display)`, letterSpacing: 2, color: 'var(--ravenof-text-secondary)', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>{t('onboarding.ob.stepOf', { step: onDeck ? 2 : 1, total: 2 })}</span>}
         </div>
       </div>
 
@@ -644,11 +648,11 @@ export function StarterDeckOnboarding() {
 
       {/* ── Apačia: ATGAL · taškai · CTA ── */}
       <div className="relative shrink-0 flex items-center justify-between" style={{ padding: `${shortVp ? 2 : 6}px max(20px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + ${shortVp ? 4 : 10}px) max(20px, env(safe-area-inset-left, 0px))`, zIndex: 6 }}>
-        <button onClick={() => { playUiClick(); if (viaSkipBtn) { setSkipTut(false); setViaSkipBtn(false); setStep('avatar') } else router.replace('/digital/tutorial') }} disabled={!onDeck || busy || opening}
-          className="ravenof-press" style={{ font: '700 13px var(--ravenof-font-display)', letterSpacing: 2, textTransform: 'uppercase', color: 'var(--ravenof-text-secondary)', background: 'none', border: 'none', cursor: !onDeck ? 'default' : 'pointer', opacity: !onDeck ? 0.3 : 1 }}>
+        <button onClick={() => { playUiClick(); if (viaSkipBtn) { setSkipTut(false); setViaSkipBtn(false); setStep('avatar') } else router.replace('/digital/tutorial') }} disabled={!onDeck || busy || opening || !!embedded}
+          className="ravenof-press" style={{ font: '700 13px var(--ravenof-font-display)', letterSpacing: 2, textTransform: 'uppercase', color: 'var(--ravenof-text-secondary)', background: 'none', border: 'none', cursor: !onDeck ? 'default' : 'pointer', opacity: !onDeck ? 0.3 : 1, visibility: embedded ? 'hidden' : undefined }}>
           ‹ {t('onboarding.ob.back')}
         </button>
-        <span className="flex items-center gap-1.5" aria-label={t('onboarding.ob.stepOf', { step: onDeck ? 2 : 1, total: 2 })}>
+        <span className="flex items-center gap-1.5" aria-label={t('onboarding.ob.stepOf', { step: onDeck ? 2 : 1, total: 2 })} style={embedded ? { visibility: 'hidden' } : undefined}>
           {[0, 1].map((i) => (
             <span key={i} className="rounded-full" style={{ width: (onDeck ? i === 1 : i === 0) ? 26 : 8, height: 8, transition: 'width 0.2s', background: (onDeck ? i === 1 : i === 0) ? 'var(--ravenof-gold)' : 'rgba(255,255,255,0.2)' }} />
           ))}

@@ -26,7 +26,6 @@ import { useDesktopUi } from '@/components/digital/ui/useDesktopUi'
 import { loadTutorialState, isLessonUnlocked, type TutorialState } from '@/lib/tutorial2/lessonLoader'
 import type { LessonRow } from '@/lib/tutorial2/lessonTypes'
 import { CORE_LESSON_KEYS } from '@/data/tutorialLessons/lessonSeeds'
-import { V4_FINALE_KEY } from '@/data/tutorialLessons/v4'
 import { obGet, obSet, obUid } from '@/lib/digital/obFlags'
 import { invalidateNovice } from '@/lib/digital/novice'
 import { TutorialDirector } from './TutorialDirector'
@@ -78,9 +77,8 @@ export function TutorialHub() {
   const extraSequential = core.length === 0
   const allDone = lessons.length > 0 && lessons.every((l) => progress[l.id]?.completed)
 
-  // Finalas kovojamas SAVO kalade: jei ji dar nepasirinkta – pirma „atplėšiam skrynią" (kaladės pasirinkimas).
+  // Finalas kovojamas SAVO kalade: jei ji dar nepasirinkta, ji renkama PAČIAME finale – po įžangos, kurioje atplėšiama skrynia.
   const openLesson = (l: LessonRow) => {
-    if (l.seed_key === V4_FINALE_KEY && !claimedDeck) { router.replace('/digital/onboarding?step=deck'); return }
     setLesson(l)
   }
 
@@ -115,7 +113,7 @@ export function TutorialHub() {
   }
 
   if (lesson) {
-    return <TutorialDirector lesson={lesson} starters={starters} onExit={(completed) => { const first = !progress[lesson.id]?.completed; chainNext.current = !!completed && first; setLesson(null); void load() }} />
+    return <TutorialDirector lesson={lesson} starters={starters} onDeckClaimed={async () => { setStarters(await getStarterDecks()); invalidateNovice() }} onExit={(completed) => { const first = !progress[lesson.id]?.completed; chainNext.current = !!completed && first; setLesson(null); void load() }} />
   }
 
   if (match) {
@@ -240,14 +238,6 @@ export function TutorialHub() {
               <p className="text-center" style={{ font: `700 ${desktop ? 15 : 12}px var(--ravenof-font-display)`, color: 'var(--ravenof-gold)', margin: 0 }}>◆ {t('onboarding.tutorial.allLessonsDone')}</p>
             )}
 
-            {/* ── Skrynia: kaladė renkamasi tik įveikus istoriją iki finalo ── */}
-            {!claimedDeck && decks.length > 0 && core.length > 0 && core.filter((l) => l.seed_key !== V4_FINALE_KEY).every((l) => progress[l.id]?.completed) && (
-              <section className="flex flex-col" style={{ gap: 8, padding: desktop ? '20px 22px' : '14px 16px', background: 'var(--ravenof-bg-surface)', border: '1px solid var(--ravenof-gold)' }}>
-                <p style={{ font: `700 ${desktop ? 20 : 15}px var(--ravenof-font-display)`, color: 'var(--ravenof-text-primary)', margin: 0 }}>{t('onboarding.ob.openChest')}</p>
-                <p style={{ font: `400 ${desktop ? 15 : 12}px var(--ravenof-font-body)`, color: 'var(--ravenof-text-secondary)', lineHeight: 1.45, margin: 0 }}>{t('onboarding.ob.openChestSub')}</p>
-                <RavenofBannerButton onClick={() => { playUiClick(); router.replace('/digital/onboarding?step=deck') }} style={{ width: '100%', marginTop: 4 }}>{t('onboarding.ob.openChest')}</RavenofBannerButton>
-              </section>
-            )}
             {starters && decks.length === 0 && (
               <p className="text-center py-4" style={{ font: `400 ${desktop ? 15 : 12.5}px var(--ravenof-font-body)`, color: 'var(--ravenof-text-secondary)' }}>{t('onboarding.tutorial.noStarters')}</p>
             )}
