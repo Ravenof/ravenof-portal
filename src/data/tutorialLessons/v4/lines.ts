@@ -22,7 +22,7 @@ const L = (lt: string, en: string): V4Line => { V4_EN[lt.trim()] = en; return { 
 export const LINES = {
   // ── Prologas. Laužas ──
   'c0-01': L('Trys dienos kelio, ir nė vieno plėšiko. Per ramu, vade. Man tai nepatinka.', 'Three days on the road and not a single bandit. Too quiet, commander. I do not like it.'),
-  'c0-e1': L('Skrynia! Blizga skrynia! Čiupkit ją, kol seniai miega!', 'A chest! A shiny chest! Grab it while the old ones sleep!'),
+  'c0-e1': L('Skrynelė! Blizga skrynelė! Čiupkit ją, kol senukai miega!', 'A chest! A shiny chest! Grab it while the old ones sleep!'),
   'c0-02': L('Goblinai. Kelkis – šiąnakt mokysies vadovauti greičiau, nei planavau.', 'Goblins. On your feet – tonight you learn to command sooner than I planned.'),
   'c0-03': L('Čia tavo auksas. Pirmą ėjimą turi šimtą, ir už jį samdai karius.', 'This is your gold. On your first turn you have one hundred, and it pays for your fighters.'),
   'c0-04': L('Skaičius kortos kampe – jos kaina. Šitas žvalgas kainuoja lygiai šimtą.', 'The number in the corner of a card is its price. This scout costs exactly one hundred.'),
@@ -43,7 +43,7 @@ export const LINES = {
   'c0-17': L('Goblinas krito, bet spėjo kirsti atgal. Užpultas padaras visada atsako smūgiu.', 'The goblin fell, but he struck back first. A creature that is attacked always hits back.'),
   'c0-e5': L('Ne! Tas buvo mano pusbrolis!', 'No! That one was my cousin!'),
   'c0-18': L('Kelias laisvas. Visus, kas dar gali pulti, siųsk į vadą.', 'The way is open. Send everyone who can still attack at the leader.'),
-  'c0-e4': L('Traukiamės! Traukiamės! Skrynia prakeikta, sakau jums!', 'Retreat! Retreat! The chest is cursed, I tell you!'),
+  'c0-e4': L('Traukiamės! Traukiamės! Skrynelė prakeikta, sakau jums!', 'Retreat! Retreat! The chest is cursed, I tell you!'),
   'c0-19': L('Pirma pergalė, vade. Gesink laužą – iki aušros dar toli, o kelias tik prasideda.', 'Your first victory, commander. Put out the fire – dawn is far off, and the road has only begun.'),
 
   // ── 1 skyrius. Tiltas ──
