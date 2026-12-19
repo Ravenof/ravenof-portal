@@ -44,6 +44,7 @@ import { HubStyles } from '@/components/digital/ui/HubKit'
 import { useDesktopUi } from '@/components/digital/ui/useDesktopUi'
 import '@/components/digital/ui/desktop-ui.css'
 import { useT, I18nBoot, useLocale, setLocale } from '@/lib/i18n/react'
+import { isWebClient, canFullscreen, isFullscreen, enterFullscreen } from '@/lib/digital/platform'
 import { formatNumber } from '@/lib/i18n/core'
 import { LANGUAGE_OPTIONS } from '@/lib/i18n/config'
 
@@ -98,6 +99,19 @@ export default function DigitalLayout({ children }: { children: React.ReactNode 
     if (deskUi && deskCompact) el.setAttribute('data-rvn-desk-compact', '1'); else el.removeAttribute('data-rvn-desk-compact')
   }, [deskUi, deskCompact])
   useEffect(() => () => { document.documentElement.removeAttribute('data-rvn-desk'); document.documentElement.removeAttribute('data-rvn-desk-compact') }, [])
+  // (896) Web kliente (naršyklėje) žaidimas visada pilname ekrane: naršyklė leidžia jį įjungti tik
+  // iš vartotojo gesto, todėl kiekvienas palietimas/paspaudimas, kai pilno ekrano nėra, jį grąžina
+  // (pvz. po kovos, grįžus iš kitos kortelės ar po Esc). Electron/Capacitor turi savo pilną ekraną.
+  useEffect(() => {
+    if (!isWebClient() || !canFullscreen()) return
+    const onGesture = () => { if (!isFullscreen()) void enterFullscreen() }
+    window.addEventListener('pointerdown', onGesture, true)
+    window.addEventListener('keydown', onGesture, true)
+    return () => {
+      window.removeEventListener('pointerdown', onGesture, true)
+      window.removeEventListener('keydown', onGesture, true)
+    }
+  }, [])
   // (871) Visa programa gyvena fiksuotame rėme (fixed inset-0) ir slenkasi tik viduje. Pats dokumentas
   // slinktis neturi – kitaip telefone, planšetėje ir PC ekranas truputį „nuvažiuodavo" žemyn.
   useEffect(() => {

@@ -49,7 +49,10 @@ export async function startOAuth(provider: OAuthProvider, next: string | null): 
     window.open(data.url, '_blank')
     return
   }
-  const redirectTo = `${window.location.origin}/digital/auth/callback${next ? `?next=${encodeURIComponent(next)}` : ''}`
+  // BE ?next= – Supabase Redirect URLs sąraše yra tikslūs adresai; su query string'u
+  // adresas nesutampa ir Supabase meta į Site URL (portalo pradžią). `next` jau
+  // išsaugotas sessionStorage (rememberNext) – callback jį paima per takeNext().
+  const redirectTo = `${window.location.origin}/digital/auth/callback`
   const { error } = await sb.auth.signInWithOAuth({ provider, options: { redirectTo } })
   if (error) throw error
 }

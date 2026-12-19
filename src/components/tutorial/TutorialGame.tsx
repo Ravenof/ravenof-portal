@@ -1843,7 +1843,8 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
       window.removeEventListener('pointerdown', onFirstTap)
       document.removeEventListener('visibilitychange', onVis)
       try { wakeLock?.release?.() } catch { /* */ }
-      try { if (!isDesktopApp && document.fullscreenElement) document.exitFullscreen() } catch { /* */ }
+      // Pilno ekrano NEišjungiam: po kovos žaidėjas lieka žaidime (meniu), o išėjus iš
+      // pilno ekrano jį vėl įjungti galima tik nauju gestu – web'e tai erzina.
     }
   }, [])
 
