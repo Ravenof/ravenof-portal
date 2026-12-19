@@ -46,7 +46,7 @@ import { eventText } from '@/lib/tutorial/logText'
 import { setBugGameContext } from '@/lib/digital/bugReport'
 import type { AvatarEmotion, AvatarEmotions } from '@/lib/cosmetics'
 import { BugReportModal } from '@/components/digital/BugReportModal'
-import { ensureCardTranslations, localizeTutCard } from '@/lib/cards/i18n'
+import { ensureCardTranslations, localizeTutCard, localizeCardsDeep } from '@/lib/cards/i18n'
 import { useT, useContent } from '@/lib/i18n/react'
 import { t as tGlobal } from '@/lib/i18n/core'
 import { statusName, statusTooltip } from '@/lib/game/statusVfx'
@@ -228,6 +228,13 @@ function mapDbCard(c: NonNullable<DbRow['card']>): Omit<TutCard, 'uid'> {
     mappings: gameplay?.virtualEnabled === false ? [] : gameplay?.effectMappings ?? [],
     needsMapping: !gameplay?.effectMappings?.length && !!text,
   })
+}
+
+/** Kortų vertimai (EN tekstai + EN PNG) turi būti užkrauti PRIEŠ mapDbCard,
+ *  kitaip localizeTutCard grąžina LT (race: greita priešo kaladės užklausa
+ *  aplenkdavo card_translations krovimą – EN versijoje DI kortos likdavo LT). */
+function withCardI18n<T>(q: PromiseLike<T>): Promise<T> {
+  return Promise.all([q, ensureCardTranslations()]).then(([r]) => r)
 }
 
 function rowsToDeck(rows: DbRow[], suffix: string): TutCard[] {
@@ -1845,7 +1852,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
     let alive = true
     const supabase = createClient()
     if (deckId === DEMO_DECK_ID) {
-      supabase
+      withCardI18n(supabase
         .from('cards')
         .select(`
           id, name, image_url, gold_cost, attack, health,
@@ -1856,7 +1863,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
           card_keywords ( keyword:keywords ( name ) )
         `)
         .eq('status', 'active')
-        .limit(120)
+        .limit(120))
         .then(({ data, error }) => {
           if (!alive) return
           if (error || !data || data.length === 0) {
@@ -1870,7 +1877,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
         })
       return () => { alive = false }
     }
-    supabase
+    withCardI18n(supabase
       .from('deck_cards')
       .select(`
         quantity,
@@ -1884,7 +1891,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
           card_keywords ( keyword:keywords ( name ) )
         )
       `)
-      .eq('deck_id', deckId)
+      .eq('deck_id', deckId))
       .then(({ data, error }) => {
         if (!alive) return
         if (error || !data || data.length === 0) {
@@ -1912,7 +1919,6 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
   useEffect(() => {
     let alive = true
     const supabase = createClient()
-    void ensureCardTranslations()
     Promise.all([
       supabase.from('zmk_cards').select('*').eq('active', true).order('sort_order'),
       supabase.from('cards').select(`
@@ -1923,6 +1929,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
         faction:factions ( id, name, color_hex ),
         card_keywords ( keyword:keywords ( name ) )
       `).eq('status', 'active').limit(300),
+      ensureCardTranslations(),
     ]).then(([zmkRes, cardsRes]) => {
       if (!alive) return
       // zmk_cards lentelės gali nebūti (migracija nepaleista) – fallback default
@@ -2024,7 +2031,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
     const supabase = createClient()
     const sel = `id, name, image_url, gold_cost, attack, health, effect_text, description, is_champion, subtype, champion_group, champion_phase, gameplay, card_type:card_types ( name ), rarity:rarities ( name, color_hex ), faction:factions ( id, name, color_hex ), card_keywords ( keyword:keywords ( name ) )`
     if (opponentDeckId) {
-      supabase.from('deck_cards').select(`quantity, is_side_deck, card:cards ( ${sel} )`).eq('deck_id', opponentDeckId).then(({ data }) => {
+      withCardI18n(supabase.from('deck_cards').select(`quantity, is_side_deck, card:cards ( ${sel} )`).eq('deck_id', opponentDeckId)).then(({ data }) => {
         if (!alive) return
         try {
           const all = (data as unknown as DbRow[]) ?? []
@@ -2048,7 +2055,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
       }, () => { if (alive && !(net && isHost)) setOppCards([]) })
     } else if (opponentStarterId) {
       // Mokymai: AI žaidžia TIKRA starter kalade (starter_deck_cards – vieša lentelė)
-      supabase.from('starter_deck_cards').select(`quantity, is_side_deck, card:cards ( ${sel} )`).eq('starter_deck_id', opponentStarterId).then(({ data }) => {
+      withCardI18n(supabase.from('starter_deck_cards').select(`quantity, is_side_deck, card:cards ( ${sel} )`).eq('starter_deck_id', opponentStarterId)).then(({ data }) => {
         if (!alive) return
         // Šoninės (prakeiksmų) kortos NE į pagrindinę AI kaladę — jos tampa AI
         // prakeiksmų šonine kalade (curseCardsAi).
@@ -2059,7 +2066,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
         } catch { setOppCards([]) }
       }, () => { if (alive) setOppCards([]) })
     } else if (opponentFaction) {
-      supabase.from('cards').select(sel).eq('status', 'active').in('faction_id', [opponentFaction, 14]).limit(250).then(({ data }) => {
+      withCardI18n(supabase.from('cards').select(sel).eq('status', 'active').in('faction_id', [opponentFaction, 14]).limit(250)).then(({ data }) => {
         if (!alive) return
         try {
           const mapped = ((data as unknown as NonNullable<DbRow['card']>[]) ?? []).map(mapDbCard)
@@ -3807,16 +3814,18 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
       // Svečias atsiunčia savo (pasirinktą) kaladę – host ja sukuria AI pusę (be DB/RLS).
       ch.on('broadcast', { event: 'deck' }, ({ payload }) => {
         const cards = (payload as { cards?: TutCard[] }).cards
-        if (cards && cards.length > 0) setOppCards(cards)
+        // Svečio kortos ateina JO kalba – perverčiam į savo (EN/LT)
+        if (cards && cards.length > 0) setOppCards(localizeCardsDeep(cards))
       })
     } else if (spectator) {
       // Stebėtojas: host'o būsena BE perspektyvos keitimo (A pusė = „tu")
       ch.on('broadcast', { event: 'state' }, ({ payload }) => {
-        setGame((prev) => { const g = payload as GameState; return prev ? gateCommit(g, prev) : g })
+        setGame((prev) => { const g = localizeCardsDeep(payload as GameState); return prev ? gateCommit(g, prev) : g })
       })
     } else {
       ch.on('broadcast', { event: 'state' }, ({ payload }) => {
-        setGame((prev) => { const g = swapPerspective(payload as GameState); return prev ? gateCommit(g, prev) : g })
+        // Host'o būsenos kortos – host'o kalba; rodom savo kalba (logika nepaliečiama)
+        setGame((prev) => { const g = localizeCardsDeep(swapPerspective(payload as GameState)); return prev ? gateCommit(g, prev) : g })
       })
       // Serveris atmetė veiksmą (server-authoritative): parodom priežastį (i18n raktas).
       ch.on('broadcast', { event: 'reject' }, ({ payload }) => {

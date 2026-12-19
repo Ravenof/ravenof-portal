@@ -130,13 +130,60 @@ export function localizeCardRow<T extends {
 export function localizeTutCard<T extends {
   id: string; name: string; image: string | null; effectText: string
 }>(card: T, locale: SupportedLocale = getLocale()): T {
-  if (locale === 'lt') return card
+  // LT originalas saugomas kortoje (`_lt`), kad kortą, atėjusią iš kito
+  // kliento (PvP) jau išverstą, būtų galima grąžinti į LT ar perversti iš naujo.
+  const lt = (card as T & { _lt?: LtOrig })._lt
+    ?? { name: card.name, image: card.image, effectText: card.effectText }
+  if (locale === 'lt') {
+    if (!(card as T & { _lt?: LtOrig })._lt) return card
+    return { ...card, name: lt.name, image: lt.image, effectText: lt.effectText }
+  }
   return {
     ...card,
-    name: cardText(card.id, 'name', card.name, locale),
-    effectText: cardText(card.id, 'effect_text', card.effectText, locale),
-    image: cardImage(card.id, card.image, locale),
+    _lt: lt,
+    name: cardText(card.id, 'name', lt.name, locale),
+    effectText: cardText(card.id, 'effect_text', lt.effectText, locale),
+    image: cardImage(card.id, lt.image, locale),
   }
+}
+
+type LtOrig = { name: string; image: string | null; effectText: string }
+
+function isTutCardLike(o: Record<string, unknown>): o is { id: string; name: string; image: string | null; effectText: string } {
+  return typeof o.id === 'string' && typeof o.name === 'string'
+    && typeof o.effectText === 'string' && 'image' in o
+}
+
+/**
+ * Perverčia VISAS kortas bet kokioje struktūroje (GameState, kaladė) į šio
+ * kliento kalbą. Naudojama PvP: host'o būsena / svečio kaladė ateina siuntėjo
+ * kalba. Keičia tik rodomus laukus; nepakitusios šakos grąžinamos tos pačios.
+ */
+export function localizeCardsDeep<T>(value: T, locale: SupportedLocale = getLocale()): T {
+  const walk = (v: unknown, depth: number): unknown => {
+    if (depth > 12 || v === null || typeof v !== 'object') return v
+    if (Array.isArray(v)) {
+      let changed = false
+      const out = v.map((x) => { const y = walk(x, depth + 1); if (y !== x) changed = true; return y })
+      return changed ? out : v
+    }
+    const o = v as Record<string, unknown>
+    let base: Record<string, unknown> = o
+    if (isTutCardLike(o)) {
+      const loc = localizeTutCard(o, locale) as unknown as Record<string, unknown>
+      if (loc.name !== o.name || loc.image !== o.image || loc.effectText !== o.effectText || (!(o as Record<string, unknown>)._lt && loc._lt)) base = loc
+    }
+    let out: Record<string, unknown> | null = base === o ? null : base
+    for (const k of Object.keys(base)) {
+      if (k === '_lt') continue
+      const x = base[k]
+      if (x === null || typeof x !== 'object') continue
+      const y = walk(x, depth + 1)
+      if (y !== x) { if (!out) out = { ...base }; out[k] = y }
+    }
+    return out ?? o
+  }
+  return walk(value, 0) as T
 }
 
 export function subscribeCardI18n(cb: () => void): () => void {
