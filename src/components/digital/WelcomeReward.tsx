@@ -10,6 +10,7 @@ import { playUiClick, playSuccess } from '@/lib/ui-sound'
 import { useT, useLocale } from '@/lib/i18n/react'
 import { BODY, C, DISPLAY, RewardIcon } from '@/components/digital/progression/kit'
 import { SafeRewardImage } from '@/components/digital/ui/RewardBits'
+import { RavenofBannerButton } from '@/components/digital/ui/RavenofKit'
 import { REWARD_MISSING_ASSET } from '@/lib/rewards/rewardVisuals'
 import type { RewardDefinition } from '@/lib/progression/types'
 
@@ -71,13 +72,15 @@ export function WelcomeReward({ onClaimed }: { onClaimed?: () => void }) {
             </div>
           ))}
         </div>
-        <button onClick={claim} disabled={busy || claimed}
-          style={{ position: 'relative', width: '100%', padding: '13px', borderRadius: 2, fontWeight: 800, fontSize: 16, fontFamily: DISPLAY, cursor: busy || claimed ? 'default' : 'pointer', transition: 'transform .12s',
-            background: claimed ? 'rgba(52,211,153,0.18)' : 'linear-gradient(180deg,#ffe28c,#f3b62c 46%,#c5841a)',
-            color: claimed ? '#34d399' : '#3a2406', border: claimed ? '1px solid rgba(52,211,153,0.5)' : '1px solid #ffeaa6',
-            boxShadow: claimed ? 'none' : 'inset 0 1px 0 rgba(255,255,255,0.6), 0 6px 18px rgba(240,180,41,0.35)' }}>
-          {claimed ? t('onboarding.welcome.claimed') : (busy ? t('onboarding.welcome.claiming') : t('onboarding.welcome.claim'))}
-        </button>
+        {claimed ? (
+          <div style={{ width: '100%', padding: '13px', textAlign: 'center', fontWeight: 800, fontSize: 16, fontFamily: DISPLAY, background: 'rgba(52,211,153,0.18)', color: '#34d399', border: '1px solid rgba(52,211,153,0.5)' }}>
+            {t('onboarding.welcome.claimed')}
+          </div>
+        ) : (
+          <RavenofBannerButton onClick={claim} disabled={busy} style={{ width: '100%', fontSize: 16, padding: '15px 20px' }}>
+            {busy ? t('onboarding.welcome.claiming') : t('onboarding.welcome.claim')}
+          </RavenofBannerButton>
+        )}
       </div>
     </div>,
     document.body,

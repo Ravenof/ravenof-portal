@@ -386,7 +386,10 @@ const C4_STEPS: LessonStep[] = [
     allow: [{ kind: 'attack-any', cardName: MISSION, targetKind: 'artifact' }],
     wrongHint: tr('Tempk misionierių ant priešo artefakto.', 'Drag the missionary onto the enemy artifact.'),
     complete: { on: 'event', eventType: 'attack', side: 'you' } },
-  { id: 'c4-shield', dialogue: [K('c4-08')], ...show(foe(SHIELDED), tr('Magiškasis skydas', 'Magic Shield')), complete: { on: 'next' } },
+  // Skydas uždedamas užtikrintai: gyvoje DB pėstininkas gali būti be Magiškojo skydo – tada silpnas smūgis jį nužudydavo
+  // ir „Dabar kirsk stipriu" likdavo be taikinio.
+  { id: 'c4-shield', apply: { setStatus: [{ side: 'ai', cardName: SHIELDED, status: 'shield' }] },
+    dialogue: [K('c4-08')], ...show(foe(SHIELDED), tr('Magiškasis skydas', 'Magic Shield')), complete: { on: 'next' } },
   { id: 'c4-shield-weak', objective: tr('Numušk skydą silpnu smūgiu', 'Knock the shield off with a weak blow'),
     dialogue: [K('c4-09')], ...drag(mine(DORYS), foe(SHIELDED)),
     allow: [{ kind: 'attack-unit', cardName: DORYS, targetName: SHIELDED }],

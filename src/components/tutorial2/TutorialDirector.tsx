@@ -622,18 +622,20 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
     return null
   }, [])
 
-  const highlightSelectors = useMemo(() => (step?.highlight ?? []).map(resolveSel).filter((x): x is string => !!x),
+  // Kol rodomas skyriaus įžangos komiksas – jokių žiedų / rodyklių / zoom (kitaip rėmelis „kabo" ant paveikslėlio).
+  const introShown = !!introSpec && stepIdx === 0
+  const highlightSelectors = useMemo(() => (introShown ? [] : (step?.highlight ?? []).map(resolveSel).filter((x): x is string => !!x)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [step, resolveSel, stepIdx, dialogueIdx, selTick])
-  const arrowSelector = useMemo(() => (step?.arrowTo ? resolveSel(step.arrowTo) : null),
+    [step, resolveSel, stepIdx, dialogueIdx, selTick, introShown])
+  const arrowSelector = useMemo(() => (!introShown && step?.arrowTo ? resolveSel(step.arrowTo) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [step, resolveSel, stepIdx, dialogueIdx, selTick])
-  const arrowFromSelector = useMemo(() => (step?.arrowFrom ? resolveSel(step.arrowFrom) : null),
+    [step, resolveSel, stepIdx, dialogueIdx, selTick, introShown])
+  const arrowFromSelector = useMemo(() => (!introShown && step?.arrowFrom ? resolveSel(step.arrowFrom) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [step, resolveSel, stepIdx, dialogueIdx, selTick])
-  const zoomSelector = useMemo(() => (step?.zoom ? resolveSel(step.zoom) : null),
+    [step, resolveSel, stepIdx, dialogueIdx, selTick, introShown])
+  const zoomSelector = useMemo(() => (!introShown && step?.zoom ? resolveSel(step.zoom) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [step, resolveSel, stepIdx, dialogueIdx, selTick])
+    [step, resolveSel, stepIdx, dialogueIdx, selTick, introShown])
 
   if (phase === 'loading') {
     return <div style={{ position: 'fixed', inset: 0, zIndex: 200, display: 'grid', placeItems: 'center', background: '#06040b', color: 'var(--gold)' }}>{t('onboarding.tutorial.loadingLesson')}</div>
@@ -683,7 +685,7 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
           arrowFromSelector={arrowFromSelector}
           zoomSelector={zoomSelector}
           zoomLevel={step?.zoomLevel ?? null}
-          label={dialogueDone ? null : lessonText(step?.label, locale, false) ?? null}
+          label={dialogueDone || introShown ? null : lessonText(step?.label, locale, false) ?? null}
           step={stepIdx + 1}
           total={steps.length}
           showNext={!!curDialogue}
