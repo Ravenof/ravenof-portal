@@ -300,7 +300,13 @@ export function ProfileOverviewScreen({ mode = 'owner' }: { mode?: 'owner' | 'pu
         border: `1px solid ${C.gold}`,
       }} />
       <span style={{ minWidth: 0, flex: 'none' }}>
-        <span style={{ display: 'block', font: `800 14px ${DISPLAY}`, color: C.bone, lineHeight: 1.15 }}>{identity.name ?? t('common.player')}</span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 6, font: `800 14px ${DISPLAY}`, color: C.bone, lineHeight: 1.15 }}>
+          {identity.name ?? t('common.player')}
+          {!isPublic && (
+            <button type="button" data-testid="name-edit-compact" onClick={() => { playUiClick(); setNameOpen(true) }} aria-label={t('profile.name.title')} title={t('profile.name.title')}
+              style={{ flex: 'none', width: 30, height: 30, border: `1px solid ${C.lineIn}`, background: 'transparent', color: C.gold, cursor: 'pointer', font: `400 13px ${BODY}` }}>✎</button>
+          )}
+        </span>
         {nameInfo?.previousName && <span style={{ display: 'block', font: `400 9px ${BODY}`, color: C.muted, marginTop: 1 }}>{t('profile.name.formerly', { name: nameInfo.previousName })}</span>}
         <span style={{ display: 'block', font: `700 9px ui-monospace, monospace`, color: C.goldHi, marginTop: 2 }}>{identity.playerId ?? '—'}</span>
       </span>
