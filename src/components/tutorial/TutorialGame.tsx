@@ -324,6 +324,8 @@ function summonFxFor(c: TutCard | null | undefined): SummonFxId | null {
 }
 /** Skrydžio trukmė iki smūgio, kai efektas atėjo per sceną (Kovos šūksnis / ŽMK) – scena laiką jau parodė. */
 const SCENE_PROJ_MS = 440
+/** Sunaikinimas po žalos skrydžio: tiek ms PO smūgio (telpa ilgiausias hit-stop, 85 ms) korta subyra. */
+const DEATH_AFTER_HIT_MS = 90
 /** Čempiono gebėjimo FX: admin parinktas (`skills[i].fx`) → numatytasis pagal čempiono vardą. Kino pop-up jį išjungia. */
 function skillFxFor(c: TutCard | null | undefined, skillIndex: number): SkillFxId | null {
   if (!c) return null
@@ -2254,6 +2256,9 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
       return h
     }
     const projVictims = new Set<string>()  // uid taikinių, kuriems žala JAU paleido projektilą (kad mirtis nedubliuotų)
+    // 902: uid → kada (ms nuo paketo pradžios) žalos SKRYDIS pasieks taikinį. Sunaikinimas ir Paskutinis noras
+    // laukia šio momento – anksčiau korta subyrėdavo po fiksuotų 120 ms, dar žaibui / ugnies kamuoliui neatskridus.
+    const victimHitAt = new Map<string, number>()
     // Jei ankstesniu paketu iškviesta korta dar leidžiasi (v3 choreografija) – šio paketo FX palaukia nusileidimo.
     let fxSeq = Math.max(0, Math.round(summonBusyUntilRef.current - performance.now()))
     let showcaseHold = 0   // showcase (burtas/prakeiksmas/reakcija) rodymo trukmė – ŽMK/projektilai/pop atidedami
@@ -2655,13 +2660,15 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
           if (from) {
             const base = SETTLE + fxSeq; fxSeq += 120
             const srcR = srcRef && srcRef.side !== e.side ? rectOf(srcRef) : null
+            const hitAtV = e.src?.uid ? victimHitAt.get(e.src.uid) : undefined
             const pc = palOf(card).primary
             if (srcR) {
               const melee = srcKind === 'attack'
               const hadDmg = !!(e.src?.uid && projVictims.has(e.src.uid))  // žala jau paleido projektilą į šį taikinį
               const projKind = melee ? 'slash' : factionDirectionalKind(srcCard?.factionName)
               const projCol = melee ? '#ff4a4a' : palOf(srcCard).primary
-              const travel = hadDmg ? 120 : (melee ? 430 : 560)
+              // 902: žala jau paleido skrydį → sunaikinimas laukia jo SMŪGIO (+ hit-stop), ne fiksuotų 120 ms
+              const travel = hadDmg ? Math.max(120, hitAtV != null ? hitAtV + DEATH_AFTER_HIT_MS - base : 0) : (melee ? 430 : 560)
               let gid = 0
               if (card) { gid = ++flyIdRef.current; const gc = card, gx = from.x, gy = from.y; setDeathGhosts((gs) => [...gs, { id: gid, card: gc, x: gx, y: gy }]) }
               // 1) projektilas/kirtis NUO šaltinio iki taikinio (praleidžiam, jei žala jau jį paleido)
@@ -2696,10 +2703,14 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
             } else {
               // Mirtis be aiškaus šaltinio (nuodai, aura, lauko pasyvas) — tyli.
               const dsq = deathStyleFor({ projectile: fxElemType, factionName: card?.factionName ?? null, severity: lastSeverityRef })
+              // 902: jei į šią kortą dar skrenda žalos skrydis – ji stovi vietoje (ghost), kol jis nusileis
+              let gidQ = 0
+              if (hitAtV != null && card) { gidQ = ++flyIdRef.current; const gc = card, gx = from.x, gy = from.y; setDeathGhosts((gs) => [...gs, { id: gidQ, card: gc, x: gx, y: gy }]) }
               window.setTimeout(() => {
                 fxRef.current?.spawn({ kind: dsq.kind, to: from, from, color: dsq.color, color2: dsq.color2, duration: dsq.durationS })
+                if (gidQ) setDeathGhosts((gs) => gs.filter((x) => x.id !== gidQ))
                 startFly()
-              }, base)
+              }, hitAtV != null ? Math.max(base, hitAtV + DEATH_AFTER_HIT_MS) : base)
             }
           } else { startFly() }
           break
@@ -2741,7 +2752,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
           window.setTimeout(() => playAvatarAudio(winId, 'victory'), tBoom + 2400)
           break
         }
-        case 'lastwish': queueTip('lastwish'); if (e.src?.uid) { srcRef = e.src; srcCard = findCard(e.cardName) ?? srcCard; srcKind = 'ability'; srcSkill = null; keepSrc() } break
+        case 'lastwish': queueTip('lastwish'); if (e.src?.uid) { const lwHit = victimHitAt.get(e.src.uid); if (lwHit != null) fxSeq = Math.max(fxSeq, lwHit + DEATH_AFTER_HIT_MS - SETTLE); srcRef = e.src; srcCard = findCard(e.cardName) ?? srcCard; srcKind = 'ability'; srcSkill = null; keepSrc() } break
         case 'battlecry': queueTip('battlecry'); if (e.src?.uid) { srcRef = e.src; srcCard = findCard(e.cardName) ?? srcCard; srcKind = 'ability'; srcSkill = null; keepSrc() } break
         case 'reactionTrigger': {
           // Reakcijos seka (aprobuota 2026-07-25):
@@ -3044,6 +3055,16 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
             // per tą laiką žus ir dings iš DOM, projektilas vis tiek skries į jo vietą
             const sev = e.severity, landAt = projLandAt
             if (sev) lastSeverityRef = sev
+            // 902: tas pats sprendimas, kurį žemiau priima setTimeout (fireProj / sceneProj / ability bloko skrydis),
+            // tik įvertintas DABAR – kad to paties paketo 'death' / 'lastwish' žinotų, kada smūgis nusileis.
+            if (tgt.uid) {
+              const dirOk = !am && !pf && !e.viaReaction && !!(sref && rectOf(sref))
+              const estHit = viaScene
+                ? (dirOk && srcKind === 'ability' && sref?.uid !== tgt.uid && fxStage.available() ? SCENE_PROJ_MS : 0)
+                : dirOk ? projLandMs(factionDirectionalKind(srcCard?.factionName), 1.0)
+                : (pf && srcKind === 'ability' && landAt > 0) ? Math.max(220, landAt - base) : 220
+              if (estHit > 220) victimHitAt.set(tgt.uid, Math.max(victimHitAt.get(tgt.uid) ?? 0, base + estHit))
+            }
             const toEarly = rectOf(tgt)
             window.setTimeout(() => {
               const to = rectOf(tgt) ?? toEarly; if (!to) return
