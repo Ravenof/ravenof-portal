@@ -120,5 +120,23 @@
     "androidInstall": "Install as an app",
     "guestNudge": "You are playing as a guest: the browser may clear its data and your progress would be lost. Link an email in Settings → Account.",
     "dismiss": "Got it"
+  },
+  "beta": {
+    "title": "Closed beta",
+    "body": "Ravenof is currently in closed beta. Enter the access key you received by email – it will be linked to this account.",
+    "placeholder": "Access key",
+    "activate": "Activate",
+    "activating": "Checking…",
+    "ok": "Key activated! Good luck in battle.",
+    "errInvalid": "This key does not exist. Check that you typed it correctly.",
+    "errUsed": "This key has already been used on another account.",
+    "errRevoked": "This key is no longer valid.",
+    "errAuth": "Please sign in or choose to play as a guest first.",
+    "errNetwork": "Could not check the key. Check your internet connection and try again.",
+    "noKey": "No key yet?",
+    "signup": "Sign up for the beta",
+    "guest": "Playing as a guest",
+    "signedInAs": "Signed in as {{email}}",
+    "otherAccount": "Use another account"
   }
 }

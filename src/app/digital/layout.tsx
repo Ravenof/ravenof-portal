@@ -13,6 +13,7 @@ import { Flames } from '@/components/digital/Flames'
 import { SettingsModal } from '@/components/digital/SettingsModal'
 import { NotificationsModal } from '@/components/digital/NotificationsModal'
 import { ContentDownloadGate } from '@/components/digital/ContentDownloadGate'
+import { BetaGate } from '@/components/digital/BetaGate'
 import { RewardCelebrationHost } from '@/components/digital/progression/RewardCelebration'
 import { LiveEventsLayer } from '@/components/digital/LiveEventsLayer'
 import { GlobalChatLayer } from '@/components/digital/GlobalChatLayer'
@@ -234,6 +235,7 @@ export default function DigitalLayout({ children }: { children: React.ReactNode 
         <HubStyles />
         <I18nBoot />
         <main className="relative z-10 flex-1 min-h-0">{children}</main>
+        <BetaGate pathname={pathname} />
         {showRotate && (
           <div className="fixed inset-0 z-[300] flex flex-col items-center justify-center gap-4 px-6 text-center" style={{ background: 'rgba(6,4,11,0.98)' }}>
             <div className="text-6xl" style={{ animation: 'rvnRotateHintApp 1.6s ease-in-out infinite' }}>🔄</div>
@@ -367,6 +369,7 @@ export default function DigitalLayout({ children }: { children: React.ReactNode 
       </div>
 
       <ContentDownloadGate />
+      <BetaGate pathname={pathname} />
       <RewardCelebrationHost />
       <LiveEventsLayer enabled={account.loaded && !!profile} />
       <GlobalChatLayer />

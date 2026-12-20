@@ -120,5 +120,23 @@
     "androidInstall": "Įdiegti kaip programėlę",
     "guestNudge": "Žaidi kaip svečias: naršyklė gali išvalyti duomenis ir progresas dings. Susiek el. paštą Nustatymuose → Paskyra.",
     "dismiss": "Supratau"
+  },
+  "beta": {
+    "title": "Uždara beta",
+    "body": "Ravenof šiuo metu testuojamas uždaroje betoje. Įvesk prieigos raktą, kurį gavai el. paštu – jis prisiriš prie šios paskyros.",
+    "placeholder": "Prieigos raktas",
+    "activate": "Aktyvuoti",
+    "activating": "Tikrinama…",
+    "ok": "Raktas aktyvuotas! Sėkmės mūšiuose.",
+    "errInvalid": "Tokio rakto nėra. Patikrink, ar teisingai įvedei.",
+    "errUsed": "Šis raktas jau panaudotas kitoje paskyroje.",
+    "errRevoked": "Šis raktas nebegalioja.",
+    "errAuth": "Pirmiausia prisijunk arba pasirink žaisti kaip svečias.",
+    "errNetwork": "Nepavyko patikrinti rakto. Patikrink interneto ryšį ir bandyk dar kartą.",
+    "noKey": "Neturi rakto?",
+    "signup": "Registruokis į betą",
+    "guest": "Žaidi kaip svečias",
+    "signedInAs": "Prisijungęs: {{email}}",
+    "otherAccount": "Prisijungti kita paskyra"
   }
 }
