@@ -13,7 +13,7 @@ import '@/styles/cursors.css'
 import App from './App'
 import { AppErrorBoundary } from './ErrorBoundary'
 import { installAppBundleRuntime } from './runtime'
-import { Splash } from './Splash'
+import { Splash, armSplash } from './Splash'
 import { UpdateLayer } from './UpdateLayer'
 import { WebShell } from './WebShell'
 import { getPlatform } from '@/lib/digital/platform'
@@ -31,5 +31,6 @@ import { getPlatform } from '@/lib/digital/platform'
 }
 
 installAppBundleRuntime().finally(() => {
+  armSplash() // 905: meniu muzika tyli, kol groja Kaukas Games intro
   createRoot(document.getElementById('root')!).render(<StrictMode><AppErrorBoundary><App /></AppErrorBoundary><UpdateLayer />{getPlatform() === 'web' && <WebShell />}<Splash /></StrictMode>)
 })
