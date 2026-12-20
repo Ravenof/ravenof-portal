@@ -27,6 +27,29 @@ const THRESH = 0.42
 const CARD_W = 150
 const CARD_H = 210
 const EJECT_MS = 1600
+
+// ── Didelio ekrano mastelis (903) ────────────────────────────────────────────
+// Scena sukurta telefonui (korta 187 px pločio) – 1080p monitoriuje ji likdavo
+// mažytė, kortos teksto nesimatydavo. Telefone mastelis = 1 (niekas nesikeičia),
+// stalinėje versijoje visa scena (pakuotė, išmetimas, vertimas) didinama
+// transform'u tiek, kad korta užimtų ~57 % ekrano aukščio.
+function calcPackScale(): number {
+  if (typeof window === 'undefined') return 1
+  const s = Math.min(window.innerHeight / 460, window.innerWidth / 760, 3)
+  return s > 1.1 ? Math.round(s * 100) / 100 : 1
+}
+function usePackScale(): number {
+  const [s, setS] = useState(calcPackScale)
+  useEffect(() => {
+    const on = () => setS(calcPackScale())
+    on()
+    window.addEventListener('resize', on)
+    return () => window.removeEventListener('resize', on)
+  }, [])
+  return s
+}
+/** Nuo šio mastelio kortos tekstas jau įskaitomas – pavadinimo juosta keliama PO korta, kad jo neuždengtų. */
+const BIG_SCALE = 1.5
 // „kandžiotas" plėšimo kraštas
 const JAG_OUT = 'polygon(0 0, 100% 0, 100% 72%, 94% 100%, 88% 74%, 81% 100%, 74% 72%, 67% 96%, 60% 70%, 53% 100%, 46% 74%, 39% 98%, 32% 72%, 25% 100%, 18% 74%, 11% 96%, 5% 72%, 0 88%)'
 const JAG_IN  = 'polygon(0 0, 100% 0, 100% 78%, 95% 100%, 89% 76%, 82% 100%, 75% 74%, 68% 100%, 61% 72%, 54% 100%, 47% 76%, 40% 100%, 33% 74%, 26% 100%, 19% 76%, 12% 100%, 6% 74%, 0 94%)'
@@ -289,6 +312,10 @@ export function PackOpen({ packId, packName, packImage, onClose, onOpened }: {
 }) {
   const t = useT()
   const cx = useCardI18n()
+  const S = usePackScale()
+  const SRef = useRef(S)
+  SRef.current = S
+  const stageScale: React.CSSProperties = S > 1 ? { transform: `scale(${S})`, transformOrigin: 'center center' } : {}
   // Užsidėta nugarėlė: iškart iš sessionStorage kešo, po to patikslinama RPC.
   const [, setBackTick] = useState(0)
   useEffect(() => {
@@ -335,7 +362,7 @@ export function PackOpen({ packId, packName, packImage, onClose, onOpened }: {
     setDrag((d) => ({ t: 1, fx: d.dir > 0 ? PACK_W : 0, dir: d.dir }))
     playSuccess()
     const c = packCenter()
-    emit(c.x, c.top + STRIP_H, 40, { a0: -Math.PI / 2, spread: 2.4, sp: 5, s: 3, dec: 0.02, c: '#ffd97a', g: 0.06, streak: true })
+    emit(c.x, c.top + STRIP_H * SRef.current, 40, { a0: -Math.PI / 2, spread: 2.4, sp: 5, s: 3, dec: 0.02, c: '#ffd97a', g: 0.06, streak: true })
     // blyksnis + skilimas po 420 ms (nepriklausomai nuo RPC)
     const burstTm = window.setTimeout(() => {
       const cc = packCenter()
@@ -408,8 +435,9 @@ export function PackOpen({ packId, packName, packImage, onClose, onOpened }: {
     const rect = packRef.current?.getBoundingClientRect()
     const dx = e.clientX - startXRef.current
     const dir: 1 | -1 = dx >= 0 ? 1 : -1
-    const tt = Math.min(1, Math.abs(dx) / (PACK_W * 0.7))
-    const fx = rect ? Math.min(PACK_W, Math.max(0, e.clientX - rect.left)) : 0
+    const sc = SRef.current   // scena padidinta transform'u: ekrano px → scenos px
+    const tt = Math.min(1, Math.abs(dx) / (PACK_W * sc * 0.7))
+    const fx = rect ? Math.min(PACK_W, Math.max(0, (e.clientX - rect.left) / sc)) : 0
     // vienas setState per kadrą (pointermove ateina kur kas dažniau nei 60 Hz)
     dragNextRef.current = { t: tt, fx, dir }
     if (!dragRafRef.current) {
@@ -421,7 +449,7 @@ export function PackOpen({ packId, packName, packImage, onClose, onOpened }: {
     const now = performance.now()
     if (rect && tt > 0.02 && now - lastSparkRef.current > 28) {
       lastSparkRef.current = now
-      emit(rect.left + fx, rect.top + STRIP_H, 3, { a0: -Math.PI / 2, spread: 1.6, sp: 2.2, s: 2.2, dec: 0.05, c: Math.random() < 0.5 ? '#ffd97a' : '#ff9a3c', g: 0.08, streak: true })
+      emit(rect.left + fx * sc, rect.top + STRIP_H * sc, 3, { a0: -Math.PI / 2, spread: 1.6, sp: 2.2, s: 2.2, dec: 0.05, c: Math.random() < 0.5 ? '#ffd97a' : '#ff9a3c', g: 0.08, streak: true })
     }
     if (tt >= 1) { dragging.current = false; doOpen() }
   }
@@ -486,7 +514,7 @@ export function PackOpen({ packId, packName, packImage, onClose, onOpened }: {
 
       {/* ── SEALED / OPENING – pakuotė ── */}
       {(phase === 'sealed' || phase === 'opening') && (
-        <div className="flex flex-col items-center gap-2.5 select-none">
+        <div className="flex flex-col items-center gap-2.5 select-none" style={stageScale}>
           <p className="text-center" style={{ font: '700 12px var(--ravenof-font-display)', color: 'var(--ravenof-gold)', letterSpacing: 2, textTransform: 'uppercase', margin: 0, opacity: drag.t > 0.05 || fired ? 0 : 1, transition: 'opacity .3s' }}>
             {t('collection.pack.swipeToOpen')} <span aria-hidden style={{ display: 'inline-block', marginLeft: 6, animation: 'rvnPackArrow 1.2s ease-in-out infinite' }}>➜</span>
           </p>
@@ -558,7 +586,7 @@ export function PackOpen({ packId, packName, packImage, onClose, onOpened }: {
 
       {/* ── EJECT – kortos iššauna vėduokle ir susirenka į kaladę ── */}
       {phase === 'eject' && cards && (
-        <div className="relative pointer-events-none" style={{ width: 0, height: 0 }}>
+        <div className="relative pointer-events-none" style={{ width: 0, height: 0, ...stageScale }}>
           {cards.map((c, i) => {
             const k = i - (cards.length - 1) / 2
             return (
@@ -575,7 +603,7 @@ export function PackOpen({ packId, packName, packImage, onClose, onOpened }: {
 
       {/* ── REVEAL – po vieną ── */}
       {revealing && current && cards && (
-        <div className="flex flex-col items-center gap-4 relative" onClick={advance} style={{ cursor: 'pointer' }}>
+        <div className="flex flex-col items-center gap-4 relative" onClick={advance} style={{ cursor: 'pointer', ...stageScale }}>
           <p className="text-xs font-bold" style={{ color: 'var(--ravenof-text-secondary)', fontFamily: 'var(--ravenof-font-display)', letterSpacing: '0.1em' }}>{revealIdx + 1} / {cards.length}</p>
           <div ref={cardsRef} className="relative" style={{ width: CARD_W * 1.25, height: CARD_H * 1.25, perspective: 900 }}>
             {/* spinduliai + švytėjimas pagal retumą */}
@@ -614,13 +642,18 @@ export function PackOpen({ packId, packName, packImage, onClose, onOpened }: {
                 <CardArt card={current} fx="full" />
                 {current.isNew && <NewBadge label={t('collection.pack.newBadge')} />}
                 <FinishBadge card={current} />
-                <div className="absolute bottom-0 left-0 right-0 px-2 py-1.5 text-center" style={{ background: 'linear-gradient(to top, rgba(0,0,0,.92), rgba(0,0,0,.4) 70%, transparent)' }}>
+                {S < BIG_SCALE && <div className="absolute bottom-0 left-0 right-0 px-2 py-1.5 text-center" style={{ background: 'linear-gradient(to top, rgba(0,0,0,.92), rgba(0,0,0,.4) 70%, transparent)' }}>
                   <p className="text-[12px] font-bold leading-tight truncate" style={{ color: '#fff' }}>{cx.name(current.id, current.name)}</p>
                   <p className="text-[8.5px] font-bold uppercase" style={{ color: col, letterSpacing: 2 }}>{current.rarity ?? ''}</p>
-                </div>
+                </div>}
               </div>
             </motion.div>
           </div>
+          {/* didelis ekranas: kortos tekstas įskaitomas – pavadinimas ir retumas PO korta, ne ant jos */}
+          {S >= BIG_SCALE && <div key={'cap' + revealIdx} className="text-center" style={{ marginTop: -4 }}>
+            <p className="text-[12px] font-bold leading-tight" style={{ color: '#fff' }}>{cx.name(current.id, current.name)}</p>
+            <p className="text-[8.5px] font-bold uppercase" style={{ color: col, letterSpacing: 2 }}>{current.rarity ?? ''}</p>
+          </div>}
           <p className="text-[11px]" style={{ color: 'var(--ravenof-text-secondary)' }}>{revealIdx + 1 < cards.length ? t('collection.pack.tapNext') : t('collection.pack.tapEnd')}</p>
           <button onClick={(e) => { e.stopPropagation(); playUiClick(); setRevealIdx(cards.length) }} className="text-[11px] underline" style={{ color: 'var(--ravenof-text-secondary)' }}>{t('collection.pack.skip')}</button>
         </div>
@@ -645,25 +678,26 @@ export function PackOpen({ packId, packName, packImage, onClose, onOpened }: {
 const CAR_W = 108
 const CAR_H = Math.round(CAR_W * 1.4)
 
-function CarouselCard({ c, i, n, rot, radius, onTap, newLabel }: {
-  c: OpenedCard; i: number; n: number; rot: MotionValue<number>; radius: number; onTap: () => void; newLabel: string
+function CarouselCard({ c, i, n, rot, radius, onTap, newLabel, k = 1 }: {
+  c: OpenedCard; i: number; n: number; rot: MotionValue<number>; radius: number; onTap: () => void; newLabel: string; k?: number
 }) {
+  const cw = Math.round(CAR_W * k), ch = Math.round(CAR_H * k)
   const ang = useTransform(rot, (r) => ((r + (i * 360) / n) * Math.PI) / 180)
   const x = useTransform(ang, (v) => Math.sin(v) * radius)
   const depth = useTransform(ang, (v) => Math.cos(v)) // 1 = priekyje, -1 = gale
-  const y = useTransform(depth, (d) => (1 - d) * 14)
+  const y = useTransform(depth, (d) => (1 - d) * 14 * k)
   const scale = useTransform(depth, (d) => 0.58 + 0.42 * (d + 1) / 2)
   const opacity = useTransform(depth, (d) => 0.42 + 0.58 * (d + 1) / 2)
   const zIndex = useTransform(depth, (d) => Math.round((d + 1) * 50))
   const rotateY = useTransform(ang, (v) => Math.sin(v) * -16)
   const cc = rarityColor(c.rarity)
   return (
-    <motion.div className="absolute left-1/2 top-1/2" style={{ x, y, scale, opacity, zIndex, rotateY, width: CAR_W, marginLeft: -CAR_W / 2, marginTop: -CAR_H / 2 }}>
+    <motion.div className="absolute left-1/2 top-1/2" style={{ x, y, scale, opacity, zIndex, rotateY, width: cw, marginLeft: -cw / 2, marginTop: -ch / 2 }}>
       <button onClick={onTap} className="relative block w-full rounded-md overflow-hidden"
         style={{ aspectRatio: '2.5 / 3.5', border: `2px solid ${cc}`, boxShadow: `0 10px 26px rgba(0,0,0,0.6), 0 0 14px ${cc}55` }}>
         <CardArt card={c} />
-        {c.isNew && <NewBadge label={newLabel} small />}
-        <FinishBadge card={c} small />
+        {c.isNew && <NewBadge label={newLabel} small={k < 1.6} />}
+        <FinishBadge card={c} small={k < 1.6} />
       </button>
     </motion.div>
   )
@@ -678,7 +712,22 @@ function CardCarousel({ cards, onClose }: { cards: OpenedCard[]; onClose: () => 
   const suppressRef = useRef(false)
   const n = cards.length
   const newCount = cards.filter((c) => c.isNew).length
-  const radius = Math.max(120, Math.min(190, n * 24))
+  const baseRadius = Math.max(120, Math.min(190, n * 24))
+  // 903: dideliame ekrane ratas ir kortos auga (telefone k = 1 – kaip buvo).
+  const calcK = useCallback(() => {
+    if (typeof window === 'undefined') return 1
+    const kk = Math.min((window.innerWidth * 0.9) / (2 * baseRadius + CAR_W), (window.innerHeight - 230) / (CAR_H + 60), 3)
+    return kk > 1.15 ? Math.round(kk * 100) / 100 : 1
+  }, [baseRadius])
+  const [k, setK] = useState(calcK)
+  useEffect(() => {
+    const on = () => setK(calcK())
+    on()
+    window.addEventListener('resize', on)
+    return () => window.removeEventListener('resize', on)
+  }, [calcK])
+  const big = k > 1
+  const radius = baseRadius * k
 
   const onDown = (e: React.PointerEvent) => {
     rot.stop()
@@ -709,7 +758,7 @@ function CardCarousel({ cards, onClose }: { cards: OpenedCard[]; onClose: () => 
   }
 
   return (
-    <div className="flex flex-col items-center gap-3 w-full max-w-[560px] select-none">
+    <div className="flex flex-col items-center gap-3 w-full select-none" style={{ maxWidth: big ? Math.round(2 * radius + CAR_W * k + 40) : 560 }}>
       <div className="text-center">
         <div className="ravenof-ornament" aria-hidden><i /></div>
         <p style={{ font: '700 17px var(--ravenof-font-display)', color: 'var(--ravenof-gold-bright)', letterSpacing: 3, textTransform: 'uppercase', margin: '6px 0 0' }}>{t('collection.pack.yourCards')}</p>
@@ -719,12 +768,12 @@ function CardCarousel({ cards, onClose }: { cards: OpenedCard[]; onClose: () => 
       {/* karuselė ore */}
       <div onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
         className="relative w-full cursor-grab active:cursor-grabbing"
-        style={{ height: 'min(52vh, 400px)', touchAction: 'none', perspective: 1000 }}>
+        style={{ height: big ? Math.round(CAR_H * k + 70) : 'min(52vh, 400px)', touchAction: 'none', perspective: big ? 1000 * k : 1000 }}>
         {/* švelnus švytėjimas už rato */}
         <div aria-hidden className="absolute left-1/2 top-1/2 pointer-events-none" style={{ width: radius * 2.4, height: radius * 1.6, transform: 'translate(-50%, -50%)', background: 'radial-gradient(ellipse 50% 50% at 50% 50%, rgba(240,180,41,0.10), transparent 70%)', filter: 'blur(6px)' }} />
         <div className="absolute inset-0" style={{ transformStyle: 'preserve-3d' }}>
           {cards.map((c, i) => (
-            <CarouselCard key={c.id + '-' + i} c={c} i={i} n={n} rot={rot} radius={radius} newLabel={t('collection.pack.newBadge')}
+            <CarouselCard key={c.id + '-' + i + '-' + k} c={c} i={i} n={n} rot={rot} radius={radius} k={k} newLabel={t('collection.pack.newBadge')}
               onTap={() => { if (suppressRef.current) return; playCardFlip(); setZoom(i) }} />
           ))}
         </div>
@@ -739,14 +788,21 @@ function CardCarousel({ cards, onClose }: { cards: OpenedCard[]; onClose: () => 
       {zoom != null && cards[zoom] && (
         <div className="fixed inset-0 z-[190] flex items-center justify-center p-6" style={{ background: 'rgba(4,3,8,0.88)' }} onClick={() => setZoom(null)}>
           <motion.div initial={{ scale: 0.55, opacity: 0.4 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 22 }}
-            className="relative rounded-lg overflow-hidden" style={{ width: 'min(300px, 74vw, 60vh)', aspectRatio: '2.5 / 3.5', border: `3px solid ${rarityColor(cards[zoom].rarity)}`, boxShadow: `0 0 34px ${rarityColor(cards[zoom].rarity)}aa` }}>
-            <CardArt card={cards[zoom]} fx="full" />
-            {cards[zoom].isNew && <NewBadge label={t('collection.pack.newBadge')} />}
-            <FinishBadge card={cards[zoom]} />
-            <div className="absolute bottom-0 left-0 right-0 px-2 py-1.5 text-center" style={{ background: 'rgba(0,0,0,0.8)' }}>
-              <p className="text-[13px] leading-tight" style={{ color: '#fff' }}>{cx.name(cards[zoom].id, cards[zoom].name)}</p>
-              <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: rarityColor(cards[zoom].rarity) }}>{cards[zoom].rarity ?? ''}</p>
+            className="flex flex-col items-center gap-3">
+            <div className="relative rounded-lg overflow-hidden" style={{ width: big ? 'min(74vw, 56vh)' : 'min(300px, 74vw, 60vh)', aspectRatio: '2.5 / 3.5', border: `3px solid ${rarityColor(cards[zoom].rarity)}`, boxShadow: `0 0 34px ${rarityColor(cards[zoom].rarity)}aa` }}>
+              <CardArt card={cards[zoom]} fx="full" />
+              {cards[zoom].isNew && <NewBadge label={t('collection.pack.newBadge')} />}
+              <FinishBadge card={cards[zoom]} />
+              {!big && <div className="absolute bottom-0 left-0 right-0 px-2 py-1.5 text-center" style={{ background: 'rgba(0,0,0,0.8)' }}>
+                <p className="text-[13px] leading-tight" style={{ color: '#fff' }}>{cx.name(cards[zoom].id, cards[zoom].name)}</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: rarityColor(cards[zoom].rarity) }}>{cards[zoom].rarity ?? ''}</p>
+              </div>}
             </div>
+            {/* didelis ekranas: kortos tekstas įskaitomas – pavadinimas PO korta, ne ant jos */}
+            {big && <div className="text-center">
+              <p className="text-[18px] font-bold leading-tight" style={{ color: '#fff' }}>{cx.name(cards[zoom].id, cards[zoom].name)}</p>
+              <p className="text-[12px] font-bold uppercase tracking-widest" style={{ color: rarityColor(cards[zoom].rarity) }}>{cards[zoom].rarity ?? ''}</p>
+            </div>}
           </motion.div>
         </div>
       )}
