@@ -77,11 +77,47 @@ async function setNum(card, txt) {
   return all.length
 }
 
+
+// ── Naujų iliustracijų įdėjimas: UI siunčia NNN.png baitus iš tools/figma-card-sink.mjs (/art/…) ──
+// Korta randama pagal tą patį numeravimą kaip eksporte; tikrinama, kad kortos apačioje būtų tas pats numeris.
+// Iliustracijos sluoksnis (CHARACTER) ištempiamas per visą kortą (0,0 – kortos dydis) ir užpildomas FILL.
+let artCache = null
+function artRect(card) {
+  const direct = card.children.find((k) => k.name === 'CHARACTER' && k.type === 'RECTANGLE')
+  if (direct) return direct
+  const imgs = card.findAll((k) => k.type === 'RECTANGLE' && Array.isArray(k.fills) && k.fills.some((f) => f.type === 'IMAGE'))
+  return imgs.sort((a, b) => b.width * b.height - a.width * a.height)[0] || null
+}
+async function placeArt(n, bytes) {
+  if (!artCache) artCache = await collect()
+  const o = artCache.ordered[n - 1]
+  if (!o) return `${n}: kortos su tokiu numeriu nėra`
+  const nn = numberNode(o.lt)
+  if (!nn || !new RegExp('^\\s*' + n + '\\s*/').test(nn.characters)) return `${n}: numeris kortoje nesutampa (${nn ? nn.characters : '?'}) – praleista`
+  const hash = figma.createImage(bytes).hash
+  const done = []
+  for (const side of ['lt', 'en']) {
+    const card = o[side]; if (!card) { done.push(side + ': nėra'); continue }
+    const r = artRect(card); if (!r) { done.push(side + ': nerastas CHARACTER'); continue }
+    r.x = 0; r.y = 0; r.resize(card.width, card.height)
+    r.fills = [{ type: 'IMAGE', imageHash: hash, scaleMode: 'FILL' }]
+    done.push(side + ' ✓')
+  }
+  return `${n} ${cardName(o.lt)}: ${done.join(', ')}`
+}
+
 let ackResolve = null
 const waitAck = () => new Promise((r) => { ackResolve = r })
 
 figma.ui.onmessage = async (msg) => {
   if (msg.type === 'ack') { const r = ackResolve; ackResolve = null; r && r(msg); return }
+  if (msg.type === 'artstart') { artCache = null; return }
+  if (msg.type === 'art') {
+    let line
+    try { line = await placeArt(Number(msg.n), msg.bytes) } catch (e) { line = msg.n + ': KLAIDA ' + (e && e.message ? e.message : String(e)) }
+    figma.ui.postMessage({ type: 'artdone', line })
+    return
+  }
   if (msg.type === 'replace') {
     // Teksto pakeitimas kortose (abu puslapiai): pvz. vardo rašybos klaida
     try {

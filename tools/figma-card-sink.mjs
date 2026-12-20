@@ -2,18 +2,31 @@
 // ── Priima kortų PNG iš Figma plugin'o (tools/figma-cards-plugin) ────────────────
 // node tools/figma-card-sink.mjs  → klauso http://localhost:47821, saugo į store-media/cards-figma-export/
 import http from 'node:http'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync } from 'node:fs'
 import { resolve, dirname, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = resolve(root, 'store-media/cards-figma-export')
+// Naujos iliustracijos (NNN.png = kortos numeris), kurias plugin'as sudeda į LT ir EN kortas
+const ART = resolve(root, 'store-media/naujos-iliustracijos')
 mkdirSync(OUT, { recursive: true })
-const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'content-type' }
+const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'content-type' }
 let files = 0
 http.createServer((req, res) => {
   if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end() }
   const u = new URL(req.url, 'http://x')
+  if (req.method === 'GET') {
+    try {
+      if (u.pathname === '/art/list') {
+        const list = existsSync(ART) ? readdirSync(ART).filter((f) => /^\d{3}\.png$/.test(f)).map((f) => Number(f.slice(0, 3))).sort((a, b) => a - b) : []
+        res.writeHead(200, { ...cors, 'content-type': 'application/json' }); return res.end(JSON.stringify(list))
+      }
+      const m = /^\/art\/(\d{3})\.png$/.exec(u.pathname)
+      if (m) { const buf = readFileSync(resolve(ART, m[1] + '.png')); res.writeHead(200, { ...cors, 'content-type': 'image/png' }); return res.end(buf) }
+    } catch (e) { res.writeHead(404, cors); return res.end(e.message) }
+    res.writeHead(404, cors); return res.end()
+  }
   const chunks = []
   req.on('data', (c) => chunks.push(c))
   req.on('end', () => {
@@ -30,4 +43,4 @@ http.createServer((req, res) => {
       res.writeHead(200, cors); res.end('ok')
     } catch (e) { console.error(e.message); res.writeHead(400, cors); res.end(e.message) }
   })
-}).listen(47821, () => console.log('Laukiu Figma plugin\'o: http://localhost:47821 →', OUT))
+}).listen(47821, () => { console.log('Laukiu Figma plugin\'o: http://localhost:47821 →', OUT); console.log('Naujos iliustracijos iš:', ART) })

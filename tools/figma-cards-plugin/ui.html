@@ -10,6 +10,7 @@
   <button id="r">2. Sunumeruoti</button>
   <button id="e">3. Eksportuoti PNG</button>
 </div>
+<div><button id="ai"><b>Įdėti naujas iliustracijas</b></button> (iš store-media/naujos-iliustracijos, LT + EN)</div>
 <div>Tik šios kortos (nr., pvz. 9,13,20): <input id="only" style="width:200px"> <button id="eo">Eksportuoti tik jas</button></div>
 <div>Pakeisti tekstą: <input id="rf" style="width:110px"> → <input id="rt" style="width:110px"> <button id="rb">Pakeisti</button></div>
 <div id="p"></div>
@@ -23,11 +24,30 @@
   document.getElementById('e').onclick = () => { o.textContent = 'Eksportuojama…'; send('export') }
   document.getElementById('eo').onclick = () => { o.textContent = 'Eksportuojama…'; parent.postMessage({ pluginMessage: { type: 'export', only: document.getElementById('only').value } }, '*') }
   document.getElementById('rb').onclick = () => { o.textContent = 'Keičiama…'; parent.postMessage({ pluginMessage: { type: 'replace', from: document.getElementById('rf').value, to: document.getElementById('rt').value } }, '*') }
+  let artWait = null
+  document.getElementById('ai').onclick = async () => {
+    try {
+      const list = await (await fetch(SINK + '/art/list')).json()
+      if (!list.length) { o.textContent = 'Aplanke store-media/naujos-iliustracijos nėra NNN.png failų'; return }
+      o.textContent = 'Dedama ' + list.length + ' iliustracijų…\n'
+      parent.postMessage({ pluginMessage: { type: 'artstart' } }, '*')
+      let i = 0
+      for (const n of list) {
+        i++; p.textContent = 'Iliustracija ' + i + '/' + list.length
+        const bytes = new Uint8Array(await (await fetch(SINK + '/art/' + String(n).padStart(3, '0') + '.png')).arrayBuffer())
+        const line = await new Promise((res) => { artWait = res; parent.postMessage({ pluginMessage: { type: 'art', n, bytes } }, '*') })
+        o.textContent += line + '\n'
+      }
+      p.textContent = 'Baigta. Dabar spausk „Eksportuoti tik jas“.'
+      document.getElementById('only').value = list.join(',')
+    } catch (e) { o.textContent = 'KLAIDA: ' + e.message + ' (ar paleistas tools/figma-card-sink.mjs?)' }
+  }
   const ack = (ok) => parent.postMessage({ pluginMessage: { type: 'ack', ok } }, '*')
   onmessage = async (ev) => {
     const m = ev.data.pluginMessage; if (!m) return
     if (m.type === 'log') { o.textContent = m.text; p.textContent = '' }
     if (m.type === 'progress') p.textContent = m.text
+    if (m.type === 'artdone' && artWait) { const r = artWait; artWait = null; r(m.line) }
     if (m.type === 'only') document.getElementById('only').value = m.list
     if (m.type === 'file') {
       try { const r = await fetch(SINK + '/file?path=' + encodeURIComponent(m.path), { method: 'POST', body: m.bytes }); ack(r.ok) } catch { ack(false) }
