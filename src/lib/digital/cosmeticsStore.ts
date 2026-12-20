@@ -6,7 +6,7 @@
 // Taisyklės:
 //   • Kol loaded=false — UI rodo skeleton, NE default vizualą (kad nemirgėtų).
 //   • activeAvatar()/activeCardBack() VISADA grąžina naudotiną vizualą:
-//     pasirinktas → numatytasis (av_nekronautas / cb_default) → statinis kelias.
+//     pasirinktas → numatytasis (av_samdinys / cb_default) → statinis kelias.
 //   • setActiveAvatar/CardBack: optimistinis atnaujinimas → serverio validacija
 //     (rvn_set_active_*) → rollback su klaida, jei atmetė. Dvigubas paspaudimas
 //     blokuojamas (busy).
@@ -17,7 +17,7 @@ import { createClient } from '@/lib/supabase/client'
 import { getCosmetics, getActiveAvatarFrame, DEFAULT_AVATAR_FRAME_ID, DEFAULT_AVATAR_FRAME_SRC, type Cosmetic, type CosmeticsState } from '@/lib/cosmetics'
 import { registerCosmeticLookup } from '@/lib/rewards/rewardVisuals'
 
-export const DEFAULT_AVATAR_ID = 'av_nekronautas'
+export const DEFAULT_AVATAR_ID = 'av_samdinys'
 export const DEFAULT_CARD_BACK_ID = 'cb_default'
 /** Statinis absoliutus fallback — naudojamas ir kai katalogas nepasiekiamas. */
 export const DEFAULT_CARD_BACK_SRC = '/card-backs/v2/cb-default.webp'
@@ -184,7 +184,7 @@ function visualOf(c: Cosmetic | null, fallback: CosmeticVisual): CosmeticVisual 
 /** Aktyvus avataras — pasirinktas → numatytasis → neutralus (be sulūžusio img). */
 export function activeAvatarVisual(state: Pick<CosmeticsStore, 'items' | 'active' | 'defaults'>): CosmeticVisual {
   const def = visualOf(cosmeticById(state, state.defaults.avatar), {
-    id: DEFAULT_AVATAR_ID, name: 'Nekronautas', url: null, css: null, emoji: '☠',
+    id: DEFAULT_AVATAR_ID, name: 'Torvis, Samdinys', url: null, css: null, emoji: '⚔',
   })
   return visualOf(cosmeticById(state, state.active.avatar), def)
 }

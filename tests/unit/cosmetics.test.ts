@@ -80,9 +80,9 @@ describe('cosmeticVisual — grid fallback be tuščių plytelių', () => {
   })
 })
 
-describe('kanoniniai default ID sutampa su migracija 20260860', () => {
-  it('av_nekronautas / cb_default', () => {
-    expect(DEFAULT_AVATAR_ID).toBe('av_nekronautas')
+describe('kanoniniai default ID sutampa su migracija 20261221', () => {
+  it('av_samdinys / cb_default', () => {
+    expect(DEFAULT_AVATAR_ID).toBe('av_samdinys')
     expect(DEFAULT_CARD_BACK_ID).toBe('cb_default')
   })
 })
