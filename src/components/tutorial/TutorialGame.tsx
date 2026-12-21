@@ -5157,6 +5157,9 @@ doAction({ t: 'endTurn', actor: 'you' })
             <button key={a.uid} data-artifact-uid={a.uid}
               onClick={() => side === 'ai' && onTargetClick({ kind: 'artifact', side: 'ai', uid: a.uid })}
               onContextMenu={(e) => { e.preventDefault(); setInspect(a.card) }}
+              onMouseEnter={!isTouch ? (ev) => setHoverCard({ card: a.card, x: ev.clientX, y: ev.clientY }) : undefined}
+              onMouseMove={!isTouch ? (ev) => setHoverCard((hh) => hh ? { ...hh, x: ev.clientX, y: ev.clientY } : { card: a.card, x: ev.clientX, y: ev.clientY }) : undefined}
+              onMouseLeave={!isTouch ? () => setHoverCard(null) : undefined}
               onTouchStart={() => { lpRef.current = setTimeout(() => { playCardFlip(); openInspectHeld(a.card) }, 450) }}
               onTouchEnd={() => { if (lpRef.current) { clearTimeout(lpRef.current); lpRef.current = null } }}
               onTouchMove={() => { if (lpRef.current) { clearTimeout(lpRef.current); lpRef.current = null } }}
