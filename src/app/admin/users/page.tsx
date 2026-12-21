@@ -58,7 +58,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
     <div className="min-h-screen" style={{ background: 'var(--bg-base)', color: 'var(--text-primary)' }}>
       <AdminPageHeader crumbs={[{ label: 'Žaidėjai' }]} title="Naudotojai" description="Žaidėjų paskyros, rolės ir dovanos." actions={<AdminAction href="/admin/bugs">Klaidų pranešimai</AdminAction>} />
 
-      <div className="max-w-screen-xl mx-auto px-6 py-6">
+      <div className="w-full mx-auto px-4 py-6">
         {error && (
           <div className="mb-4 p-3 rounded-lg text-sm" style={{ background: '#ef444420', color: '#ef4444' }}>
             Klaida: {error.message}

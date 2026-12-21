@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 export function UserDangerButtons({ userId, isBanned }: { userId: string; isBanned: boolean }) {
   const router = useRouter()
   return (
-    <div className="flex items-center gap-1.5 flex-wrap">
+    <div className="flex flex-col items-start gap-1.5" style={{ minWidth: 150 }}>
       <BanButton
         userId={userId}
         isBanned={isBanned}

@@ -47,8 +47,8 @@ export async function deleteUser(targetUserId: string): Promise<{ error?: string
   if (adminProfile?.role !== 'admin') return { error: 'Neturi admin teisių' }
   if (targetUserId === user.id) return { error: 'Negali ištrinti savo paskyros' }
 
-  // profiles FK cascades to most tables; explicitly clean up auth-linked data
-  const { error } = await supabase.from('profiles').delete().eq('id', targetUserId)
+  // Trina ir profilį, ir auth vartotoją (SECURITY DEFINER RPC – per RLS profilio trynimas tyliai nieko nedarydavo)
+  const { error } = await supabase.rpc('rvn_admin_delete_user', { p_target: targetUserId })
   if (error) return { error: error.message }
 
   revalidatePath('/admin/users')
