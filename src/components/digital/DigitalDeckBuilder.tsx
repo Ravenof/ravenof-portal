@@ -24,7 +24,7 @@ import { SmartImg } from '@/components/ui/SmartImg'
 import { GameCard } from '@/components/ui/GameCard'
 import { CardFinishFor } from '@/components/ui/CardFinishLayer'
 import { CardFinishPicker } from './CardFinishPicker'
-import { useT, useContent, useCardI18n } from '@/lib/i18n/react'
+import { useT, useContent, useCardI18n, useGameContent } from '@/lib/i18n/react'
 import { useDesktopUi } from './ui/useDesktopUi'
 import { DT, deskGrid } from './ui/deskTokens'
 import { useDialogFocus } from './ui/DeskKit'
@@ -675,7 +675,7 @@ export function DigitalDeckBuilder({ userId, cards: cardsRaw, factions, collecti
                         style={{ background: `linear-gradient(90deg, ${col}26 0%, rgba(10,8,16,0.85) 55%)`, border: `1px solid ${col}44`, borderLeft: `3px solid ${col}`, opacity: dragCard?.id === e.card.id ? 0.35 : 1, transition: 'opacity .15s' }}>
                         <span className="flex items-center justify-center rounded-full shrink-0 tabular-nums" style={{ width: desktop ? 24 : 17, height: desktop ? 24 : 17, fontSize: desktop ? 11.5 : 9, fontWeight: 800, background: `rgba(${GOLD},0.9)`, color: '#1a0f04' }}>{e.card.gold_cost}</span>
                         <button onClick={() => { playUiClick(); setPreview(e.card) }} className="flex-1 min-w-0 text-left">
-                          <span className="block font-semibold truncate" title={desktop ? e.card.name : undefined} style={{ fontSize: desktop ? 14 : 10.5, color: 'var(--ravenof-text-primary)' }}>{e.card.is_champion ? '★ ' : ''}{e.card.name}</span>
+                          <span className="block font-semibold truncate" title={desktop ? cx.name(e.card.id, e.card.name) : undefined} style={{ fontSize: desktop ? 14 : 10.5, color: 'var(--ravenof-text-primary)' }}>{e.card.is_champion ? '★ ' : ''}{cx.name(e.card.id, e.card.name)}</span>
                         </button>
                         <button onClick={() => dec(e.card)} className="rvn-press flex items-center justify-center rounded-md shrink-0" style={{ width: desktop ? 32 : 24, height: desktop ? 32 : 24, background: 'rgba(180,68,79,0.14)', border: '1px solid rgba(180,68,79,0.4)', color: '#c65563' }} aria-label={t('deckBuilder.less')}><Minus className={desktop ? 'w-4 h-4' : 'w-3 h-3'} /></button>
                         <span className="font-bold tabular-nums text-center shrink-0" style={{ width: desktop ? 28 : 18, fontSize: desktop ? 14 : 10.5, color: 'var(--ravenof-gold)' }}>×{e.quantity}</span>
@@ -822,6 +822,7 @@ function HoverCardPreview({ card, x, y, rightLimit, rect, desktop = false }: { c
 }
 
 function HoverCardPreviewBox({ card, left, top, W, H }: { card: CardWithRelations; left: number; top: number; W: number; H: number }) {
+  const gc = useGameContent()
   const col = rarityColor(card.rarity?.name)
   return (
     <div className="fixed z-[220] pointer-events-none rounded-xl overflow-hidden" style={{ left, top, width: W, height: H, border: `2px solid ${col}`, boxShadow: `0 18px 50px rgba(0,0,0,0.8), 0 0 28px ${col}66`, background: '#0d0a14' }}>
@@ -830,13 +831,14 @@ function HoverCardPreviewBox({ card, left, top, W, H }: { card: CardWithRelation
         : <span className="absolute inset-0 flex items-center justify-center text-4xl">🎴</span>}
       <span className="absolute bottom-0 left-0 right-0 px-2 py-1 text-center" style={{ background: 'rgba(0,0,0,0.82)' }}>
         <span className="block font-bold truncate" style={{ fontSize: 14, color: '#fff' }}>{card.name}</span>
-        <span className="block" style={{ fontSize: 11, color: col }}>{card.rarity?.name ?? ''}{card.card_type?.name ? ' · ' + card.card_type.name : ''}</span>
+        <span className="block" style={{ fontSize: 11, color: col }}>{gc.rarity(card.rarity?.name)}{card.card_type?.name ? ' · ' + gc.cardType(card.card_type.name) : ''}</span>
       </span>
     </div>
   )
 }
 
 function BuilderPreview({ c, owned, deckQty, onAdd, onClose, desktop = false }: { c: CardWithRelations; owned: number; deckQty: number; onAdd: () => boolean; onClose: () => void; desktop?: boolean }) {
+  const gc = useGameContent()
   const t = useT()
   const [bad, setBad] = useState(false)
   const col = rarityColor(c.rarity?.name)
@@ -860,10 +862,10 @@ function BuilderPreview({ c, owned, deckQty, onAdd, onClose, desktop = false }: 
         <div className={`flex-1 min-w-0 flex flex-col overflow-y-auto ${desktop ? 'p-6 gap-3' : 'p-4 gap-2'}`} style={desktop ? { paddingRight: 56 } : undefined}>
           <div className={desktop ? 'flex items-start justify-between gap-2 flex-wrap' : 'flex items-center justify-between gap-2'}>
             <h2 className={desktop ? 'font-bold rvn-clamp2' : 'text-base font-bold truncate'} style={{ fontFamily: 'var(--rvn-font-display)', color: 'var(--ravenof-text-primary)', fontSize: desktop ? DT.fs.h2 : undefined }}>{c.name}</h2>
-            <span className={desktop ? 'font-bold px-2 py-0.5 rounded-full shrink-0' : 'text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0'} style={{ fontSize: desktop ? DT.fs.label : undefined, color: col, border: `1px solid ${col}` }}>{c.rarity?.name ?? '—'}</span>
+            <span className={desktop ? 'font-bold px-2 py-0.5 rounded-full shrink-0' : 'text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0'} style={{ fontSize: desktop ? DT.fs.label : undefined, color: col, border: `1px solid ${col}` }}>{c.rarity?.name ? gc.rarity(c.rarity.name) : '—'}</span>
           </div>
           <div className={desktop ? 'flex flex-wrap gap-x-3' : 'flex flex-wrap gap-x-3 text-[11px]'} style={{ fontSize: desktop ? DT.fs.help : undefined, color: 'var(--ravenof-text-secondary)' }}>
-            <span>🪙 {c.gold_cost}</span>{c.attack != null && <span>⚔️ {c.attack}</span>}{c.health != null && <span>❤️ {c.health}</span>}{c.faction?.name && <span>· {c.faction.name}</span>}{c.card_type?.name && <span>· {c.card_type.name}</span>}
+            <span>🪙 {c.gold_cost}</span>{c.attack != null && <span>⚔️ {c.attack}</span>}{c.health != null && <span>❤️ {c.health}</span>}{c.faction?.name && <span>· {gc.faction(c.faction.name)}</span>}{c.card_type?.name && <span>· {gc.cardType(c.card_type.name)}</span>}
           </div>
           {(c.effect_text || c.description) && <p className={desktop ? 'leading-snug' : 'text-xs leading-snug'} style={{ fontSize: desktop ? DT.fs.body : undefined, color: 'var(--ravenof-text-secondary)' }}>{c.effect_text || c.description}</p>}
           <CardFinishPicker cardId={c.id} rarity={c.rarity?.name} owned={owned} desktop={desktop} />
