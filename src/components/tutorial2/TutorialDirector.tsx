@@ -46,6 +46,29 @@ import type { StarterDeck } from '@/lib/starterDecks'
 import { StarterDeckOnboarding } from '@/components/digital/onboarding/StarterDeckOnboarding'
 
 /** Finalo priešininkas: Demonų orda; jei žaidėjas pats žaidžia demonais – Mirties maršas. */
+/** Pamokų scenarijai kortas vadina LT vardais, o kovos būsenoje EN kalboje vardai išversti
+ *  (LT originalas – `_lt`). Visi palyginimai eina per LT vardą. */
+const ltName = (c: { name?: string } | null | undefined): string | undefined =>
+  (c as { _lt?: { name?: string } } | null | undefined)?._lt?.name ?? c?.name
+/** Įvykio (log) vardas gali būti išverstas – atverčiam į LT pagal kovos kortas. */
+function ltOfName(g: GameState | null | undefined, n: string | undefined): string | undefined {
+  if (!g || !n) return n
+  for (const ps of [g.you, g.ai]) {
+    const pools: Array<Array<{ name?: string } | null | undefined>> = [ps.hand, ps.deck, ps.discard, ps.units.map((u) => u?.card)]
+    for (const pool of pools) for (const c of pool) if (c && c.name === n) return ltName(c)
+  }
+  return n
+}
+/** Lokalizuotas (rodomas) kortos vardas pagal LT vardą – DOM selektoriams. */
+function shownName(g: GameState | null | undefined, lt: string): string {
+  if (!g) return lt
+  for (const ps of [g.you, g.ai]) {
+    const pools: Array<Array<{ name?: string } | null | undefined>> = [ps.hand, ps.deck, ps.discard, ps.units.map((u) => u?.card)]
+    for (const pool of pools) for (const c of pool) if (c && ltName(c) === lt && c.name) return c.name
+  }
+  return lt
+}
+
 const FINALE_FOE_FACTION = 9
 const FINALE_FOE_FALLBACK = 6
 
@@ -246,7 +269,7 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
       const remove = (side: Side, names: string[]) => {
         const ps = P(g, side)
         for (const nm of names) {
-          const i = ps.units.findIndex((u) => u?.card.name === nm)
+          const i = ps.units.findIndex((u) => ltName(u?.card) === nm)
           if (i < 0) continue
           const u = ps.units[i]!
           ps.discard.push(u.card)
@@ -268,7 +291,7 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
       if (m.addBoardYou?.length) place('you', m.addBoardYou)
       if (m.addBoardAi?.length) place('ai', m.addBoardAi)
       for (const st of m.setStatus ?? []) {
-        const u = P(g, st.side).units.find((x) => x?.card.name === st.cardName)
+        const u = P(g, st.side).units.find((x) => ltName(x?.card) === st.cardName)
         if (!u) continue
         if (st.status === 'shield') u.shield = true
         else if (st.status === 'stealth') u.stealth = true
@@ -328,16 +351,16 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
   const runScripted = useCallback((g: GameState, a: ScriptedAction) => {
     const findFoe = (name?: string): TargetRef => {
       if (!name) return { kind: 'player', side: 'you' }
-      const t = g.you.units.find((x) => x?.card.name === name)
+      const t = g.you.units.find((x) => ltName(x?.card) === name)
       return t ? { kind: 'unit', side: 'you', uid: t.uid } : { kind: 'player', side: 'you' }
     }
     if (a.type === 'play') {
       // Scenarijaus korta gali būti dar kaladėje (priešas jos neištraukė) — mokymai
       // yra režisuotas spektaklis, tad pasiimam ją į ranką ir, jei reikia, pridedam
       // aukso. Kitaip priešas per savo ėjimą „nieko nedaro" ir atrodo kaip bug'as.
-      let u = g.ai.hand.find((c) => c.name === a.cardName)
+      let u = g.ai.hand.find((c) => ltName(c) === a.cardName)
       if (!u) {
-        const di = g.ai.deck.findIndex((c) => c.name === a.cardName)
+        const di = g.ai.deck.findIndex((c) => ltName(c) === a.cardName)
         if (di >= 0) { u = g.ai.deck[di]; g.ai.deck.splice(di, 1); g.ai.hand.push(u) }
       }
       if (!u) { console.warn('[tutorial] enemyScript: kortos nėra nei rankoje, nei kaladėje:', a.cardName); return }
@@ -351,7 +374,7 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
       // priešas „nieko nedaro", reakcija nesuveikia, o Korvas kalba, lyg būtų.
       const canHit = (x: (typeof g.ai.units)[number]) =>
         !!x && !x.isChampion && !x.statuses.frozen && !x.statuses.stunned && (x.atk ?? 0) > 0
-      let at = g.ai.units.find((x) => x?.card.name === a.attackerCard && canHit(x))
+      let at = g.ai.units.find((x) => ltName(x?.card) === a.attackerCard && canHit(x))
         ?? g.ai.units.find((x) => canHit(x))
         ?? null
       if (!at && pool) {
@@ -384,7 +407,7 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
     // per ankstesnį žingsnį, įvykis jau būtų praėjęs ir pamoka įstrigtų.
     if (c.on === 'mulliganDone') { if (!g.pendingMulligan?.you) advanceStep(); return }
     if (c.on === 'event') {
-      const hit = fresh.some((e) => e.t === c.eventType && (!c.side || e.side === c.side) && (!c.cardName || e.cardName === c.cardName))
+      const hit = fresh.some((e) => e.t === c.eventType && (!c.side || e.side === c.side) && (!c.cardName || e.cardName === c.cardName || ltOfName(g, e.cardName) === c.cardName))
       // Kol atviras žaidėjo pasirinkimas (Kovos šūksnio taikiniai, iškvietimas iš kapinyno ir pan.),
       // į kitą žingsnį neinam – kitaip mokytojas jau aiškina kitą dalyką, o ekrane dar pasirinkimo langas.
       if (hit) eventHitStep.current = stepIdxRef.current
@@ -419,11 +442,11 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
     if (a.kind === 'attack-unit' && a.targetName) runMutation({ removeBoardAi: [a.targetName] })
     else if (a.kind === 'play-unit' && a.cardName) {
       const g = gameRef.current
-      const inHand = g?.you.hand.some((c) => c.name === a.cardName)
-      const onBoard = g?.you.units.some((u) => u?.card.name === a.cardName)
+      const inHand = g?.you.hand.some((c) => ltName(c) === a.cardName)
+      const onBoard = g?.you.units.some((u) => ltName(u?.card) === a.cardName)
       if (inHand && !onBoard) {
         apiRef.current?.mutate((gg) => {
-          const i = gg.you.hand.findIndex((c) => c.name === a.cardName)
+          const i = gg.you.hand.findIndex((c) => ltName(c) === a.cardName)
           if (i >= 0) gg.you.hand.splice(i, 1)
         })
         runMutation({ addBoardYou: [a.cardName] })
@@ -456,7 +479,7 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
     const s = steps[stepIdxRef.current]
     if (!s || dialogueActiveRef.current) return
     if (s.complete.on !== 'inspect') return
-    if (s.complete.cardName && s.complete.cardName !== card.name) return
+    if (s.complete.cardName && s.complete.cardName !== ltName(card)) return
     inspectArmed.current = true
   }, [steps])
   const onInspectEnd = useCallback((card: TutCard) => {
@@ -464,7 +487,7 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
     inspectArmed.current = false
     const s = steps[stepIdxRef.current]
     if (!s || s.complete.on !== 'inspect') return
-    if (s.complete.cardName && s.complete.cardName !== card.name) return
+    if (s.complete.cardName && s.complete.cardName !== ltName(card)) return
     advanceStep()
   }, [steps, advanceStep])
 
@@ -480,12 +503,12 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
         const isUpgrade = card.type === 'champion' && champOnBoard
         if (k === 'upgrade-champion' && isUpgrade) return true
         const kindOk = k === 'play-any' || (k === 'play-unit' && card.type === 'unit') || (k === 'play-spell' && card.type === 'spell') || (k === 'play-artifact' && card.type === 'artifact')
-        if (kindOk && (!al.cardName || al.cardName === card.name)) return true
+        if (kindOk && (!al.cardName || al.cardName === ltName(card))) return true
       } else if (a.t === 'attack') {
         // V4: `cardName` atakoms riboja PUOLĖJĄ (scenarijui reikia konkretaus kario)
         if (al.cardName && (k === 'attack-any' || k === 'attack-face' || k === 'attack-unit')) {
           const au = g.you.units.find((u) => u?.uid === a.uid)
-          if (au?.card.name !== al.cardName) continue
+          if (ltName(au?.card) !== al.cardName) continue
         }
         if (al.targetKind && a.target.kind !== al.targetKind) continue
         const faceT = a.target.kind === 'player'
@@ -495,7 +518,7 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
           if (!al.targetName) return true
           const tuid = a.target.uid
           const tu = g.ai.units.find((u) => u?.uid === tuid)
-          if (tu?.card.name === al.targetName) return true
+          if (ltName(tu?.card) === al.targetName) return true
         }
       } else if (a.t === 'champ' && k === 'use-champion') return true
       else if (a.t === 'endTurn' && k === 'end-turn') return true
@@ -662,16 +685,16 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
       if (!tg.cardName) return '[data-tut="hand"]'
       // Čempiono fazės turi TĄ PATĮ vardą: jei rankoje kelios – rodom ŽEMIAUSIĄ (ją ir reikia žaisti),
       // kitaip paryškinimas nukrisdavo ant aukštesnės fazės kortos, kurios dar negalima sužaisti.
-      const hand = gameRef.current ? P(gameRef.current, 'you').hand.filter((c) => c.name === tg.cardName) : []
+      const hand = gameRef.current ? P(gameRef.current, 'you').hand.filter((c) => ltName(c) === tg.cardName) : []
       if (hand.length > 1 && hand.some((c) => c.championPhase != null)) {
         const low = [...hand].sort((a, b) => (a.championPhase ?? 99) - (b.championPhase ?? 99))[0]
         return `[data-hand-uid="${low.uid}"]`
       }
-      return `[data-hand-card="${tg.cardName}"], [data-pick-card="${tg.cardName}"]`
+      { const sn = shownName(gameRef.current, tg.cardName); return `[data-hand-card="${sn}"], [data-pick-card="${sn}"]` }
     }
     if (tg.kind === 'unit') {
       const g = gameRef.current; if (!g) return null
-      const u = P(g, tg.side).units.find((x) => (tg.cardName ? x?.card.name === tg.cardName : !!x))
+      const u = P(g, tg.side).units.find((x) => (tg.cardName ? ltName(x?.card) === tg.cardName : !!x))
       return u ? `[data-unit-uid="${u.uid}"]` : `[data-tut="units-${tg.side}"]`
     }
     return null
