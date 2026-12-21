@@ -510,7 +510,7 @@ export function PackOpen({ packId, packName, packImage, onClose, onOpened }: {
     <div ref={rootRef} className="ravenof-body fixed inset-0 z-[170] flex items-center justify-center p-4" style={{ background: 'radial-gradient(80% 60% at 50% 45%, #171026 0%, #0a0711 55%, #06050a 100%)' }}>
       <style>{CSS}</style>
       <div aria-hidden className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(60% 60% at 50% 50%, transparent 40%, rgba(0,0,0,.7))' }} />
-      <button onClick={() => { playUiClick(); onClose() }} aria-label={t('common.close')} className="ravenof-iconbtn absolute top-4 right-4 z-[5]" style={{ width: 34, height: 34, fontSize: 15 }}>✕</button>
+      <button onClick={() => { playUiClick(); onClose() }} aria-label={t('common.close')} className="ravenof-iconbtn z-[5]" style={{ position: 'absolute', top: 16, right: 16, width: 34, height: 34, fontSize: 15 }}>✕</button>
 
       {/* ── SEALED / OPENING – pakuotė ── */}
       {(phase === 'sealed' || phase === 'opening') && (
