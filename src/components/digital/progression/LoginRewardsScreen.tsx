@@ -116,39 +116,81 @@ export function LoginRewardsScreen() {
     const st = dayState(d, state.claimableDay)
     const tone = TONE[st]
     const first = d.rewards[0]
+    const status = d.claimed ? t('progression.login.stClaimed')
+      : st === 'today' ? t('progression.login.stReady')
+      : d.rewards.some((r) => rewardRequiresChoice(r)) ? t('progression.login.stChoice')
+      : '\u00a0'
+    const header = (
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
+        <span style={{ font: `700 ${dk ? 16 : 10}px ${DISPLAY}`, color: st === 'future' ? C.muted : C.bone, whiteSpace: 'nowrap' }}>
+          {d.day} {t('progression.login.dayShort')}
+        </span>
+        {d.claimed && <span aria-hidden style={{ font: `400 ${dk ? 15 : 10}px ${BODY}`, color: C.greenFg }}>✓</span>}
+      </div>
+    )
+    const btnStyle = {
+      flex: grow, minWidth: 0, minHeight: dk ? 140 : 44, cursor: 'pointer',
+      border: `1px solid ${tone.border}`, background: tone.bg,
+      animation: st === 'today' ? 'rvGlow 2.6s ease-in-out infinite' : undefined,
+    } as const
+
+    if (dk) {
+      // Desktop: ikona ir suma langelio centre, būsena apačioje per centrą (gali laužtis į 2 eilutes – nebekerpama)
+      const labelEl = (
+        <div style={{ font: `700 16px ${BODY}`, color: st === 'future' ? C.muted : C.bone, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
+          {first ? rewardLabel(first) : '—'}
+        </div>
+      )
+      const subEl = d.rewards.length > 1 ? (
+        <div style={{ font: `400 13px ${BODY}`, color: C.label, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
+          {rewardLabel(d.rewards[1])}
+        </div>
+      ) : null
+      return (
+        <button key={d.day} type="button" onClick={() => tapDay(d)} disabled={busy && st === 'today'}
+          className={'rvn-prog-clip' + (st === 'today' ? ' rvn-prog-glow' : '')}
+          aria-label={`${d.day} ${t('progression.login.dayShort')}`}
+          style={{ ...btnStyle, padding: '10px 10px 9px', display: 'flex', flexDirection: 'column', gap: 4, textAlign: 'center' }}>
+          {header}
+          {d.milestone ? (
+            <div style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+              {first && <div style={{ flex: 'none' }}><RewardIcon reward={first} size={68} /></div>}
+              <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, textAlign: 'left' }}>
+                {labelEl}{subEl}
+              </div>
+            </div>
+          ) : (
+            <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+              {first && <RewardIcon reward={first} size={60} />}
+              {labelEl}{subEl}
+            </div>
+          )}
+          <div style={{ font: `600 10.5px/1.2 ${BODY}`, letterSpacing: 0.5, color: tone.label, textTransform: 'uppercase', textAlign: 'center', overflowWrap: 'anywhere' }}>
+            {status}
+          </div>
+        </button>
+      )
+    }
+
     return (
       <button key={d.day} type="button" onClick={() => tapDay(d)} disabled={busy && st === 'today'}
         className={'rvn-prog-clip' + (st === 'today' ? ' rvn-prog-glow' : '')}
         aria-label={`${d.day} ${t('progression.login.dayShort')}`}
-        style={{
-          flex: grow, minWidth: 0, minHeight: dk ? 118 : 44, cursor: 'pointer', textAlign: 'left',
-          border: `1px solid ${tone.border}`, background: tone.bg, padding: dk ? '12px 14px' : '7px 8px',
-          display: 'flex', flexDirection: 'column', gap: dk ? 6 : 3,
-          animation: st === 'today' ? 'rvGlow 2.6s ease-in-out infinite' : undefined,
-        }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
-          <span style={{ font: `700 ${dk ? 16 : 10}px ${DISPLAY}`, color: st === 'future' ? C.muted : C.bone, whiteSpace: 'nowrap' }}>
-            {d.day} {t('progression.login.dayShort')}
-          </span>
-          {d.claimed && <span aria-hidden style={{ font: `400 ${dk ? 15 : 10}px ${BODY}`, color: C.greenFg }}>✓</span>}
-        </div>
+        style={{ ...btnStyle, textAlign: 'left', padding: '7px 8px', display: 'flex', flexDirection: 'column', gap: 3 }}>
+        {header}
         <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-          {first && <RewardIcon reward={first} size={dk ? (d.milestone ? 56 : 46) : (d.milestone ? 21 : 15)} />}
+          {first && <RewardIcon reward={first} size={d.milestone ? 21 : 15} />}
         </div>
-        <div style={{ font: `700 ${dk ? 16 : 11}px ${BODY}`, color: st === 'future' ? C.muted : C.bone, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        <div style={{ font: `700 11px ${BODY}`, color: st === 'future' ? C.muted : C.bone, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
           {first ? rewardLabel(first) : '—'}
         </div>
         {d.rewards.length > 1 && (
-          <div style={{ font: `400 ${dk ? 13.5 : 9}px ${BODY}`, color: C.label, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <div style={{ font: `400 9px ${BODY}`, color: C.label, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {rewardLabel(d.rewards[1])}
           </div>
         )}
-        {dk && <div style={{ flex: 1 }} />}
-        <div style={{ font: `${dk ? 600 : 500} ${dk ? 11 : 7}px ${BODY}`, letterSpacing: dk ? 0.6 : 0.5, color: tone.label, textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
-          {d.claimed ? t('progression.login.stClaimed')
-            : st === 'today' ? t('progression.login.stReady')
-            : d.rewards.some((r) => rewardRequiresChoice(r)) ? t('progression.login.stChoice')
-            : '\u00a0'}
+        <div style={{ font: `500 7px ${BODY}`, letterSpacing: 0.5, color: tone.label, textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
+          {status}
         </div>
       </button>
     )
@@ -227,7 +269,7 @@ export function LoginRewardsScreen() {
         )}
         <div className="rvn-prog-scroll" style={{ position: 'relative', flex: 1, minHeight: 0, overflowY: 'auto', padding: compact ? 10 : dk ? 18 : 14, display: 'flex', flexDirection: 'column', gap: dk ? 12 : 8 }}>
           {WEEKS.map((w) => (
-            <div key={w.key} style={{ display: 'flex', alignItems: 'stretch', gap: 8, flex: 1, minHeight: compact ? 74 : 0 }}>
+            <div key={w.key} style={{ display: 'flex', alignItems: 'stretch', gap: 8, flex: 1, minHeight: compact ? 74 : dk ? 140 : 0 }}>
               <div style={{ width: dk ? 64 : 44, flex: 'none', display: 'flex', flexDirection: 'column', justifyContent: 'center', textAlign: 'center' }}>
                 <div style={{ font: `700 ${dk ? 22 : 15}px ${DISPLAY}`, color: C.gold }}>{w.roman}</div>
                 <div style={{ font: `${dk ? 600 : 500} ${dk ? 12 : 7.5}px ${BODY}`, letterSpacing: 1.2, color: C.label, textTransform: 'uppercase', lineHeight: 1.3 }}>
@@ -245,7 +287,7 @@ export function LoginRewardsScreen() {
           ))}
 
           {/* Finalo juosta: 29, 30 + 31 relikvijorius */}
-          <div style={{ display: 'flex', alignItems: 'stretch', gap: 8, flex: 1, minHeight: compact ? 74 : 0 }}>
+          <div style={{ display: 'flex', alignItems: 'stretch', gap: 8, flex: 1, minHeight: compact ? 74 : dk ? 140 : 0 }}>
             <div style={{ width: dk ? 64 : 44, flex: 'none', display: 'flex', flexDirection: 'column', justifyContent: 'center', textAlign: 'center' }}>
               <div style={{ font: `700 ${dk ? 22 : 15}px ${DISPLAY}`, color: C.gold }}>V</div>
               <div style={{ font: `${dk ? 600 : 500} ${dk ? 12 : 7.5}px ${BODY}`, letterSpacing: 1.2, color: C.label, textTransform: 'uppercase' }}>{t('progression.login.week.final')}</div>
@@ -257,7 +299,7 @@ export function LoginRewardsScreen() {
                   className="rvn-prog-clip"
                   aria-label={`${lastDay} ${t('progression.login.dayShort')} · ${t('progression.login.finalTitle')}`}
                   style={{
-                    flex: finalGrow, minWidth: 0, minHeight: dk ? 118 : 44, cursor: 'pointer', textAlign: 'left',
+                    flex: finalGrow, minWidth: 0, minHeight: dk ? 140 : 44, cursor: 'pointer', textAlign: 'left',
                     border: `1px solid ${TONE[finalSt].border}`, background: TONE[finalSt].bg,
                     padding: dk ? '12px 18px' : '9px 12px', display: 'flex', alignItems: 'center', gap: dk ? 18 : 12,
                   }}>

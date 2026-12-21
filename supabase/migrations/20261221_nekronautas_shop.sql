@@ -11,11 +11,18 @@ select p.id, 'av_nekronautas' from public.profiles p
  where p.equipped_avatar = 'av_nekronautas'
 on conflict do nothing;
 
--- 2) Avataras – mokamas epic
-update public.cosmetics
-   set owned_by_default = false, price_gold = 500, rarity = 'epic',
-       is_active = true, status = 'active', sort_order = 9, updated_at = now()
- where id = 'av_nekronautas';
+-- 2) Avataras – mokamas epic. INSERT, nes prod'e cosmetics eilutės nebuvo (v817 ją tik atnaujino) –
+--    be jos parduotuvėje nebuvo vaizdo, o įsigijus nebuvo galima užsidėti.
+insert into public.cosmetics (id, kind, name, description, price_gold, css, emoji, sort_order,
+                              is_active, image_url, rarity, status, owned_by_default, emotions, portrait_fit, videos)
+values ('av_nekronautas', 'avatar', 'Morvydas, Nekronautas', 'Ramus kaulų valdovas.', 500, null, '💀', 9,
+        true, '/avatars/v2/nekronautas/face-neutral.webp', 'epic', 'active', false,
+        '{"angry": "/avatars/v2/nekronautas/face-angry.webp", "happy": "/avatars/v2/nekronautas/face-happy.webp", "sad": "/avatars/v2/nekronautas/face-sad.webp", "shock": "/avatars/v2/nekronautas/face-shock.webp", "wounded": "/avatars/v2/nekronautas/face-wounded.webp", "smug": "/avatars/v2/nekronautas/face-smug.webp"}'::jsonb,
+        '{"x":50,"y":42,"zoom":155}'::jsonb, '[]'::jsonb)
+on conflict (id) do update
+  set owned_by_default = false, price_gold = 500, rarity = 'epic', is_active = true, status = 'active',
+      image_url = excluded.image_url, emotions = excluded.emotions, portrait_fit = excluded.portrait_fit,
+      sort_order = 9, updated_at = now();
 
 -- 3) Parduotuvės prekė + kaina
 do $$
