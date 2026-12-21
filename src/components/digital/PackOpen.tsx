@@ -15,7 +15,7 @@ import { FINISH_COLOR, finishNameKey } from '@/lib/cardFinish'
 import { reportQuestEvent } from '@/lib/gamification/quests'
 import { rarityColor, rarityLevel } from '@/lib/digital/rarity'
 import { playUiClick, playSuccess, playCardFlip, playDiscovery, playCardPick, playImpact } from '@/lib/ui-sound'
-import { useT, useCardI18n } from '@/lib/i18n/react'
+import { useT, useCardI18n, useGameContent } from '@/lib/i18n/react'
 import { isReducedMotionEnabled, isSummonFxEnabled } from '@/lib/settings'
 import { cachedBattleSkins, getEquippedBattleSkins, type SkinVisual } from '@/lib/cosmetics'
 
@@ -227,6 +227,7 @@ function PackArt({ packImage, packName, bad, onBad, offsetY = 0, showName, shimm
 function CardArt({ card, fx = 'lite' }: { card: OpenedCard; fx?: 'lite' | 'full' }) {
   const [bad, setBad] = useState(false)
   const cx = useCardI18n()
+  const gc = useGameContent()
   const col = rarityColor(card.rarity)
   const cardImg = cx.image(card.id, card.image_url)
   const cardName = cx.name(card.id, card.name)
@@ -241,7 +242,7 @@ function CardArt({ card, fx = 'lite' }: { card: OpenedCard; fx?: 'lite' | 'full'
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 px-2 text-center" style={{ background: 'linear-gradient(160deg, #1a1325, #0a0810)' }}>
       <span className="text-2xl">🎴</span>
       <span className="text-[11px] font-bold leading-tight" style={{ color: '#fff' }}>{cardName}</span>
-      <span className="text-[9px] font-bold uppercase tracking-wide" style={{ color: col }}>{card.rarity ?? ''}</span>
+      <span className="text-[9px] font-bold uppercase tracking-wide" style={{ color: col }}>{gc.rarity(card.rarity)}</span>
     </div>
   )
 }
@@ -312,6 +313,7 @@ export function PackOpen({ packId, packName, packImage, onClose, onOpened }: {
 }) {
   const t = useT()
   const cx = useCardI18n()
+  const gc = useGameContent()
   const S = usePackScale()
   const SRef = useRef(S)
   SRef.current = S
@@ -644,7 +646,7 @@ export function PackOpen({ packId, packName, packImage, onClose, onOpened }: {
                 <FinishBadge card={current} />
                 {S < BIG_SCALE && <div className="absolute bottom-0 left-0 right-0 px-2 py-1.5 text-center" style={{ background: 'linear-gradient(to top, rgba(0,0,0,.92), rgba(0,0,0,.4) 70%, transparent)' }}>
                   <p className="text-[12px] font-bold leading-tight truncate" style={{ color: '#fff' }}>{cx.name(current.id, current.name)}</p>
-                  <p className="text-[8.5px] font-bold uppercase" style={{ color: col, letterSpacing: 2 }}>{current.rarity ?? ''}</p>
+                  <p className="text-[8.5px] font-bold uppercase" style={{ color: col, letterSpacing: 2 }}>{gc.rarity(current.rarity)}</p>
                 </div>}
               </div>
             </motion.div>
@@ -652,7 +654,7 @@ export function PackOpen({ packId, packName, packImage, onClose, onOpened }: {
           {/* didelis ekranas: kortos tekstas įskaitomas – pavadinimas ir retumas PO korta, ne ant jos */}
           {S >= BIG_SCALE && <div key={'cap' + revealIdx} className="text-center" style={{ marginTop: -4 }}>
             <p className="text-[12px] font-bold leading-tight" style={{ color: '#fff' }}>{cx.name(current.id, current.name)}</p>
-            <p className="text-[8.5px] font-bold uppercase" style={{ color: col, letterSpacing: 2 }}>{current.rarity ?? ''}</p>
+            <p className="text-[8.5px] font-bold uppercase" style={{ color: col, letterSpacing: 2 }}>{gc.rarity(current.rarity)}</p>
           </div>}
           <p className="text-[11px]" style={{ color: 'var(--ravenof-text-secondary)' }}>{revealIdx + 1 < cards.length ? t('collection.pack.tapNext') : t('collection.pack.tapEnd')}</p>
           <button onClick={(e) => { e.stopPropagation(); playUiClick(); setRevealIdx(cards.length) }} className="text-[11px] underline" style={{ color: 'var(--ravenof-text-secondary)' }}>{t('collection.pack.skip')}</button>
@@ -705,6 +707,7 @@ function CarouselCard({ c, i, n, rot, radius, onTap, newLabel, k = 1 }: {
 
 function CardCarousel({ cards, onClose }: { cards: OpenedCard[]; onClose: () => void }) {
   const cx = useCardI18n()
+  const gc = useGameContent()
   const t = useT()
   const rot = useMotionValue(0)
   const [zoom, setZoom] = useState<number | null>(null)
@@ -795,13 +798,13 @@ function CardCarousel({ cards, onClose }: { cards: OpenedCard[]; onClose: () => 
               <FinishBadge card={cards[zoom]} />
               {!big && <div className="absolute bottom-0 left-0 right-0 px-2 py-1.5 text-center" style={{ background: 'rgba(0,0,0,0.8)' }}>
                 <p className="text-[13px] leading-tight" style={{ color: '#fff' }}>{cx.name(cards[zoom].id, cards[zoom].name)}</p>
-                <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: rarityColor(cards[zoom].rarity) }}>{cards[zoom].rarity ?? ''}</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: rarityColor(cards[zoom].rarity) }}>{gc.rarity(cards[zoom].rarity)}</p>
               </div>}
             </div>
             {/* didelis ekranas: kortos tekstas įskaitomas – pavadinimas PO korta, ne ant jos */}
             {big && <div className="text-center">
               <p className="text-[18px] font-bold leading-tight" style={{ color: '#fff' }}>{cx.name(cards[zoom].id, cards[zoom].name)}</p>
-              <p className="text-[12px] font-bold uppercase tracking-widest" style={{ color: rarityColor(cards[zoom].rarity) }}>{cards[zoom].rarity ?? ''}</p>
+              <p className="text-[12px] font-bold uppercase tracking-widest" style={{ color: rarityColor(cards[zoom].rarity) }}>{gc.rarity(cards[zoom].rarity)}</p>
             </div>}
           </motion.div>
         </div>

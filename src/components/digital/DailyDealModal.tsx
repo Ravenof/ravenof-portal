@@ -6,10 +6,11 @@ import { getDailyDeal, buyDailyDealCard, type DealCard } from '@/lib/cosmetics'
 import { rarityColor } from '@/lib/digital/rarity'
 import { GameCard } from '@/components/ui/GameCard'
 import { playUiClick, playSuccess, playError } from '@/lib/ui-sound'
-import { useT, useCardI18n } from '@/lib/i18n/react'
+import { useT, useCardI18n, useGameContent } from '@/lib/i18n/react'
 
 function DealArt({ card }: { card: DealCard }) {
   const cx = useCardI18n()
+  const gc = useGameContent()
   const [bad, setBad] = useState(false)
   const col = rarityColor(card.rarity)
   const img = cx.image(card.id, card.imageUrl)
@@ -22,7 +23,7 @@ function DealArt({ card }: { card: DealCard }) {
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 px-1 text-center" style={{ background: 'linear-gradient(160deg, #1a1325, #0a0810)' }}>
       <span className="text-2xl">🎴</span>
       <span className="text-[10px] font-bold leading-tight" style={{ color: '#fff' }}>{nm}</span>
-      <span className="text-[8px] font-bold uppercase tracking-wide" style={{ color: col }}>{card.rarity ?? ''}</span>
+      <span className="text-[8px] font-bold uppercase tracking-wide" style={{ color: col }}>{gc.rarity(card.rarity)}</span>
     </div>
   )
 }
@@ -30,6 +31,7 @@ function DealArt({ card }: { card: DealCard }) {
 export function DailyDealModal({ gold, onClose, onSpent }: { gold: number; onClose: () => void; onSpent?: () => void }) {
   const t = useT()
   const cx = useCardI18n()
+  const gc = useGameContent()
   const [cards, setCards] = useState<DealCard[]>([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState<string | null>(null)
@@ -68,7 +70,7 @@ export function DailyDealModal({ gold, onClose, onSpent }: { gold: number; onClo
                       <DealArt card={c} />
                       <div className="absolute bottom-0 left-0 right-0 px-1.5 py-1 text-center" style={{ background: 'rgba(0,0,0,0.78)' }}>
                         <p className="text-[10px] leading-tight truncate" style={{ color: '#fff' }}>{cx.name(c.id, c.name)}</p>
-                        <p className="text-[8px] font-bold uppercase tracking-widest" style={{ color: col }}>{c.rarity ?? ''}</p>
+                        <p className="text-[8px] font-bold uppercase tracking-widest" style={{ color: col }}>{gc.rarity(c.rarity)}</p>
                       </div>
                     </div>
                   </GameCard>
