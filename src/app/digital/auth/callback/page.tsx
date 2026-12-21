@@ -27,6 +27,14 @@ export default function OAuthCallbackPage() {
         const code = sp.get('code')
         if (code) {
           const { data, error } = await sb.auth.exchangeCodeForSession(code)
+          if (error && !data?.session && window.location.hostname !== 'play.ravenof.lt'
+              && /verifier/i.test(error.message) && !sp.has('fwd')) {
+            // Prisijungimas pradėtas play.ravenof.lt, bet Supabase grąžino į kitą domeną –
+            // PKCE raktas saugomas ten, todėl kodą apsikeičiam play.ravenof.lt
+            const q = new URLSearchParams(sp); q.set('fwd', '1')
+            window.location.replace(`https://play.ravenof.lt/digital/auth/callback?${q.toString()}`)
+            return
+          }
           if (error && !data?.session) {
             // dar vienas bandymas – gal auto-detect apsikeitė lygiagrečiai
             session = (await sb.auth.getSession()).data.session

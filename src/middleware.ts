@@ -7,6 +7,14 @@ export async function middleware(request: NextRequest) {
 
   // Skip static assets and public pages
   const { pathname } = request.nextUrl
+
+  // OAuth grįžimas į Site URL (portalo pradžią) su ?code= – kai Supabase nepripažįsta redirect adreso,
+  // jis meta į Site URL. Persiunčiam į žaidimo callback, kad prisijungimas baigtųsi žaidime.
+  if (pathname === '/' && request.nextUrl.searchParams.has('code')) {
+    const url = request.nextUrl.clone()
+    url.pathname = '/digital/auth/callback'
+    return NextResponse.redirect(url)
+  }
   if (
     pathname.startsWith('/_next') ||
     pathname.startsWith('/api') ||
