@@ -9,7 +9,7 @@
 //   - Navigation (HTML pages) → Network-first, offline fallback /offline
 //   - Pre-cache: critical shell blocks install; sounds cached in background (non-blocking)
 
-const CACHE_NAME = 'ravenof-pwa-v4'
+const CACHE_NAME = 'ravenof-pwa-v5'
 const MEDIA_CACHE = 'rvn-media-v1'
 // Media hostai (Supabase Storage dabar; R2/CDN ateičiai — pridėti čia)
 const MEDIA_HOSTS = ['supabase.co', 'supabase.in']
