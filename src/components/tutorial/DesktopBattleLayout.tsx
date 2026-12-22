@@ -184,7 +184,7 @@ export default function DesktopBattleLayout(props: DesktopBattleLayoutProps) {
           {/* Išskleidimo valdiklis – kairėje nuo vėduoklės (pakelta korta jo neuždengia); pats jokios kortos nesužaidžia */}
           {/* Lietimo ekrane (planšetė) mygtuko nėra – ranka išsiskleidžia bakstelėjus į ją; lieka tik kortos išmetimo užuomina. */}
           {(!props.isTouch || discardMode) && (
-          <button onClick={onToggleHand} className="rvn-desk-hand-toggle pointer-events-auto absolute" style={{ left: 0, bottom: 10, zIndex: 95 }}
+          <button data-tut="hand-toggle" onClick={onToggleHand} className="rvn-desk-hand-toggle pointer-events-auto absolute" style={{ left: 0, bottom: 10, zIndex: 95 }}
             data-active={handExpanded ? 'true' : undefined} data-discard={discardMode ? 'true' : undefined}>
             {discardMode ? t('battle.game.discardPick', { n: handCount }) : handExpanded ? t('battle.game.handCollapse', { n: handCount }) : t('battle.game.handExpand', { n: handCount })}
           </button>

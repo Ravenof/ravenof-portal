@@ -20,7 +20,7 @@ export type HighlightTarget =
   | { kind: 'anchor'; anchor: TutorialAnchor }
   | { kind: 'handCard'; cardName?: string; index?: number }
   | { kind: 'unit'; side: 'you' | 'ai'; cardName?: string; index?: number }
-  | { kind: 'button'; id: 'end-turn' | 'discard-gold' | 'next' }
+  | { kind: 'button'; id: 'end-turn' | 'discard-gold' | 'next' | 'hand-toggle' }
 
 /** Guide dialogue line (dark-fantasy mentor). Max ~2 short sentences ON SCREEN. */
 export interface Dialogue {
@@ -74,6 +74,7 @@ export type CompletionTrigger =
   | { on: 'win' }                                             // enemy champion/HP at 0
   | { on: 'inspect'; cardName?: string }                      // V3: žaidėjas palaikė pirštą ant kortos (hold-to-view)
   | { on: 'voiceDone' }                                       // V3: kai baigia groti paskutinė balso eilutė
+  | { on: 'handOpen' }                                        // 919: žaidėjas išskleidė ranką (bakst telefone / mygtukas kompiuteryje)
   | { on: 'mulliganDone' }                                    // V3 (L8): žaidėjas užbaigė mulliganą (būsena, ne įvykis)
 
 /** One scripted enemy (or forced) action. */
@@ -193,6 +194,8 @@ export interface LessonStep {
   complete: CompletionTrigger
   /** Gentle nudge if the player tries a blocked action. */
   wrongHint?: string
+  /** 919 — kompiuterio variantas: kai lentoje yra mygtukas „Išskleisti ranką", šie laukai pakeičia žingsnio laukus. */
+  desk?: Partial<Pick<LessonStep, 'objective' | 'dialogue' | 'highlight' | 'arrowTo' | 'arrowStyle' | 'wrongHint'>>
 }
 
 export interface LessonConfig {

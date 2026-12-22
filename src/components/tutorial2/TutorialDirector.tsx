@@ -105,8 +105,11 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
   // tekstų ir žingsnių pakeitimams nebereikia admin „Įkelti iš kodo".
   const baseCfg = useMemo(() => tutorialLessonSeeds.find((sd) => sd.seedKey === lesson.seed_key)?.config ?? lesson.config, [lesson.seed_key, lesson.config])
   const cfg = useMemo(() => (pool ? pool.rewriteLesson(baseCfg) : baseCfg), [pool, baseCfg])
-  const steps = useMemo(() => cfg.steps ?? [], [cfg])
+  /** 919: ar lentoje yra mygtukas „Išskleisti ranką" (kompiuteris su pele) – tada galioja žingsnio `desk` variantas. */
+  const [deskHand, setDeskHand] = useState(false)
+  const steps = useMemo<LessonStep[]>(() => (cfg.steps ?? []).map((s) => (deskHand && s.desk ? { ...s, ...s.desk } : s)), [cfg, deskHand])
   const [stepIdx, setStepIdx] = useState(0)
+  useEffect(() => { setDeskHand(!!document.querySelector('[data-tut="hand-toggle"]')) }, [stepIdx])
   const [dialogueIdx, setDialogueIdx] = useState(0)
   const [phase, setPhase] = useState<'loading' | 'play' | 'reward' | 'lost'>('loading')
   const [attempt, setAttempt] = useState(0)
@@ -135,6 +138,8 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
   /** Kokią kortą MES atidarėme detalioje peržiūroje (kad uždarytume tik savo). */
   const shownCard = useRef<string | null>(null)
   const wrongVoiceAt = useRef(0)
+  /** 919: žaidėjas šiame žingsnyje jau išskleidė ranką. */
+  const handOpened = useRef(false)
 
   const step: LessonStep | undefined = steps[stepIdx]
 
@@ -172,6 +177,8 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
   // ── step machine ──
   const enterStep = useCallback((idx: number) => {
     enemyCursor.current = 0; enemyDone.current = false
+    handOpened.current = false
+    if (steps[idx]?.complete.on === 'handOpen') apiRef.current?.collapseHand()
     setStuck(false)
     setStepIdx(idx); setDialogueIdx(0)
     analytics.current?.stepStart(steps[idx]?.id ?? String(idx))
@@ -405,6 +412,7 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
     if (c.on === 'enemyTurnDone' && enemyDone.current && g.active === 'you') { advanceStep(); return }
     // Mulliganas: tikrinam BŪSENĄ, ne įvykį — jei žaidėjas spėjo patvirtinti dar
     // per ankstesnį žingsnį, įvykis jau būtų praėjęs ir pamoka įstrigtų.
+    if (c.on === 'handOpen') { if (handOpened.current) advanceStep(); return }
     if (c.on === 'mulliganDone') { if (!g.pendingMulligan?.you) advanceStep(); return }
     if (c.on === 'event') {
       const hit = fresh.some((e) => e.t === c.eventType && (!c.side || e.side === c.side) && (!c.cardName || e.cardName === c.cardName || ltOfName(g, e.cardName) === c.cardName))
@@ -436,6 +444,14 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
   // taikinys krenta, priverstinai žaidžiamas padaras atsiduria lauke.
   const applySkipOutcome = useCallback(() => {
     const s = steps[stepIdxRef.current]
+    // Priešo ėjimas neįvyko (praleistas) – jo scenarijaus padarai vis tiek turi atsidurti lauke.
+    if (s?.complete.on === 'enemyTurnDone' && !enemyDone.current) {
+      const g = gameRef.current
+      const due = (s.enemyScript ?? []).slice(enemyCursor.current).flatMap((a) => (a.type === 'play' ? [a.cardName] : []))
+        .filter((n) => !!pool?.unit(n, 'chk') && !g?.ai.units.some((u) => ltName(u?.card) === n))
+      if (g?.active === 'you' && due.length) runMutation({ addBoardAi: due })
+      return
+    }
     const allow = s?.allow ?? []
     if (allow.length !== 1) return
     const a = allow[0]
@@ -452,7 +468,7 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
         runMutation({ addBoardYou: [a.cardName] })
       }
     }
-  }, [steps, runMutation])
+  }, [steps, runMutation, pool])
 
   // ── Anti-deadlock (QA 2026-08-18) ──
   // checkComplete kviečiamas TIK atėjus naujiems žaidimo įvykiams. Jei sąlyga
@@ -489,6 +505,15 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
     if (!s || s.complete.on !== 'inspect') return
     if (s.complete.cardName && s.complete.cardName !== ltName(card)) return
     advanceStep()
+  }, [steps, advanceStep])
+
+  // 919: ranka išskleista. Jei mokytojas dar kalba – žingsnį užbaigs periodinis patikrinimas po replikos.
+  const onHand = useCallback((expanded: boolean) => {
+    const s = steps[stepIdxRef.current]
+    if (!expanded || s?.complete.on !== 'handOpen') return
+    handOpened.current = true
+    const at = stepIdxRef.current
+    if (!dialogueActiveRef.current) window.setTimeout(() => { if (stepIdxRef.current === at) advanceStep() }, 900)
   }, [steps, advanceStep])
 
   // ── action gating ──
@@ -576,6 +601,7 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
     onApi: (api) => { apiRef.current = api },
     onInspect,
     onInspectEnd,
+    onHand,
     gate: (a, g) => {
       // V4: pasirinkimų užbaigimai (šūksnio taikinys, iškvietimo pasirinkimas ir pan.) – ne atskiri
       // žaidėjo veiksmai; jų niekada neblokuojam (kitaip pradėtas veiksmas pakibtų tarp žingsnių).
@@ -583,7 +609,12 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
       const s = steps[stepIdxRef.current]
       if (dialogueActiveRef.current) return { ok: false, hint: t('onboarding.tutorial.readFirst') }
       const allow = s?.allow ?? []
-      if (allow.length === 0) return { ok: false, hint: t('onboarding.tutorial.pressNext') }
+      if (allow.length === 0) {
+        // „Spausk Toliau" – tik kai toks mygtukas iš tiesų yra
+        const c = s?.complete.on
+        const hint = lessonText(s?.wrongHint, locale, isPointerFine())
+        return { ok: false, hint: hint ?? t(c === 'next' || c === 'voiceDone' || c === 'auto' ? 'onboarding.tutorial.pressNext' : 'onboarding.tutorial.waitTurn') }
+      }
       if (matchAction(a, allow, g)) return { ok: true }
       analytics.current?.wrongAction(s?.id ?? '?')
       const now = Date.now()
@@ -596,6 +627,9 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
     enemyTurn: (g) => {
       const s = steps[stepIdxRef.current]
       const script = s?.enemyScript ?? []
+      // 919: žaidėjas ką tik baigė ėjimą, bet direktorius dar laiko pauzę (EVENT_PAUSE_MS) prieš priešo žingsnį.
+      // Anksčiau priešas per tą pauzę tuščiai užbaigdavo ėjimą, scenarijus nesuveikdavo ir pamoka įstrigdavo.
+      if (!script.length && s?.complete.on === 'event' && s.complete.eventType === 'endTurn' && steps[stepIdxRef.current + 1]?.enemyScript?.length) return
       if (enemyCursor.current < script.length) { runScripted(g, script[enemyCursor.current++]); return }
       // Laisva kova (žingsnis be scenarijaus) + config.enemyAi → tikras DI: iškviečia padarus,
       // puola; po vieną veiksmą per tiką (kaip įprastoje kovoje), kol nebeturi ką daryti.
@@ -619,7 +653,7 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
           && !me.hand.some((c) => me.gold >= effectiveCost(g, 'you', c)))
       }
     },
-  }), [applySetup, steps, matchAction, runScripted, checkComplete, onInspect, onInspectEnd, cfg.matchStartFlow, cfg.enemyAi, cfg.enemyAvatar, t, locale])
+  }), [applySetup, steps, matchAction, runScripted, checkComplete, onInspect, onInspectEnd, onHand, cfg.matchStartFlow, cfg.enemyAi, cfg.enemyAvatar, t, locale])
 
   // ── V4 finalas: sava kaladė + priešininko starter kaladė; kartojimas pralaimėjus ──
   const claimed = cfg.ownDeck ? (starters ?? []).find((d) => d.claimed && d.deckId) ?? null : null
@@ -868,7 +902,7 @@ function hasPendingPick(g: GameState): boolean {
 
 function collectVoiceIds(steps: LessonStep[], locale: string): string[] {
   const out: string[] = []
-  for (const s of steps) for (const d of s.dialogue ?? []) { const v = d.voiceId ?? v4VoiceId(d.id, locale); if (v) out.push(v) }
+  for (const s of steps) for (const d of [...(s.dialogue ?? []), ...(s.desk?.dialogue ?? [])]) { const v = d.voiceId ?? v4VoiceId(d.id, locale); if (v) out.push(v) }
   return out
 }
 

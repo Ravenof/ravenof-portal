@@ -57,6 +57,16 @@ const C0_STEPS: LessonStep[] = [
   { id: 'c0-intro', dialogue: [N('c0-n1'), N('c0-n2'), K('c0-01'), TYK('c0-e1'), K('c0-02')], complete: { on: 'next' } },
 
   { id: 'c0-gold', dialogue: [K('c0-03')], ...show(anchor('gold'), tr('Auksas', 'Gold')), complete: { on: 'next' } },
+  // Ranka telefone maža: pirma parodom, kaip ją išskleisti (kompiuteryje – mygtuku kairėje nuo kortų).
+  { id: 'c0-hand', objective: tr('Bakstelėk savo kortas', 'Tap your cards'),
+    dialogue: [K('c0-20')], highlight: [anchor('hand')], arrowTo: anchor('hand'), arrowStyle: 'pulse', label: tr('Ranka', 'Hand'),
+    wrongHint: tr('Pirma išskleisk ranką – bakstelėk kortas.', 'Open your hand first – tap the cards.'),
+    complete: { on: 'handOpen' },
+    desk: {
+      objective: tr('Paspausk „Išskleisti ranką"', 'Press "Expand hand"'), dialogue: [K('c0-21')],
+      highlight: [{ kind: 'button', id: 'hand-toggle' }], arrowTo: { kind: 'button', id: 'hand-toggle' },
+      wrongHint: tr('Pirma paspausk „Išskleisti ranką" šalia kortų.', 'First press "Expand hand" next to your cards.'),
+    } },
   { id: 'c0-cost', dialogue: [K('c0-04')], ...show(hand(SCOUT), tr('Kaina', 'Cost')), complete: { on: 'next' } },
   { id: 'c0-play', objective: tr('Nutempk žvalgą į mūšio lauką', 'Drag the scout onto the battlefield'),
     dialogue: [K('c0-05')], ...drag(hand(SCOUT), anchor('units-you')),

@@ -23,6 +23,8 @@ export const LINES = {
   'c0-e1': L('Skrynelė! Blizga skrynelė! Čiupkit ją, kol senukai miega!', 'A chest! A shiny chest! Grab it while the old ones sleep!'),
   'c0-02': L('Goblinai. Kelkis – šiąnakt mokysies vadovauti greičiau, nei planavau.', 'Goblins. On your feet – tonight you learn to command sooner than I planned.'),
   'c0-03': L('Čia tavo auksas. Pirmą ėjimą turi šimtą, ir už jį samdai karius.', 'This is your gold. On your first turn you have one hundred, and it pays for your fighters.'),
+  'c0-20': L('Čia tavo ranka. Bakstelėk ją – kortos padidės, ir galėsi jas gerai apžiūrėti.', 'This is your hand. Tap it – the cards will grow, and you can take a good look at them.'),
+  'c0-21': L('Čia tavo ranka. Paspausk mygtuką šalia jos – kortos padidės, ir galėsi jas gerai apžiūrėti.', 'This is your hand. Press the button beside it – the cards will grow, and you can take a good look at them.'),
   'c0-04': L('Skaičius kortos kampe – jos kaina. Šitas žvalgas kainuoja lygiai šimtą.', 'The number in the corner of a card is its price. This scout costs exactly one hundred.'),
   'c0-05': L('Paimk jį ir nutempk į mūšio lauką.', 'Pick him up and drag him onto the battlefield.'),
   'c0-06': L('Gerai. Ką tik iškviestas karys šį ėjimą dar nepuola – jam reikia atsikvėpti.', 'Good. A fighter you just summoned cannot attack this turn – he needs to catch his breath.'),

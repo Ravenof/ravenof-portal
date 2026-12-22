@@ -57,7 +57,7 @@ import type { AiDifficulty, AiWeightDelta } from '@/lib/tutorial/ai'
 import { reportMatchV2, recordRankedMatch, type MatchMode, type LevelRewardEntry } from '@/lib/economy'
 import { getRecentAchievements, type RecentAchievement } from '@/lib/profile/client'
 import { getLevelForXp, getLevelProgress, levelReward } from '@/lib/gamification/levels'
-import { LevelEmblem } from '@/components/digital/ui/LevelEmblem'
+import { LevelUpCelebration } from '@/components/digital/progression/LevelUpCelebration'
 import { useUnlocks, type UnlockFeature } from '@/lib/digital/unlocks'
 import { reportQuestEvent } from '@/lib/gamification/quests'
 import { friendRequestById } from '@/lib/social'
@@ -66,7 +66,7 @@ import { mappingNeedsSelection } from '@/lib/game/effectEngine'
 import { resolveMappingTargets, applyTargetFilters } from '@/lib/game/targetResolver'
 import { playBattleSound } from '@/lib/game/soundManager'
 import { publishStatusVfx, holdStatusIdle, isStatusIdleHeld, subscribeIdleHold, type VfxStatusId } from '@/lib/game/statusVfx'
-import { RewardChip, SafeRewardImage } from '@/components/digital/ui/RewardBits'
+import { SafeRewardImage } from '@/components/digital/ui/RewardBits'
 import { CelebrationStyles, CelebrationFx, CelebrationTiles, celebrationCtaDelay, type CelebrationItem } from '@/components/digital/progression/RewardCelebration'
 import type { GrantedReward } from '@/lib/progression/types'
 import { resolveRewardVisualV2 } from '@/lib/rewards/rewardVisuals'
@@ -137,6 +137,8 @@ export type TutorialHooks = {
   onInspect?: (card: TutCard) => void
   /** Ta pati peržiūra UŽDARYTA (grįžom į lauką) — žingsnio užbaigimui. */
   onInspectEnd?: (card: TutCard) => void
+  /** 919: žaidėjas išskleidė / suskleidė ranką. */
+  onHand?: (expanded: boolean) => void
   /** L8: įjungia TIKRĄ kovos pradžios srautą (monetos metimas + mulligan). */
   matchStartFlow?: boolean
   /** Mokymai V4: priešininko avataro id (tas, kuris kalba skyriaus replikose). */
@@ -155,6 +157,8 @@ export type TutorialGameApi = {
    * Ieškoma rankoje, tada savo ir priešo lentoje.
    */
   inspectCard: (cardName: string | null) => void
+  /** 919: suskleidžia ranką (kad žaidėjas pats ją išskleistų); įsiminto pasirinkimo nekeičia. */
+  collapseHand: () => void
 }
 
 /** Admin poligonas (/admin/playground): saugus „smėlio dėžės" sluoksnis.
@@ -3604,8 +3608,10 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
       setInspectDocked(false)
       setInspect(card)
     },
+    collapseHand: () => setHandExpanded(false),
   }), [gateCommit])
   useEffect(() => { if (tutorial?.active) tutorial.onApi?.(tutApi) }, [tutorial, tutApi])
+  useEffect(() => { try { tutorialRef.current?.onHand?.(handExpanded) } catch { /* mokymai niekada nelaužia kovos */ } }, [handExpanded])
   // Kampanijos scenarijui — tas pats saugus mutate kelias (clone → fn → gateCommit)
   useEffect(() => { onCampaignApi?.(tutApi) }, [onCampaignApi, tutApi])
 
@@ -7526,77 +7532,13 @@ doAction({ t: 'endTurn', actor: 'you' })
 
             {/* ── Level-up šventė (prototipo level-up-modal — virš rezultato) ── */}
             {leveledUp && prog && !luDismissed && (
-              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-[150] flex items-center justify-center p-4 overflow-hidden"
-                style={{ background: 'radial-gradient(120% 100% at 50% 45%, #14100a 0%, rgba(7,6,10,0.97) 70%)' }}
-                role="dialog" aria-modal="true" aria-label={t('battle.game.newLevelEyebrow')}>
-                <div aria-hidden className="ravenof-rays" />
-                <motion.div initial={{ scale: 0.85, y: 12 }} animate={{ scale: 1, y: 0 }} transition={{ type: 'spring', stiffness: 200, damping: 18 }}
-                  className="relative text-center w-[min(430px,94vw)]" style={{ zoom: endK }}>
-                  <p style={{ font: '700 12px var(--ravenof-font-display)', letterSpacing: 5, textTransform: 'uppercase', color: 'var(--ravenof-text-secondary)', margin: 0 }}>{t('battle.game.newLevelEyebrow')}</p>
-                  {/* (848) pakopos emblema vietoj rombo – ta pati, kaip antraštėje ir lygių kelyje */}
-                  <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 220, damping: 14, delay: 0.1 }}
-                    className="mx-auto flex items-center justify-center" style={{ marginTop: 18, marginBottom: 16, filter: 'drop-shadow(0 0 26px rgba(212,163,59,0.45))' }}>
-                    <LevelEmblem level={prog.level} size={118} />
-                  </motion.div>
-                  <p style={{ font: '700 17px var(--ravenof-font-display)', letterSpacing: 1, textTransform: 'uppercase', color: 'var(--ravenof-text-primary)', margin: 0 }}>{t('battle.game.levelTitle', { level: prog.level })}</p>
-                  <p style={{ font: '500 10px var(--ravenof-font-body)', letterSpacing: 3, textTransform: 'uppercase', color: 'var(--ravenof-text-secondary)', margin: '3px 0 0' }}>{prog.title}</p>
-                  {matchReward!.levelRewards.length > 0 && (() => {
-                    const agg = { silver: 0, essence: 0, rubies: 0, packs: 0, choices: 0, items: [] as string[] }
-                    for (const e of matchReward!.levelRewards) for (const it of e.payload) {
-                      // (848) pasirenkami atlygiai (boosteris / korta) laukia lygių kelyje
-                      if (it.type === 'faction_booster_choice' || it.type === 'card_choice') { agg.choices += Number(it.quantity ?? it.count ?? 1) || 1; continue }
-                      // v2 atlygių formatas ({type:'silver'|'essence'|'rubies', amount}, {type:'card_back'})
-                      if (it.type === 'silver' || it.type === 'essence' || it.type === 'rubies') { agg[it.type] += Number(it.amount) || 0; continue }
-                      if (it.type === 'card_back') { agg.items.push(t('battle.game.cardBack')); continue }
-                      if (it.type === 'player_avatar') { agg.items.push(t('rewards.label.avatar')); continue }
-                      if (it.type === 'currency') { const a = Number(it.amount) || 0; if (it.currency === 'silver') agg.silver += a; else if (it.currency === 'essence') agg.essence += a; else if (it.currency === 'rubies') agg.rubies += a }
-                      else if (it.type === 'item') { if (it.item_type === 'pack') agg.packs += Number(it.quantity) || 0; else if (it.item_type === 'card_back') agg.items.push(t('battle.game.cardBack')) }
-                    }
-                    const tile = (el: React.ReactNode, key: string) => (
-                      <div key={key} className="flex flex-col items-center justify-center gap-1.5" style={{ width: 100, height: 88, background: '#15111C', border: '1px solid #3d3345' }}>{el}</div>
-                    )
-                    const tiles: React.ReactNode[] = []
-                    if (agg.silver > 0) tiles.push(tile(<RewardChip it={{ type: 'currency', currency: 'silver', amount: agg.silver }} size={26} textSize={11} color="#f3ead3" />, 'silver'))
-                    if (agg.essence > 0) tiles.push(tile(<RewardChip it={{ type: 'currency', currency: 'essence', amount: agg.essence }} size={26} textSize={11} color="#c4b5fd" />, 'essence'))
-                    if (agg.rubies > 0) tiles.push(tile(<RewardChip it={{ type: 'currency', currency: 'rubies', amount: agg.rubies }} size={26} textSize={11} color="#fca5a5" />, 'rubies'))
-                    if (agg.packs > 0) tiles.push(tile(<RewardChip it={{ type: 'item', item_type: 'pack', quantity: agg.packs }} size={26} textSize={11} color="#fdba74" />, 'packs'))
-                    agg.items.forEach((n, i) => tiles.push(tile(<RewardChip it={{ type: 'item', item_type: 'card_back', item_id: n }} size={26} textSize={11} color="#93c5fd" />, `item-${i}`)))
-                    return tiles.length || agg.choices ? (
-                      <>
-                        <div className="ravenof-ornament" style={{ marginTop: 18 }} aria-hidden>
-                          <span style={{ font: '500 9px var(--ravenof-font-body)', letterSpacing: 3, textTransform: 'uppercase', color: 'var(--ravenof-text-secondary)' }}>{t('battle.game.unlocked')}</span>
-                        </div>
-                        <motion.div initial={{ y: 8, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.3 }} className="flex flex-wrap items-stretch justify-center gap-2.5" style={{ marginTop: 12 }}>
-                          {tiles}
-                        </motion.div>
-                        {agg.choices > 0 && (
-                          <p data-testid="levelup-choices" style={{ font: '600 11px var(--ravenof-font-body)', color: 'var(--ravenof-gold-bright)', margin: '12px 0 0' }}>{t('battle.game.choicesWaiting', { n: agg.choices })}</p>
-                        )}
-                      </>
-                    ) : null
-                  })()}
-                  {/* (848) šiuo lygiu atrakinti režimai */}
-                  {(() => {
-                    const u = useUnlocks.getState()
-                    if (!u.loaded || u.allOpen) return null
-                    const got = (Object.entries(u.features) as [UnlockFeature, number][]).filter(([, req]) => req > lvlBefore && req <= prog.level).map(([f]) => t(`profile.unlock.feature.${f}`))
-                    if (!got.length) return null
-                    return (
-                      <p data-testid="levelup-unlocks" style={{ font: '600 12px/1.45 var(--ravenof-font-body)', color: 'var(--ravenof-text-primary)', margin: '14px 0 0' }}>
-                        <span style={{ color: 'var(--ravenof-text-secondary)', letterSpacing: 2, textTransform: 'uppercase', fontSize: 9, display: 'block', marginBottom: 3 }}>{t('battle.game.newModes')}</span>
-                        {got.join(' · ')}
-                      </p>
-                    )
-                  })()}
-                  <button onClick={() => { playUiClick(); setLuDismissed(true) }} autoFocus
-                    className="ravenof-press mx-auto block" style={{ marginTop: 22, width: 210, textAlign: 'center',
-                      font: '800 13px var(--ravenof-font-display)', letterSpacing: 3, textTransform: 'uppercase', color: '#f6e8c6',
-                      background: "url('/ravenof-ui/buttons/button-primary-normal.png') center / 100% 100% no-repeat",
-                      padding: 13, border: 0, cursor: 'pointer', textShadow: '0 1px 4px rgba(0,0,0,.8)' }}>
-                    {t('battle.game.great')}
-                  </button>
-                </motion.div>
-              </motion.div>
+              <LevelUpCelebration level={prog.level} title={prog.title} entries={matchReward!.levelRewards}
+                unlocks={(() => {
+                  const u = useUnlocks.getState()
+                  if (!u.loaded || u.allOpen) return []
+                  return (Object.entries(u.features) as [UnlockFeature, number][]).filter(([, req]) => req > lvlBefore && req <= prog.level).map(([f]) => t(`profile.unlock.feature.${f}`))
+                })()}
+                onClose={() => { playUiClick(); setLuDismissed(true) }} />
             )}
           </motion.div>
           )
