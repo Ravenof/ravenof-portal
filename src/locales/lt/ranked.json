@@ -1,104 +1,27 @@
 {
   "aroundMe": "Aplink mane",
-  "backToRanked": "← Atgal į reitingą",
   "backHome": "Į pradžią",
   "bestRank": "Geriausias:",
-  "claim": "Atsiimti",
   "createDeck": "Sukurti kaladę",
-  "currentRank": "Dabartinis rangas",
-  "daysLeftShort": "{{n}} d.",
   "deckInvalidChange": "Aktyvi kaladė netinkama reitingui — pakeisk per „Keisti“.",
-  "deckInvalidHint": "Kaladė netinkama reitingui",
   "deckNotEligible": "Ši kaladė netinkama reitingo kovoms — pasirink kitą.",
-  "demotionSafe": "Apsauga nuo kritimo pilna",
-  "finalRank": "Galutinis rangas:",
-  "findMatch": "⚔ IEŠKOTI KOVOS",
-  "gold": "aukso",
   "historyEmpty": "Dar nesužaista reitingo kovų.",
-  "invalidChip": "Netinkama",
   "leaderboardEmpty": "Kol kas tuščia — sužaisk kovų!",
-  "leaders": "Lyderiai",
-  "locked": "Užrakinta",
   "loginPrompt": "Prisijunk, kad galėtum žaisti reitingo kovas.",
-  "lossWarning_few": "Iki rango kritimo: {{count}} pralaimėjimai",
-  "lossWarning_one": "Iki rango kritimo: {{count}} pralaimėjimas",
-  "lossWarning_other": "Iki rango kritimo: {{count}} pralaimėjimų",
   "losses": "Pralaimėjimai",
-  "lossesLabel": "Pralaimėjimai:",
   "matchFound": "PRIEŠININKAS RASTAS",
-  "matchMeta": "{{turns}} ėjimų · {{min}} min",
   "matchPreparing": "Kova ruošiama…",
-  "maxRank": "Maks. rangas",
   "medal": {
     "bronze": "Bronza",
     "gold": "Auksas",
     "silver": "Sidabras"
   },
-  "milestone": {
-    "gold1": {
-      "desc": "Pasiek 1 Auksas — aukščiausią rangą",
-      "title": "Aukso viršūnė"
-    },
-    "rank1": {
-      "desc": "Pasiek 1 Bronza",
-      "title": "Pasiektas 1 rangas"
-    },
-    "rank10": {
-      "desc": "Pasiek 10 Bronza",
-      "title": "Pasiektas 10 rangas"
-    },
-    "rank15": {
-      "desc": "Pasiek 15 Bronza",
-      "title": "Pasiektas 15 rangas"
-    },
-    "rank20": {
-      "desc": "Pasiek 20 Bronza",
-      "title": "Pasiektas 20 rangas"
-    },
-    "rank25": {
-      "desc": "Pasiek 25 Bronza",
-      "title": "Pasiektas 25 rangas"
-    },
-    "rank30": {
-      "desc": "Pasiek 30 Bronza",
-      "title": "Pasiektas 30 rangas"
-    },
-    "rank35": {
-      "desc": "Pasiek 35 Bronza",
-      "title": "Pasiektas 35 rangas"
-    },
-    "rank40": {
-      "desc": "Pasiek 40 Bronza",
-      "title": "Pasiektas 40 rangas"
-    },
-    "rank45": {
-      "desc": "Pasiek 45 Bronza",
-      "title": "Pasiektas 45 rangas"
-    },
-    "rank5": {
-      "desc": "Pasiek 5 Bronza",
-      "title": "Pasiektas 5 rangas"
-    }
-  },
-  "monthsShort": "mėn.",
-  "nav": {
-    "achievements": "Pasiekimai",
-    "history": "Kovos",
-    "leaderboard": "Topas",
-    "season": "Sezonai"
-  },
-  "next": "Kitas: {{rank}}",
-  "nextReward": "Kitas atlygis",
   "noSeasons": "Dar nebaigtas nė vienas sezonas.",
-  "perLosses": "už 2 pralaim.",
-  "perWin": "už pergalę",
   "pickActiveDeck": "Pasirink aktyvią kaladę (spausk „Keisti“).",
   "player": "Žaidėjas",
-  "preparing": "Kova ruošiama…",
   "ptsShort": "tšk.",
   "queue": {
     "any": "Ieškoma bet kokio reitingo priešininko…",
-    "found": "Rastas priešininkas.",
     "similar": "Ieškoma panašaus rango priešininko…",
     "unknown": "Nežinoma",
     "waitingFor": "Laukiama: {{sec}}s",
@@ -115,8 +38,6 @@
   },
   "reportFailed": "Nepavyko įrašyti rezultato: {{msg}}",
   "result": {
-    "achievements": "🏅 Pasiekimai:",
-    "backToRanked": "Grįžti į reitingą",
     "dmgDealt": "Žala priešininkui",
     "dmgTaken": "Gauta žala",
     "encourage": "Dar kartą — pergalė arti.",
@@ -126,53 +47,99 @@
     "maxReached": "Aukščiausias rangas pasiektas!",
     "noChange": "Rangas nepasikeitė",
     "playAgain": "Žaisti dar kartą",
-    "rankDownTo": "Rangas nukrito · {{rank}}",
-    "rankUpTo": "Rangas pakilo · {{rank}}",
     "rewards": "Apdovanojimai",
-    "seasonPath": "Sezono kelias",
     "spellsPlayed": "Burtai sužaisti",
     "toHome": "Į pradžią",
-    "unlockedRewards": "🎁 Atrakinta atlygių:",
     "viewTop": "Žiūrėti topą",
     "vs": "prieš {{name}}",
     "win": "Pergalė"
   },
   "rewards": {
-    "badge": "ženklas",
-    "card": "korta ({{rarity}}+)",
     "packs": "{{count}} pak."
   },
-  "rewardsEarned": "Atsiimta atlygių: {{count}}",
-  "rewardsTitle": "Reitingo atlygiai",
   "season": "Sezonas",
-  "seasonEarned": "Šį sezoną gauta:",
-  "seasonEndInfo": "Sezono pabaigoje gausi atlygius pagal aukščiausią pasiektą rangą.",
-  "seasonLen": "sezono trukmė",
   "seasonTimer": {
     "daysHours": "{{days}} d. {{hours}} val.",
     "ended": "Sezonas baigėsi",
     "hours": "{{hours}} val."
   },
-  "sections": {
-    "achievements": "Pasiekimai",
-    "history": "Kovų istorija",
-    "rewards": "Apdovanojimai",
-    "seasonHistory": "Sezono istorija",
-    "top": "Topas"
-  },
-  "stepOf": "Pakopa {{n}} / 50",
-  "streak": "Serija",
   "streakWord": "serija",
-  "subtitle": "Kilk rangais, rink atlygius ir tapk sezono čempionu",
-  "timeLeft": "Liko {{time}}",
   "title": "Reitingo kova",
   "top100": "Top 100",
-  "validChip": "Tinkama",
-  "viewAll": "Visi",
-  "viewRewards": "Peržiūrėti atlygius →",
-  "winPct": "Pergalių %:",
-  "wins": "Pergalės",
-  "winsLabel": "Pergalės:",
-  "yourDeck": "Tavo kaladė",
-  "yourSeasonStats": "Jūsų sezono statistika"
+  "v2": {
+    "all": "Visi",
+    "auto": "Gaunama iškart",
+    "change": "Keisti",
+    "claim": "Atsiimti",
+    "claimAll": "Atsiimti viską ({{n}})",
+    "claimFailed": "Nepavyko atsiimti. Bandyk dar kartą.",
+    "claimed": "Atsiimta",
+    "endBest": "Pagal geriausią sezono rangą",
+    "endGames": "Reikia bent {{min}} kovų, sužaidei {{n}}",
+    "endOpen": "Sezono pabaiga",
+    "endReset": "Kitą sezoną pradėtum nuo {{n}} rango",
+    "endTitle": "Sezono pabaigoje",
+    "endTop": "Pagal vietą tope",
+    "firstWin": "Pirma dienos pergalė: +{{n}} XP",
+    "friends": "Draugai",
+    "games": "Kovos",
+    "goldPeak": "Aukso viršūnė",
+    "got": "Gauta",
+    "loading": "Kraunamas reitingas",
+    "locked": "Nepasiektas",
+    "lossOne": "Dar vienas pralaimėjimas iš eilės – −1 žingsnis",
+    "lossRule": "2 pralaimėjimai iš eilės",
+    "lossVal": "−1 žingsnis",
+    "myPlace": "Tavo vieta: {{n}}",
+    "next": "Aukštesni rangai",
+    "nextReward": "Kitas atlygis",
+    "noFriends": "Draugų tope dar nėra",
+    "noPlace": "Sužaisk pirmą kovą, kad patektum į topą",
+    "now": "Kitas rangas",
+    "page": "{{a}}–{{b}} rangai",
+    "pageLast": "4–1 rangai",
+    "pickDeck": "Pasirink kaladę",
+    "place": "{{a}} vieta",
+    "place1": "{{n}} vieta",
+    "places": "{{a}}–{{b}} vietos",
+    "playFirst": "Sužaisk kovą",
+    "prev": "Žemesni rangai",
+    "rankN": "{{n}} rangas",
+    "rankRange": "{{a}}–{{b}} rangas",
+    "rankTop": "1 rangas",
+    "record": "{{w}} pergalių · {{l}} pralaimėjimų",
+    "safe": "Saugi riba",
+    "safeAt": "Žemiau {{n}} rango nekrisi",
+    "safeMsg": "Saugi riba: rangas nekrenta",
+    "safeNext": "Kita saugi riba: {{n}} rangas",
+    "seasonLeft": "Liko {{time}}",
+    "seasons": "Sezonai",
+    "settledAccent": "atlygiai",
+    "settledKicker": "Reitingo sezonas baigtas",
+    "settledTitle": "Sezono",
+    "silver": "+{{n}}",
+    "streakMsg": "Pergalių serija: +2 žingsniai",
+    "streakNow": "Serija: {{n}}",
+    "streakRule": "3 pergalės iš eilės",
+    "streakVal": "+2 žingsniai",
+    "tab": {
+      "battle": "Kova",
+      "log": "Istorija",
+      "path": "Rangų kelias",
+      "top": "Topas"
+    },
+    "toGold": "Liko Aukso viršūnė",
+    "toRank_few": "Iki {{rank}} rango: {{count}} žingsniai",
+    "toRank_many": "Iki {{rank}} rango: {{count}} žingsnio",
+    "toRank_one": "Iki {{rank}} rango: {{count}} žingsnis",
+    "toRank_other": "Iki {{rank}} rango: {{count}} žingsnių",
+    "top": "Aukščiausias rangas",
+    "unlocked": "Atrakinta",
+    "unlockedHint": "Atsiimk rangų kelyje",
+    "winRate": "{{n}}% pergalių",
+    "winRule": "Pergalė",
+    "winVal": "+1 žingsnis",
+    "xp": "+{{n}} XP"
+  },
+  "wins": "Pergalės"
 }

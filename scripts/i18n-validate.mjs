@@ -62,7 +62,7 @@ const INCLUDE = ['src/app/digital', 'src/components/digital', 'src/components/tu
 const SKIP_FILES = [
   'src/components/digital/Team2v2Game.tsx', 'src/components/digital/DigitalCoop.tsx',
   'src/components/digital/DigitalPvp2v2.tsx', 'src/lib/ranked/bots.ts',
-  'src/lib/ranked/achievements.ts', 'src/lib/digital/starterMeta.ts',
+  'src/lib/digital/starterMeta.ts',
   'src/components/tutorial/PracticeButton.tsx', 'src/components/tutorial/ArenaBackground.tsx',
   'src/lib/tutorial/engine.ts', 'src/lib/i18n/config.ts',
 ]

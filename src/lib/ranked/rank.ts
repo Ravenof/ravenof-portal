@@ -165,10 +165,10 @@ export type RankUpdateResult = {
   hitCeiling: boolean // laimėjo, bet jau 1 Auksas
 }
 
-/** Pergalė: +1 žingsnis (iki lubų), loss counteris nunulinamas. */
-export function applyWin(step: number, lossCounter: number): RankUpdateResult {
+/** Pergalė: +1 žingsnis, nuo 3-ios iš eilės +2 (iki 10 rango); loss counteris nunulinamas. */
+export function applyWin(step: number, lossCounter: number, streak = 1): RankUpdateResult {
   const before = clampStep(step)
-  const after = Math.min(before + 1, MAX_RANK_STEP)
+  const after = Math.min(before + (streak >= 3 && before < 120 ? 2 : 1), MAX_RANK_STEP)
   return {
     stepBefore: before,
     stepAfter: after,
@@ -180,9 +180,13 @@ export function applyWin(step: number, lossCounter: number): RankUpdateResult {
   }
 }
 
-/** Pralaimėjimas: 1-as pralaimėjimas tik didina skaitiklį; 2-as nuleidžia 1 žingsnį ir nunulina. */
-export function applyLoss(step: number, lossCounter: number): RankUpdateResult {
+/** Saugi riba: paskutinis sezone pasiektas 5 rangų slenkstis (45, 40, … 5). */
+export function safeFloor(bestStep: number): number { return Math.min(135, Math.floor(clampStep(bestStep) / 15) * 15) }
+
+/** Pralaimėjimas (žemiau saugios ribos nekrentama): 1-as pralaimėjimas tik didina skaitiklį; 2-as nuleidžia 1 žingsnį ir nunulina. */
+export function applyLoss(step: number, lossCounter: number, floor = MIN_RANK_STEP): RankUpdateResult {
   const before = clampStep(step)
+  if (floor > MIN_RANK_STEP && before <= floor) return { stepBefore: before, stepAfter: before, lossCounterBefore: lossCounter, lossCounterAfter: 0, change: 'same', hitFloor: true, hitCeiling: false }
   const nextCounter = lossCounter + 1
   if (nextCounter >= LOSSES_TO_DROP) {
     const after = Math.max(before - 1, MIN_RANK_STEP)
@@ -219,8 +223,11 @@ export function kdRatio(kills: number, deaths: number): number {
   return kills
 }
 
-/** Sezono pavadinimas dabartine kalba: DB laiko „Sezonas 2026-06“ – EN rodome „Season 2026-06“. */
+const SEASON_EN: [RegExp, string][] = [[/^Žiemos sezonas/i, 'Winter Season'], [/^Pavasario sezonas/i, 'Spring Season'], [/^Vasaros sezonas/i, 'Summer Season'], [/^Rudens sezonas/i, 'Autumn Season'], [/^Pirmasis sezonas/i, 'First Season']]
+/** Sezono pavadinimas dabartine kalba: „Žiemos sezonas 2027" → „Winter Season 2027"; senasis „Sezonas 2026-06" → „Season 2026-06". */
 export function seasonTitle(name: string | null | undefined): string {
-  const rest = (name ?? '').replace(/^\s*(sezonas|season)\b\s*/i, '').trim()
+  const n = (name ?? '').replace(/\s*·\s*Klasika$/i, '').trim()
+  for (const [re, en] of SEASON_EN) if (re.test(n)) return getLocale() === 'en' ? n.replace(re, en) : n
+  const rest = n.replace(/^(sezonas|season)\b\s*/i, '').trim()
   return rest ? `${t('home.season')} ${rest}` : t('home.season')
 }

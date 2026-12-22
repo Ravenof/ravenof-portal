@@ -45,3 +45,15 @@ export function useDesktopUi(): DesktopUi {
 
 /** Ne-hook variantas (event handleriams, portalams). */
 export function getDesktopUi(): DesktopUi { return compute() }
+
+/**
+ * Pilno ploto progreso ekranams (sezonas, dovanos, lygiai, pasiekimai, užduotys): dideliame
+ * monitoriuje visas ekranas didinamas proporcingai (`zoom: z` ant šaknies), o vw/vh grąžinami
+ * jau to mastelio matais. Bazė 1536×850; mažesniame lange z = 1. Riba 1.26, nes
+ * /digital turinio plotis ribojamas (~1760 px) ir platesniame monitoriuje nebedidėja.
+ */
+export function useScreenUi(): DesktopUi & { z: number } {
+  const u = useDesktopUi()
+  const z = u.desktop ? Math.round(Math.max(1, Math.min(1.26, u.vw / 1536, u.vh / 850)) * 100) / 100 : 1
+  return { ...u, z, vw: u.vw / z, vh: u.vh / z }
+}

@@ -19,14 +19,14 @@ import { barStyle, boxBtn, DIM, DONE, goldBtn, ICE, ICE_BG, ICE_LINE, NOTE, READ
 import { Chevron, RewardArt, useRewardText } from '../progression/RewardArt'
 import { ChoiceQueue } from '../progression/ChoiceModals'
 import { LevelEmblem } from '../ui/LevelEmblem'
-import { useDesktopUi } from '../ui/useDesktopUi'
+import { useScreenUi } from '../ui/useDesktopUi'
 
 const PER_PAGE = 5
 
 export function AccountLevelScreen() {
   const t = useT()
   const router = useRouter()
-  const { desktop: D, vw, vh } = useDesktopUi()
+  const { desktop: D, vw, vh, z } = useScreenUi()
   const roomy = vh >= 700
   const side = D && vw >= 1280
   const { nameOf } = useRewardText()
@@ -97,7 +97,7 @@ export function AccountLevelScreen() {
     const pend = c.state === 'pending', done = c.state === 'claimed', next = c.state === 'next', ms = c.milestone
     const unl = unlocksAt.get(c.level) ?? []
     const many = c.rewards.length > 1
-    const artH = D ? (roomy ? (ms ? (many ? 92 : 120) : 150) : ms ? 62 : 84) : ms ? 44 : 60
+    const artH = D ? (roomy ? Math.min(190, Math.round(vw * 0.11), Math.round((vh - 480) * (ms ? (many ? 0.38 : 0.5) : 0.62))) : ms ? 62 : 84) : ms ? 44 : 60
     const status = pend ? t('profile.level.actChoose') : t(`profile.level.state.${c.state}`)
     const Tag = pend ? 'button' : 'div'
     return (
@@ -114,7 +114,7 @@ export function AccountLevelScreen() {
           {ms && !done && <span style={{ font: `700 ${D ? 14 : 12}px/1 ${BODY}`, color: ICE }}>{t('profile.level.reachTier')}</span>}
         </span>
         {ms && <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: D ? 4 : 0, opacity: done ? 0.75 : 1 }}>
-          <LevelEmblem level={c.level} size={D ? (roomy ? 104 : 58) : 40} showLevel={false} prestige={tierOf(c.level)?.key === 'prestige'} title={tierName(c.level)} />
+          <LevelEmblem level={c.level} size={D ? (roomy ? Math.min(170, Math.round((vh - 480) * 0.43)) : 58) : 40} showLevel={false} prestige={tierOf(c.level)?.key === 'prestige'} title={tierName(c.level)} />
           <span style={{ font: `700 ${D ? 20 : 13}px/1.15 ${DISPLAY}` }}>{tierName(c.level)}</span>
         </span>}
         <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: D ? 10 : 4, opacity: done ? 0.55 : 1 }}>
@@ -122,7 +122,7 @@ export function AccountLevelScreen() {
             ? <LevelEmblem level={c.level} size={Math.round(artH * 0.75)} showLevel={false} title={t('profile.level.start')} />
             : c.rewards.slice(0, 4).map((r, i) => (r.type === 'card_back' || r.type === 'player_avatar'
               ? <RewardArt key={i} reward={r} height={Math.round(artH * (many ? 0.8 : 1))} face={null} />
-              : <RewardIcon key={i} reward={r} size={Math.round(artH * (many ? (c.rewards.length > 2 ? 0.5 : 0.62) : 0.8) * (r.type === 'faction_booster_choice' || r.type === 'card_choice' ? 1.25 : 1))} />))}
+              : <RewardIcon key={i} reward={r} size={Math.round(artH * (many ? (c.rewards.length > 2 ? 0.5 : 0.62) : 0.8) * ((r.type === 'faction_booster_choice' || r.type === 'card_choice') && artH < 140 ? 1.25 : 1))} />))}
         </span>
         <span style={{ minWidth: 0, maxWidth: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: D ? 4 : 1 }}>
           <span className="rvn-clamp2" style={{ font: `700 ${D ? (many ? 16 : 20) : 13}px/1.2 ${many ? BODY : DISPLAY}` }}>{c.rewards.length ? c.rewards.map(nameOf).join(' · ') : t('profile.level.start')}</span>
@@ -146,7 +146,7 @@ export function AccountLevelScreen() {
   const cols: CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr)) minmax(0, 1.45fr)', gap: D ? 12 : 7 }
 
   return (
-    <div className="rvn-prog-in" data-testid="levels-screen" style={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', background: screenBg, color: C.bone }}>
+    <div className="rvn-prog-in" data-testid="levels-screen" style={{ zoom: z, height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', background: screenBg, color: C.bone }}>
       <div style={barStyle(D)}>
         <button type="button" onClick={() => { playUiClick(); router.push('/digital/profile') }} aria-label={t('profile.nav.back')} style={{ ...boxBtn, flex: 'none', width: D ? 46 : 40, height: D ? 46 : 40 }}><Chevron dir="l" /></button>
         {!side && <LevelEmblem level={state.level} size={D ? 46 : 36} showLevel={false} prestige={inPrestige} title={tierName(state.level)} />}

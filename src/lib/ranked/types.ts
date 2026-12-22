@@ -1,4 +1,5 @@
 // ── Ravenof Reitingo kova — bendri TS tipai (atspindi DB lenteles) ───────────
+import type { RewardDefinition } from '@/lib/progression'
 import type { MedalTier } from './rank'
 
 export type RankedSeason = {
@@ -115,5 +116,15 @@ export type MatchReportResult = {
   newRankNumberReached: number | null
   unlockedRewardKeys: string[]
   completedAchievementKeys: string[]
+  /** v2 (20261223) – senesnis serveris šių laukų negrąžina */
+  streak?: number
+  streakBonus?: boolean
+  floorStep?: number
+  seasonXpGained?: number
+  firstWinBonus?: number
+  unlockedRewards?: { key: string; step: number; rewards: RewardDefinition[] }[]
+  accountXpBefore?: number
+  accountXpAfter?: number
+  levelRewards?: { level: number; payload: unknown }[]
   matchId: string
 }

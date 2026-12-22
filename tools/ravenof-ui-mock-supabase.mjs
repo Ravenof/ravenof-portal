@@ -243,6 +243,31 @@ const RPC = {
   rvn_get_monthly_login: { claimedToday: true, nextDay: 24, daysInMonth: 31, rewards: [] },
   rvn_get_season_path: { level: 7, levels: 20, xp: 0, xpForNext: 100, hasPass: false, rows: [] },
   rvn_ensure_ranked_profile: { user_id: USER.id, season_id: 's1', rank_step: 82, loss_counter: 0, wins: 23, losses: 9, wins_vs_real: 0, losses_vs_real: 0, win_streak: 2, best_win_streak: 5, best_rank_step: 84, reached_numbers: [], portal_exp_earned: 0, ranked_gold_earned: 0, creatures_killed: 0 },
+  // Reitingas v2 – atlygiai iš migracijos (RANK_STEP, RANK_BEST, RANK_FRESH=1)
+  rvn_get_ranked_overview: () => {
+    const sql = fs.readFileSync(new URL('../supabase/migrations/20261223_ranked_v2.sql', import.meta.url), 'utf8')
+    const cfg = JSON.parse(sql.split('$j$')[1]), step = Number(process.env.RANK_STEP ?? 58), best = Number(process.env.RANK_BEST ?? 61)
+    const rw = Object.fromEntries([...sql.matchAll(/\('(reach_\w+)',\s+'(\[.*?\])'\)/g)].map((m) => [m[1], JSON.parse(m[2])]))
+    const fresh = process.env.RANK_FRESH === '1', cl = ['reach_45_bronze', 'reach_40_bronze', 'reach_35_bronze']
+    return {
+      season: { id: 's1', name: 'Žiemos sezonas 2027', endsAt: new Date(Date.now() + 41 * 864e5).toISOString(), format: 'zmk' },
+      me: fresh ? { rankStep: 0, bestRankStep: 0, lossCounter: 0, wins: 0, losses: 0, winStreak: 0, bestWinStreak: 0, position: null, floorStep: 0, resetStep: 0 }
+        : { rankStep: step, bestRankStep: best, lossCounter: 0, wins: 38, losses: 21, winStreak: 2, bestWinStreak: 6, position: 14, floorStep: Math.floor(best / 15) * 15, resetStep: 15 },
+      rules: { streakFrom: 3, streakMaxStep: 120, lossesToDrop: 2 },
+      nodes: Array.from({ length: 50 }, (_, i) => {
+        const st = i === 49 ? 149 : (i + 1) * 3, rank = 50 - Math.floor(st / 3), key = i === 49 ? 'reach_1_gold' : rw[`reach_${rank}_bronze`] ? `reach_${rank}_bronze` : null
+        const reached = !fresh && best >= st, claimed = !!key && reached && cl.includes(key)
+        return { index: i + 1, step: st, rank, medal: i === 49 ? 'gold' : 'bronze', key, rewards: key ? rw[key] : [], silver: i === 49 ? 0 : 100, safe: st % 15 === 0 && st <= 135, reached, claimed, claimable: !!key && reached && !claimed }
+      }),
+      seasonEnd: cfg.season_end, settled: { rewards: [], seasons: [] }, pendingChoices: [], serverTime: new Date().toISOString(),
+    }
+  },
+  rvn_leaderboard_v2: (params) => {
+    const names = ['JuodasisKranklys', 'RaganaVirš', 'Šešėlis_LT', 'ShadowRook', 'Mantas K.', 'TopdeckTomas', 'Gabija', 'SilverTilt', 'PactEnjoyer', 'Rokas_88', 'LaggyWizard', 'Eglė', 'DeckGoblin', 'VėjoBrolis', 'HealMePls', 'Justas', 'AFK_Baron', 'Ieva', 'CritKestas', 'Paulius']
+    const rows = names.map((name, i) => ({ position: i + 1, id: 'p' + i, name, avatar: i % 4 === 3 ? '🪦' : null, rankStep: Math.max(3, 141 - i * 6 - (i > 5 ? 8 : 0)), wins: 80 - i * 3, losses: 20 + i, isMe: i === 13 }))
+    const r = params?.p_scope === 'friends' ? rows.filter((_, i) => [4, 6, 13].includes(i)).map((x, i) => ({ ...x, position: i + 1 })) : rows
+    return { total: r.length, myPosition: r.find((x) => x.isMe).position, rows: r }
+  },
   rvn_active_season: { id: 's1', name: 'III', start_date: '2026-06-01', end_date: new Date(Date.now() + 41 * 864e5).toISOString(), is_active: true, reset_completed: false, created_at: '', updated_at: '' },
   rvn_get_craft_config: { config: { craft: { 1: 100, 2: 400, 3: 6400, 4: 1600, 5: 3200, 6: 3200 }, disenchant: { 1: 20, 2: 100, 3: 1600, 4: 400, 5: 800, 6: 800 } }, essence: 1840 },
   rvn_friends_list: { friends: FRIENDS, pending: [], me: { presenceStatus: 'auto' } },
@@ -336,6 +361,8 @@ http.createServer((req, res) => {
     return send(CAMPAIGNS)
   }
   if (p.startsWith('/rest/v1/pvp_matches')) return send([])
+  if (p.startsWith('/rest/v1/ranked_matches')) return send(Array.from({ length: 12 }, (_, i) => { const w = i % 3 !== 1, a = 58 - i; return { id: 'g' + i, result: w ? 'win' : 'loss', opponent_name: ['ShadowRook', 'Mantas K.', 'TopdeckTomas', 'Gabija'][i % 4], rank_step_before: w ? a - (i % 4 === 0 ? 2 : 1) : a + (i % 2), rank_step_after: a, gold_gained: i % 3 === 0 ? 100 : 0, exp_gained: w ? 80 : 35, created_at: new Date(Date.now() - i * 9e6).toISOString() } }))
+  if (p.startsWith('/rest/v1/ranked_season_history')) return send([{ season_id: 's0', final_rank_step: 40, best_rank_step: 47, leaderboard_position: 9, wins: 52, losses: 31, win_rate: 0.63, kd_ratio: 1.4, rewards_earned: [], created_at: '', ranked_seasons: { name: 'Pirmasis sezonas' } }])
   if (p.startsWith('/rest/v1/profiles')) {
     // maybeSingle → objektas; .in('id', ...) sąrašo užklausos → eilučių masyvas
     const wantsObj = String(req.headers.accept ?? '').includes('vnd.pgrst.object')
@@ -347,7 +374,7 @@ http.createServer((req, res) => {
   }
   if (p.startsWith('/rest/v1/cards')) return send(CARDS)
   if (p.startsWith('/rest/v1/decks')) return send(DECKS)
-  if (p.startsWith('/rest/v1/deck_cards')) return send(CARDS.slice(0, 8).map((c) => ({ deck_id: 'deck-1', card_id: c.id, quantity: 2, card: { name: c.name, image_url: c.image_url, gold_cost: c.gold_cost, rarity: { name: c.rarity.name } } })))
+  if (p.startsWith('/rest/v1/deck_cards')) return send(CARDS.slice(0, 8).map((c) => ({ deck_id: 'deck-1', card_id: c.id, quantity: 4, card: { name: c.name, image_url: c.image_url, gold_cost: c.gold_cost, rarity: { name: c.rarity.name } } })))
   if (p.startsWith('/rest/v1/factions')) return send(FACTION_ROWS)
   if (p.startsWith('/rest/v1/card_packs')) return send(CARD_PACKS)
   if (p.startsWith('/rest/v1/user_collections')) return send(COLLECTION_ROWS)

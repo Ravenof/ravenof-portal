@@ -14,7 +14,7 @@ import { celebrateRewards, rewardItems } from './RewardCelebration'
 import { ART, BODY, C, DISPLAY, ErrorState, isMissingRpc, LoadingState, ProgressBar, RewardIcon, rewardLabel, useCountdown, useToast } from './kit'
 import { barStyle, boxBtn, DIM, DONE, goldBtn, ICE_LINE, NOTE, offBtn, READY_BG, screenBg, TILE_BG, TILE_LINE } from './screenStyle'
 import { ChoiceQueue, RerollConfirmModal } from './ChoiceModals'
-import { useDesktopUi } from '@/components/digital/ui/useDesktopUi'
+import { useScreenUi } from '@/components/digital/ui/useDesktopUi'
 
 /** Ravenof simbolis perrinkimo mygtukui (lankas + smaigalys + rombas). */
 function RerollGlyph({ spinning, size = 19 }: { spinning: boolean; size?: number }) {
@@ -30,7 +30,7 @@ function RerollGlyph({ spinning, size = 19 }: { spinning: boolean; size?: number
 
 export function DailyQuestsScreen() {
   const t = useT()
-  const { desktop: D, vh } = useDesktopUi()
+  const { desktop: D, vh, z } = useScreenUi()
   const roomy = vh >= 700
   const toast = useToast()
   const [state, setState] = useState<DailyQuestsState | null>(null)
@@ -131,7 +131,7 @@ export function DailyQuestsScreen() {
           <p className="rvn-clamp3" style={{ margin: D ? '6px 0 0' : '1px 0 0', font: `400 ${D ? 16 : 12}px/1.3 ${BODY}`, color: NOTE }}>{t(q.descKey, { target: q.target, count: q.target })}</p>
         </div>
         <div style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-evenly', gap: 6, opacity: q.claimed ? 0.55 : 1 }}>
-          {q.rewards.map((r, i) => rewardRow(r, i, D ? (roomy ? 84 : 58) : 32))}
+          {q.rewards.map((r, i) => rewardRow(r, i, D ? (roomy ? Math.min(130, Math.round((vh - 480) * 0.35)) : 58) : 32))}
         </div>
         <div>
           <div style={{ font: `800 ${D ? 20 : 13}px/1.1 ${DISPLAY}`, color: q.completed ? (q.claimed ? DONE : C.goldHi) : C.bone, marginBottom: D ? 7 : 3 }}>{Math.min(q.progress, q.target)} / {q.target}</div>
@@ -146,7 +146,7 @@ export function DailyQuestsScreen() {
   }
 
   return (
-    <div className="rvn-prog-in" data-testid="quests-screen" style={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', background: screenBg, color: C.bone }}>
+    <div className="rvn-prog-in" data-testid="quests-screen" style={{ zoom: z, height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', background: screenBg, color: C.bone }}>
       <div style={barStyle(D)}>
         <div style={{ flex: 'none' }}>
           <h1 style={{ margin: 0, font: `700 ${D ? 22 : 14}px/1.2 ${DISPLAY}`, whiteSpace: 'nowrap' }}>{t('progression.quests.screenTitle')}</h1>
@@ -174,9 +174,9 @@ export function DailyQuestsScreen() {
             <h2 style={{ margin: 0, font: `700 ${D ? 24 : 15}px/1.2 ${DISPLAY}` }}>{t('progression.quests.chestTitle')}</h2>
             <div style={{ flex: 1, minHeight: 0, display: 'grid', placeItems: 'center' }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={ART.chest} alt="" aria-hidden style={{ height: D ? (roomy ? 170 : 84) : 76, maxWidth: '100%', objectFit: 'contain', opacity: chest.claimed ? 0.5 : 1 }} />
+              <img src={ART.chest} alt="" aria-hidden style={{ height: D ? (roomy ? Math.min(290, Math.round((vh - 480) * 0.7)) : 84) : 76, maxWidth: '100%', objectFit: 'contain', opacity: chest.claimed ? 0.5 : 1 }} />
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-evenly', gap: 6, opacity: chest.claimed ? 0.55 : 1 }}>{chest.rewards.map((r, i) => rewardRow(r, i, D ? 44 : 24))}</div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-evenly', gap: 6, opacity: chest.claimed ? 0.55 : 1 }}>{chest.rewards.map((r, i) => rewardRow(r, i, D ? (roomy ? 56 : 44) : 24))}</div>
             <div style={{ display: 'flex', gap: D ? 8 : 4 }}>
               {(['easy', 'medium', 'hard'] as const).map((d) => {
                 const ok = !!state.quests.find((x) => x.difficulty === d)?.completed

@@ -32,7 +32,6 @@ const IGNORE_FILES = [
   'src/components/digital/DigitalCoop.tsx',
   'src/components/digital/DigitalPvp2v2.tsx',
   'src/lib/ranked/bots.ts',                       // botų vardai
-  'src/lib/ranked/achievements.ts',               // LT = šaltinis, EN per content_translations
   'src/lib/digital/starterMeta.ts',               // dvikalbis registras
   'src/lib/gamification/rewardLabel.ts',          // rarity raktai (logika)
   'src/components/tutorial/PracticeButton.tsx',   // FACTION_DESC dvikalbis registras

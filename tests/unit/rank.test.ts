@@ -7,7 +7,7 @@ import { setLocale } from '@/lib/i18n/core'
 beforeAll(() => setLocale('lt', { explicit: true, syncProfile: false }))
 import {
   rankNumberFromStep, medalTierFromStep, stepFromRank, formatRank, rankDisplay,
-  toRoman, applyWin, applyLoss, MAX_RANK_STEP, MIN_RANK_STEP,
+  toRoman, applyWin, applyLoss, safeFloor, seasonTitle, MAX_RANK_STEP, MIN_RANK_STEP,
 } from '@/lib/ranked/rank'
 
 describe('rankNumberFromStep / medalTierFromStep', () => {
@@ -94,5 +94,22 @@ describe('applyWin / applyLoss — ribos', () => {
     expect(applyLoss(5, 1).stepAfter).toBe(4)   // 2-as — krenta
     expect(applyLoss(MIN_RANK_STEP, 1).stepAfter).toBe(MIN_RANK_STEP)
     expect(applyLoss(MIN_RANK_STEP, 1).hitFloor).toBe(true)
+  })
+})
+
+describe('v2: serija, saugi riba, sezono vardas', () => {
+  it('nuo 3 pergalės iš eilės +2, nuo 10 rango – vėl +1', () => {
+    expect(applyWin(5, 0, 2).stepAfter).toBe(6)
+    expect(applyWin(5, 0, 3).stepAfter).toBe(7)
+    expect(applyWin(120, 0, 9).stepAfter).toBe(121)
+  })
+  it('žemiau saugios ribos nekrentama', () => {
+    expect(safeFloor(33)).toBe(30); expect(safeFloor(149)).toBe(135); expect(safeFloor(14)).toBe(0)
+    expect(applyLoss(30, 1, 30).stepAfter).toBe(30)
+    expect(applyLoss(31, 1, 30).stepAfter).toBe(30)
+  })
+  it('sezono pavadinimas', () => {
+    expect(seasonTitle('Žiemos sezonas 2027 · Klasika')).toBe('Žiemos sezonas 2027')
+    expect(seasonTitle('Sezonas 2026-06')).toBe('Sezonas 2026-06')
   })
 })

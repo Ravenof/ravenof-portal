@@ -19,7 +19,7 @@ import { AchievementBadge } from './AchievementBadge'
 import { BODY, C, DISPLAY, ErrorState, isMissingRpc, LoadingState, ProgressBar, RewardIcon, rewardLabel, useToast } from '../progression/kit'
 import { barStyle, boxBtn, DIM, DONE, goldBtn, ICE_LINE, NOTE, screenBg, TILE_BG, TILE_LINE } from '../progression/screenStyle'
 import { Chevron } from '../progression/RewardArt'
-import { useDesktopUi } from '../ui/useDesktopUi'
+import { useScreenUi } from '../ui/useDesktopUi'
 
 const MAX_FEATURED = 3
 const CAT_KEYS = ACHIEVEMENT_CATEGORIES.map((c) => c.key)
@@ -60,7 +60,7 @@ export function AchievementsScreen() {
   const t = useT()
   const tc = useContent()
   const router = useRouter()
-  const { desktop: D, vw, vh } = useDesktopUi()
+  const { desktop: D, vw, vh, z } = useScreenUi()
   const side = D && vw >= 1280
   const toast = useToast()
 
@@ -243,7 +243,7 @@ export function AchievementsScreen() {
   )
 
   return (
-    <div className="rvn-prog-in" data-testid="achievements-screen" style={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', background: screenBg, color: C.bone }}>
+    <div className="rvn-prog-in" data-testid="achievements-screen" style={{ zoom: z, height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', background: screenBg, color: C.bone }}>
       <div style={barStyle(D)}>
         <button type="button" onClick={() => { playUiClick(); router.push('/digital/profile') }} aria-label={t('profile.nav.back')} style={{ ...boxBtn, flex: 'none', width: D ? 46 : 40, height: D ? 46 : 40 }}><Chevron dir="l" /></button>
         <div style={{ flex: 'none' }}>

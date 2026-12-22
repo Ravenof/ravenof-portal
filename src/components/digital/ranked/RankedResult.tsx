@@ -5,11 +5,15 @@
 // žarijos, „įsispaudžianti" antraštė, atlygio plytelės su count-up. Pralaimėjus –
 // raudonas tonas. Viršuje – RANGO CEREMONIJA: senas ženklas → naujas (su žiedais),
 // be pokyčio – vienas ženklas + įspėjimas apie kritimą.
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { RankBadge } from './RankBadge'
-import { formatRank, isMaxRank } from '@/lib/ranked/rank'
-import { MILESTONE_BY_KEY } from '@/lib/ranked/rewards'
-import { ACHIEVEMENT_BY_KEY } from '@/lib/ranked/achievements'
+import { isMaxRank, rankDisplay } from '@/lib/ranked/rank'
+import { getLevelProgress } from '@/lib/gamification/levels'
+import { useUnlocks, type UnlockFeature } from '@/lib/digital/unlocks'
+import { LevelUpCelebration } from '@/components/digital/progression/LevelUpCelebration'
+import { RewardIcon } from '@/components/digital/progression/kit'
+import { RewardArt, useRewardText } from '@/components/digital/progression/RewardArt'
+import { MedalPips } from './RankBadge'
 import type { MatchReportResult, PlayerMatchStats } from '@/lib/ranked/types'
 import type { GrantedReward } from '@/lib/progression/types'
 import { playRanked } from '@/lib/ranked/sound'
@@ -32,6 +36,7 @@ const CER_CSS = `
 .rvn-rank-cer.red .txt .v{color:#e9d7c3}
 .rvn-rank-cer .txt .v.down{color:#c65563}
 .rvn-rank-cer .txt .w{font:500 12px var(--ravenof-font-body);color:#D4A33B;margin-top:2px}
+@media (min-width:1024px) and (min-height:641px){.rvn-rank-cer .txt .w{font-size:16px}.rvn-rank-cer .txt .k{font-size:13px}.rvn-rank-cer .txt .v{font-size:26px}}
 @media (max-height:640px){.rvn-rank-cer{gap:12px;padding:8px 16px}.rvn-rank-cer .txt .v{font-size:16px}.rvn-rank-cer .txt .k{font-size:9.5px;letter-spacing:2px}}
 @media (max-width:640px){.rvn-rank-cer{gap:14px;padding:14px 16px}.rvn-rank-cer .txt .v{font-size:16px}.rvn-rank-cer .txt{text-align:center;align-items:center;width:100%}}
 `
@@ -53,21 +58,26 @@ export function RankedResult({ result, opponentName, stats, onAgain, onHome, onL
     if (result.rankChange === 'down') setTimeout(() => playRanked('ranked_rank_down'), 600)
   }, [won, result.rankChange])
 
-  const { desktop } = useDesktopUi()
+  const { desktop, vh } = useDesktopUi()
   const dk = desktop ? 1 : 0
   const short = !desktop && typeof window !== 'undefined' && window.innerHeight < 640   // telefonas gulsčiai: kompaktiška, kad mygtukai tilptų
   const btnPad = dk ? '18px 40px' : short ? '10px 20px' : '14px 24px'
   const btnFont = dk ? 16 : short ? 12 : 13
   const lossWarn = !won && result.lossCounterAfter === 1 && result.rankChange === 'same'
   const changed = result.rankChange !== 'same'
-  const rankLine = changed
-    ? `${formatRank(result.rankStepBefore)} → ${formatRank(result.rankStepAfter)}`
-    : `${t('ranked.result.noChange')} · ${formatRank(result.rankStepAfter)}`
+  const { nameOf } = useRewardText()
+  const after = rankDisplay(result.rankStepAfter)
+  const unlocked = result.unlockedRewards ?? []
+  // Paskyros lygis: ranked kova irgi duoda XP, tad naujas lygis švenčiamas ir čia
+  const lvBefore = getLevelProgress(result.accountXpBefore ?? 0).level, lv = getLevelProgress(result.accountXpAfter ?? result.accountXpBefore ?? 0)
+  const [levelSeen, setLevelSeen] = useState(false)
+  const levelUp = lv.level > lvBefore && !levelSeen
 
   // Atlygio plytelės (sidabras / XP)
   const items: CelebrationItem[] = []
   if (result.goldGained > 0) items.push({ kind: 'reward', reward: { type: 'silver', amount: result.goldGained } as GrantedReward })
   if (result.expGained > 0) items.push({ kind: 'reward', reward: { type: 'account_xp', amount: result.expGained } as unknown as GrantedReward })
+  if ((result.seasonXpGained ?? 0) > 0) items.push({ kind: 'reward', reward: { type: 'season_xp', amount: result.seasonXpGained! } })
   const base = 1.25   // plytelės po rango ceremonijos
   const cta = celebrationCtaDelay(items.length, base)
 
@@ -84,17 +94,17 @@ export function RankedResult({ result, opponentName, stats, onAgain, onHome, onL
       <CelebrationStyles />
       <style>{CER_CSS}</style>
       <CelebrationFx tone={won ? 'gold' : 'red'} />
-      <div className="rvn-cele-panel" style={{ maxWidth: 980, gap: dk ? 18 : 12, margin: 'auto' }}>
+      <div className="rvn-cele-panel" style={{ maxWidth: unlocked.length > 0 && vh < 860 ? 1360 : 980, gap: dk ? 18 : 12, margin: 'auto' }}>
         <div className="rvn-cele-kicker">{t('ranked.title')} · {t('ranked.result.vs', { name: opponentName })}</div>
         <h1 className={'rvn-cele-title' + (won ? '' : ' lose')}>{won ? t('ranked.result.win') : t('ranked.result.loss')}</h1>
         <div className="rvn-cele-rule" />
         {!won && <p className="rvn-cele-sub">{t('ranked.result.encourage')}</p>}
 
         {/* Ceremonija + plytelės + atrakinta + statistika: stulpeliu; gulsčiame telefone – eilute */}
-        <div style={{ display: 'flex', flexDirection: short ? 'row' : 'column', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: short ? 10 : dk ? 18 : 12, width: '100%' }}>
+        <div style={{ display: 'flex', flexDirection: short || (unlocked.length > 0 && vh < 860) ? 'row' : 'column', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: short ? 10 : dk ? 18 : 12, width: '100%' }}>
         {/* ── Rango ceremonija ── */}
         <div className={'rvn-rank-cer' + (won ? '' : ' red')} style={{ ['--d' as string]: '0.8s' }}>
-          {changed && (<>
+          {changed && !short && (<>
             <div className="old"><RankBadge step={result.rankStepBefore} size={dk ? 64 : short ? 40 : 48} /></div>
             <span className="arrow" aria-hidden />
           </>)}
@@ -103,8 +113,12 @@ export function RankedResult({ result, opponentName, stats, onAgain, onHome, onL
             <div><RankBadge step={result.rankStepAfter} size={dk ? 112 : short ? 64 : 84} animate={result.rankChange === 'up' ? 'up' : result.rankChange === 'down' ? 'down' : null} /></div>
           </div>
           <div className="txt">
-            <span className="k">{t('ranked.result.seasonPath')}</span>
-            <span className={'v' + (result.rankChange === 'down' ? ' down' : '')}>{rankLine}</span>
+            <span className="k">{changed ? t(result.rankChange === 'up' ? 'ranked.rankUp' : 'ranked.rankDown') : t('ranked.result.noChange')}</span>
+            <span className={'v' + (result.rankChange === 'down' ? ' down' : '')}>{t('ranked.v2.rankN', { n: after.rankNumber })} · {after.name}</span>
+            <MedalPips step={result.rankStepAfter} size={dk ? 13 : 10} />
+            {result.streakBonus && <span className="w">{t('ranked.v2.streakMsg')}</span>}
+            {!won && result.hitFloor && <span className="w">{t('ranked.v2.safeMsg')}</span>}
+            {(result.firstWinBonus ?? 0) > 0 && <span className="w">{t('ranked.v2.firstWin', { n: result.firstWinBonus! })}</span>}
             {isMaxRank(result.rankStepAfter) && won && <span className="w">{t('ranked.result.maxReached')}</span>}
             {lossWarn && <span className="w">{t('ranked.result.lossToDemotion')}</span>}
           </div>
@@ -112,36 +126,28 @@ export function RankedResult({ result, opponentName, stats, onAgain, onHome, onL
 
         {items.length > 0 && <CelebrationTiles items={items} baseDelay={base} />}
 
-        {/* ── Atrakinta / pasiekimai ── */}
-        {(result.unlockedRewardKeys.length > 0 || result.completedAchievementKeys.length > 0) && (
-          <div className="rvn-cele-extra flex flex-col" style={{ ['--cta' as string]: cta, gap: short ? 4 : 6, width: short ? undefined : '100%', maxWidth: dk ? 460 : 340, flex: short ? '1 1 260px' : undefined }}>
-            {result.unlockedRewardKeys.length > 0 && (<>
-              <p style={{ font: `700 ${dk ? 12 : 9.5}px var(--ravenof-font-display)`, letterSpacing: 2.5, textTransform: 'uppercase', color: 'var(--ravenof-gold)', margin: 0 }}>{t('ranked.result.unlockedRewards')}</p>
-              {result.unlockedRewardKeys.map((k) => (
-                <div key={k} className="flex items-center" style={{ gap: 8, background: 'rgba(21,17,28,0.9)', border: '1px solid rgba(212,163,59,0.35)', padding: dk ? '10px 14px' : '7px 10px', textAlign: 'left', font: `700 ${dk ? 14 : 11.5}px var(--ravenof-font-body)`, color: '#f3ead3' }}>
-                  <span className="flex-1 min-w-0 truncate">{MILESTONE_BY_KEY.get(k)?.title ?? k}</span>
-                  <span style={{ font: `400 ${dk ? 12 : 9.5}px var(--ravenof-font-body)`, color: 'var(--ravenof-text-secondary)' }}>{t('ranked.result.seasonPath')}</span>
-                </div>
-              ))}
-            </>)}
-            {result.completedAchievementKeys.length > 0 && (<>
-              <p style={{ font: `700 ${dk ? 12 : 9.5}px var(--ravenof-font-display)`, letterSpacing: 2.5, textTransform: 'uppercase', color: 'var(--ravenof-success)', margin: '4px 0 0' }}>{t('ranked.result.achievements')}</p>
-              {result.completedAchievementKeys.map((k) => (
-                <div key={k} className="flex items-center" style={{ gap: 8, background: 'rgba(21,17,28,0.9)', border: '1px solid rgba(123,211,137,0.35)', padding: dk ? '10px 14px' : '7px 10px', textAlign: 'left', font: `700 ${dk ? 14 : 11.5}px var(--ravenof-font-body)`, color: '#f3ead3' }}>
-                  <span className="flex-1 min-w-0 truncate">{ACHIEVEMENT_BY_KEY.get(k)?.name ?? k}</span>
-                </div>
-              ))}
-            </>)}
-          </div>
+        {/* ── Atrakinti rangų atlygiai ── */}
+        {unlocked.length > 0 && (
+          <button type="button" onClick={onRewards} className="rvn-cele-extra ravenof-press flex items-center justify-center" style={{ ['--cta' as string]: cta, gap: dk ? 22 : 12, flexWrap: 'wrap', background: '#2a2416', border: '2px solid #f2c45a', padding: dk ? '14px 24px' : '7px 14px', color: '#f3ead3', cursor: 'pointer' }}>
+            <span style={{ textAlign: 'left' }}>
+              <span style={{ display: 'block', font: `700 ${dk ? 18 : 14}px var(--ravenof-font-display)`, color: '#f2c45a' }}>{t('ranked.v2.unlocked')}: {t('ranked.v2.rankN', { n: rankDisplay(unlocked[unlocked.length - 1].step).rankNumber })}</span>
+              <span style={{ font: `400 ${dk ? 15 : 12}px var(--ravenof-font-body)` }}>{t('ranked.v2.unlockedHint')}</span>
+            </span>
+            {unlocked.flatMap((u) => u.rewards).map((r, i) => (
+              <span key={i} className="flex flex-col items-center" style={{ gap: 2, font: `700 ${dk ? 14 : 12}px var(--ravenof-font-body)` }}>
+                {r.type === 'card_finish_kit' ? <RewardArt reward={r} height={dk ? 56 : 34} face={null} /> : <RewardIcon reward={r} size={dk ? 46 : 28} />}{nameOf(r)}
+              </span>
+            ))}
+          </button>
         )}
 
         {/* ── Statistika ── */}
-        <div className="rvn-cele-extra flex" style={{ ['--cta' as string]: cta, border: '1px solid var(--ravenof-border-hairline)', background: 'rgba(0,0,0,0.35)' }}>
+        {!(unlocked.length > 0 && vh < 860) && <div className="rvn-cele-extra flex" style={{ ['--cta' as string]: cta, border: '1px solid var(--ravenof-border-hairline)', background: 'rgba(0,0,0,0.35)' }}>
           {statCell(`${stats.totalKills} / ${stats.totalDeaths}`, t('ranked.result.killsLost'))}
           {statCell(stats.damageDealtToEnemyPlayer, t('ranked.result.dmgDealt'))}
           {statCell(stats.damageTaken, t('ranked.result.dmgTaken'))}
           {statCell(stats.spellsPlayed, t('ranked.result.spellsPlayed'), true)}
-        </div>
+        </div>}
         </div>
 
         <div className="rvn-cele-extra flex gap-3 justify-center items-center flex-wrap" style={{ ['--cta' as string]: cta, marginTop: short ? 2 : 6 }}>
@@ -161,6 +167,9 @@ export function RankedResult({ result, opponentName, stats, onAgain, onHome, onL
           <button onClick={onRewards} className="ravenof-press" style={{ font: `400 ${dk ? 13 : 11}px var(--ravenof-font-body)`, color: 'var(--ravenof-gold)', background: 'none', border: 0, cursor: 'pointer' }}>{t('ranked.result.rewards')} ›</button>
         </div>
       </div>
+      {levelUp && <LevelUpCelebration level={lv.level} title={lv.title} entries={result.levelRewards ?? []}
+        unlocks={(() => { const u = useUnlocks.getState(); return !u.loaded || u.allOpen ? [] : (Object.entries(u.features) as [UnlockFeature, number][]).filter(([, req]) => req > lvBefore && req <= lv.level).map(([f]) => t(`profile.unlock.feature.${f}`)) })()}
+        onClose={() => setLevelSeen(true)} />}
     </div>
   )
 }

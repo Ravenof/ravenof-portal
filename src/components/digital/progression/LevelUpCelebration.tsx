@@ -7,7 +7,7 @@ import { KeyRound } from 'lucide-react'
 import { useT } from '@/lib/i18n/react'
 import type { RewardDefinition } from '@/lib/progression'
 import { LevelEmblem } from '../ui/LevelEmblem'
-import { useDesktopUi } from '../ui/useDesktopUi'
+import { useScreenUi } from '../ui/useDesktopUi'
 import { BODY, C, DISPLAY } from './kit'
 import { RewardArt, useRewardText } from './RewardArt'
 import { goldBtn, ICE, ICE_BG, ICE_LINE, NOTE, screenBg, TILE_BG, TILE_LINE } from './screenStyle'
@@ -35,14 +35,14 @@ export function LevelUpCelebration({ level, title, entries, unlocks, onClose }: 
   level: number; title: string; entries: { payload: unknown }[]; unlocks: string[]; onClose: () => void
 }) {
   const t = useT()
-  const { desktop: D } = useDesktopUi()
+  const { desktop: D, z } = useScreenUi()
   const { nameOf } = useRewardText()
   const { rewards, choices } = collectLevelRewards(entries)
   const shown = rewards.slice(0, 4)
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} data-testid="levelup" role="dialog" aria-modal="true" aria-label={t('battle.game.newLevelEyebrow')}
-      style={{ position: 'fixed', inset: 0, zIndex: 150, overflow: 'hidden', background: `${screenBg}, #07060a`, color: C.bone, display: 'grid', placeItems: 'center', padding: D ? 32 : '8px max(14px, env(safe-area-inset-left, 0px))' }}>
-      <div style={{ width: '100%', maxWidth: D ? 1040 : 700, maxHeight: '100%', display: 'flex', alignItems: 'center', gap: D ? 56 : 22 }}>
+      style={{ position: 'fixed', inset: 0, zIndex: 175, overflow: 'hidden', background: `${screenBg}, #07060a`, color: C.bone, display: 'grid', placeItems: 'center', padding: D ? 32 : '8px max(14px, env(safe-area-inset-left, 0px))' }}>
+      <div style={{ zoom: z, width: '100%', maxWidth: D ? 1040 : 700, maxHeight: '100%', display: 'flex', alignItems: 'center', gap: D ? 56 : 22 }}>
         <motion.div initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 200, damping: 16 }}
           style={{ flex: 'none', width: D ? 340 : 190, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: D ? 14 : 5, textAlign: 'center' }}>
           <LevelEmblem level={level} size={D ? 270 : 148} />

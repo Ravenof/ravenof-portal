@@ -1,13 +1,13 @@
 'use client'
 
-// ── Topas — tikri žaidėjai + botai (botai NEžymimi, nebent admin). ───────────
+// ── Admin topas (žaidėjai + botai). Žaidime naudojamas RankedTop.tsx. ───────
 import { useEffect, useMemo, useState } from 'react'
 import { getLeaderboard } from '@/lib/ranked/client'
 import type { LeaderboardRow } from '@/lib/ranked/types'
 import { formatRank } from '@/lib/ranked/rank'
 import { useT } from '@/lib/i18n/react'
 
-type Filter = 'top100' | 'around' | string // faction name
+type Filter = 'top100' | 'around'
 
 export function Leaderboard({ revealBots = false }: { revealBots?: boolean }) {
   const t = useT()
@@ -16,12 +16,6 @@ export function Leaderboard({ revealBots = false }: { revealBots?: boolean }) {
 
   useEffect(() => { getLeaderboard(150, 0).then(setRows) }, [])
 
-  const factions = useMemo(() => {
-    const set = new Set<string>()
-    for (const r of rows ?? []) if (r.main_faction) set.add(r.main_faction)
-    return Array.from(set).sort()
-  }, [rows])
-
   const view = useMemo(() => {
     if (!rows) return []
     if (filter === 'around') {
@@ -29,8 +23,7 @@ export function Leaderboard({ revealBots = false }: { revealBots?: boolean }) {
       if (meIdx < 0) return rows.slice(0, 20)
       return rows.slice(Math.max(0, meIdx - 5), meIdx + 6)
     }
-    if (filter === 'top100') return rows.slice(0, 100)
-    return rows.filter((r) => r.main_faction === filter)
+    return rows.slice(0, 100)
   }, [rows, filter])
 
   const chip = (active: boolean) => ({
@@ -46,9 +39,6 @@ export function Leaderboard({ revealBots = false }: { revealBots?: boolean }) {
       <div className="flex flex-wrap gap-1.5">
         <button onClick={() => setFilter('top100')} className="px-2.5 py-1 rounded-lg text-[11px] font-semibold" style={chip(filter === 'top100')}>{t('ranked.top100')}</button>
         <button onClick={() => setFilter('around')} className="px-2.5 py-1 rounded-lg text-[11px] font-semibold" style={chip(filter === 'around')}>{t('ranked.aroundMe')}</button>
-        {factions.map((f) => (
-          <button key={f} onClick={() => setFilter(f)} className="px-2.5 py-1 rounded-lg text-[11px] font-semibold" style={chip(filter === f)}>{f}</button>
-        ))}
       </div>
 
       {rows === null ? (
@@ -74,7 +64,7 @@ export function Leaderboard({ revealBots = false }: { revealBots?: boolean }) {
                   {r.name}
                   {revealBots && r.is_bot && <span className="ml-1 text-[9px] px-1 rounded" style={{ background: 'rgba(239,68,68,0.25)', color: '#fca5a5' }}>BOT</span>}
                 </p>
-                <p className="text-[10px] truncate" style={{ color: 'var(--text-muted)' }}>{r.main_faction ?? '—'} · {r.wins}P / {r.losses}Pr · {t('ranked.streakWord')} {r.win_streak}</p>
+                <p className="text-[10px] truncate" style={{ color: 'var(--text-muted)' }}>{r.wins}P / {r.losses}Pr · {t('ranked.streakWord')} {r.win_streak}</p>
               </div>
               <div className="text-right">
                 {/* KANONINIS rango formatas + rikiavimo taškai (rank_step) — kad būtų aišku,

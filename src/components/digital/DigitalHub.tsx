@@ -263,7 +263,7 @@ export function DigitalHub({ loggedIn }: { loggedIn: boolean }) {
           style={{ gap: px(10), background: 'linear-gradient(100deg,#1B1522,#241a2e)', border: '1px solid rgba(212,163,59,.5)', borderLeft: '2px solid #F2C45A', padding: `${px(8)}px ${px(11)}px`, cursor: 'pointer' }}>
           <span className="flex items-center justify-center shrink-0" style={{ width: px(34), height: px(34), background: 'rgba(242,196,90,.1)', border: '1px solid rgba(212,163,59,.4)' }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`${A}/ranks/rank-${rd?.medalTier ?? 'silver'}.png`} alt="" style={{ width: px(20), height: 'auto', objectFit: 'contain' }} />
+            <img src={rd?.badgeSrc ?? `${A}/ranks/rank-${rd?.medalTier ?? 'silver'}.png`} alt="" style={{ width: px(30), height: 'auto', objectFit: 'contain' }} />
           </span>
           <span className="flex-1 min-w-0">
             <span className="block" style={{ font: `500 ${fs(8)}px var(--ravenof-font-body)`, letterSpacing: 2, color: 'var(--ravenof-gold)', textTransform: 'uppercase' }}>{t('home.nextUp')}</span>

@@ -19,14 +19,14 @@ import {
 } from './kit'
 import { barStyle, DIM, DONE, goldBtn, ICE, ICE_BG, ICE_LINE, NOTE, offBtn, READY_BG, screenBg, TILE_BG, TILE_LINE } from './screenStyle'
 import { ChoiceQueue } from './ChoiceModals'
-import { useDesktopUi } from '@/components/digital/ui/useDesktopUi'
+import { useScreenUi } from '@/components/digital/ui/useDesktopUi'
 
 const COLS = 8, ROWS = 4       // 32 vietos: visos dienos po vieną, finalas užima likusias (31 d. → 2, 28 d. → 5)
 
 export function LoginRewardsScreen() {
   const t = useT()
   const locale = useLocale()
-  const { desktop: D, vw, vh } = useDesktopUi()
+  const { desktop: D, vw, vh, z } = useScreenUi()
   const roomy = D && vh >= 700
   const side = D && vw >= 1280
   const toast = useToast()
@@ -114,7 +114,7 @@ export function LoginRewardsScreen() {
     const big = final && span > 1
     const col = !big || span <= 3                          // siauras finalas: pavadinimas viršuje, ikonos po juo
     const status = today ? t('progression.login.claimBtn') : d.claimed ? t('progression.login.stClaimed') : lost ? t('progression.login.unreachable') : ''
-    const icon = D ? (roomy ? 48 : 32) : 25
+    const icon = D ? (roomy ? Math.min(76, Math.round(48 + (vh - 720) * 0.2)) : 32) : 25
     return (
       <button key={d.day} type="button" data-day={d.day} data-state={today ? 'today' : d.claimed ? 'claimed' : lost ? 'lost' : 'future'} onClick={() => tapDay(d)} disabled={busy && today}
         aria-label={[t('progression.login.finalKicker', { day: d.day }), d.rewards.map(rewardLabel).join(', '), status].filter(Boolean).join(' · ')}
@@ -128,7 +128,7 @@ export function LoginRewardsScreen() {
         {d.claimed && <svg aria-hidden width={D ? 16 : 12} height={D ? 16 : 12} viewBox="0 0 16 16" fill="none" stroke={DONE} strokeWidth="2.2" style={{ position: 'absolute', right: D ? 8 : 4, top: D ? 6 : 3 }}><path d="m2.5 8.5 3.5 3.5 7.5-8" /></svg>}
         {big && col && <span style={{ font: `700 ${D ? 16 : 12}px/1.15 ${DISPLAY}`, color: lost ? DIM : C.bone, whiteSpace: 'nowrap' }}>{t('progression.login.finalTitle')}</span>}
         <span aria-hidden style={{ display: 'flex', flex: 'none', gap: D ? 6 : 2, opacity: lost ? 0.35 : d.claimed ? 0.6 : 1, filter: lost ? 'grayscale(1)' : undefined }}>
-          {d.rewards.slice(0, big ? 4 : d.rewards.length > 1 ? 2 : 1).map((r, i) => <RewardIcon key={i} reward={r} size={big ? Math.round(icon * (col ? 0.85 : D ? 1.1 : 1)) : d.rewards.length > 1 ? Math.round(icon * 0.82) : icon} />)}
+          {d.rewards.slice(0, big ? 4 : d.rewards.length > 1 ? 2 : 1).map((r, i) => <RewardIcon key={i} reward={r} size={big ? Math.round(icon * (icon > 56 ? 0.72 : col ? 0.85 : D ? 1.1 : 1)) : d.rewards.length > 1 ? Math.round(icon * (icon > 56 ? 0.62 : 0.82)) : icon} />)}
         </span>
         <span style={{ minWidth: 0, maxWidth: '100%', textAlign: col ? 'center' : 'left', display: 'flex', flexDirection: 'column', gap: 1 }}>
           {big && !col && <span style={{ font: `700 ${D ? 18 : 12}px/1.15 ${DISPLAY}`, color: lost ? DIM : C.bone }}>{t('progression.login.finalTitle')}</span>}
@@ -142,7 +142,7 @@ export function LoginRewardsScreen() {
   }
 
   return (
-    <div className="rvn-prog-in" data-testid="login-screen" style={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', background: screenBg, color: C.bone }}>
+    <div className="rvn-prog-in" data-testid="login-screen" style={{ zoom: z, height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', background: screenBg, color: C.bone }}>
       {/* ── Mėnuo ir progresas ── */}
       <div style={barStyle(D)}>
         <div style={{ minWidth: 0, flex: 'none' }}>
@@ -167,7 +167,7 @@ export function LoginRewardsScreen() {
             <div style={{ font: `700 21px/1.2 ${DISPLAY}` }}>{t('progression.login.todayTitle', { day: focusDay })}</div>
             <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
               <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                {focus.rewards.slice(0, 4).map((r, i) => <RewardIcon key={i} reward={r} size={focus.rewards.length > 2 ? 58 : focus.rewards.length > 1 ? 92 : roomy ? 136 : 96} />)}
+                {focus.rewards.slice(0, 4).map((r, i) => <RewardIcon key={i} reward={r} size={focus.rewards.length > 2 ? 58 : focus.rewards.length > 1 ? 92 : roomy ? 160 : 96} />)}
               </div>
               <div style={{ font: `800 ${focus.rewards.length > 1 ? 19 : 30}px/1.2 ${DISPLAY}`, color: C.goldHi, textAlign: 'center' }}>{focus.rewards.map(rewardLabel).join(' · ')}</div>
             </div>

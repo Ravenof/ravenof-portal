@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client'
 import { t } from '@/lib/i18n/core'
 import { getBattleFormat } from '@/lib/game/format'
 import { DECKS_VISIBLE_OR } from '@/lib/game/hiddenFactions'
+import type { GrantedReward, PendingRewardChoice, RewardDefinition } from '@/lib/progression'
 import type {
   RankedSeason, RankedProfile, RankedMatchRow, LeaderboardRow,
   MatchReportResult, PlayerMatchStats,
@@ -82,38 +83,39 @@ export async function reportMatch(input: ReportMatchInput): Promise<MatchReportR
   return data as MatchReportResult
 }
 
-export async function claimReward(key: string): Promise<{ ok: true } | { error: string }> {
-  const supabase = createClient()
-  const { error } = await supabase.rpc('rvn_claim_ranked_reward', { p_key: key, p_format: getBattleFormat() })
-  if (error) return { error: error.message }
-  return { ok: true }
+// ── Reitingas v2: visas ekranas vienu kvietimu (supabase/migrations/20261223_ranked_v2.sql) ──
+export type RankNode = {
+  index: number; step: number; rank: number; medal: 'bronze' | 'silver' | 'gold'
+  key: string | null; rewards: RewardDefinition[]; silver: number; safe: boolean
+  reached: boolean; claimed: boolean; claimable: boolean
 }
-
-export async function claimAchievement(key: string): Promise<{ ok: true } | { error: string }> {
-  const supabase = createClient()
-  const { error } = await supabase.rpc('rvn_claim_ranked_achievement', { p_key: key, p_format: getBattleFormat() })
-  if (error) return { error: error.message }
-  return { ok: true }
+export type RankedOverview = {
+  season: { id: string; name: string; endsAt: string; format: 'zmk' | 'classic' }
+  me: { rankStep: number; bestRankStep: number; lossCounter: number; wins: number; losses: number; winStreak: number; bestWinStreak: number; position: number | null; floorStep: number; resetStep: number }
+  rules: { streakFrom: number; streakMaxStep: number; lossesToDrop: number }
+  nodes: RankNode[]
+  seasonEnd: { min_games: number; leagues: { min_step: number; rewards: RewardDefinition[] }[]; top: { from: number; to: number; rewards: RewardDefinition[] }[] }
+  settled: { rewards: GrantedReward[]; seasons: { name: string; finalStep: number; bestStep: number; position: number | null }[] }
+  pendingChoices: PendingRewardChoice[]
 }
-
-export type ClaimedSets = { rewards: Set<string>; achievements: Record<string, { progress: number; completed: boolean; claimed: boolean }> }
-
-export async function getClaimState(): Promise<ClaimedSets> {
-  const supabase = createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  const out: ClaimedSets = { rewards: new Set(), achievements: {} }
-  if (!user) return out
-  const season = await getActiveSeason()
-  if (!season) return out
-  const [r, a] = await Promise.all([
-    supabase.from('ranked_rewards_claimed').select('reward_key').eq('user_id', user.id).eq('season_id', season.id),
-    supabase.from('ranked_user_achievements').select('achievement_key, progress, completed, claimed').eq('user_id', user.id).eq('season_id', season.id),
-  ])
-  for (const row of ((r.data as { reward_key: string }[]) ?? [])) out.rewards.add(row.reward_key)
-  for (const row of ((a.data as { achievement_key: string; progress: number; completed: boolean; claimed: boolean }[]) ?? [])) {
-    out.achievements[row.achievement_key] = { progress: row.progress, completed: row.completed, claimed: row.claimed }
-  }
-  return out
+export async function getRankedOverview(): Promise<RankedOverview | { error: string }> {
+  const { data, error } = await createClient().rpc('rvn_get_ranked_overview', { p_format: getBattleFormat() })
+  if (error || !data) return { error: error?.message ?? 'no_response' }
+  return data as RankedOverview
+}
+/** key = vienas atlygis arba '*' = visi pasiekti. */
+export async function claimRankedReward(key: string): Promise<{ grantedRewards: GrantedReward[]; snapshot: RankedOverview } | { error: string }> {
+  const { data, error } = await createClient().rpc('rvn_claim_ranked_reward', { p_key: key, p_format: getBattleFormat() })
+  if (error || !data) return { error: error?.message ?? 'no_response' }
+  return data as { grantedRewards: GrantedReward[]; snapshot: RankedOverview }
+}
+export type TopRow = { position: number; id: string; name: string; avatar: string | null; rankStep: number; wins: number; losses: number; isMe: boolean }
+export type RankedTopData = { myPosition: number | null; rows: TopRow[] }
+/** Vienas bendras topas – frakcijos neskirstomos (žaidėjas gali keisti kaladę kas kovą). */
+export async function getRankedTop(scope: 'all' | 'friends'): Promise<RankedTopData | null> {
+  const { data, error } = await createClient().rpc('rvn_leaderboard_v2', { p_format: getBattleFormat(), p_scope: scope })
+  if (error || !data) { console.warn('[ranked] top:', error?.message); return null }
+  return data as RankedTopData
 }
 
 export async function getRecentMatches(limit = 10): Promise<RankedMatchRow[]> {

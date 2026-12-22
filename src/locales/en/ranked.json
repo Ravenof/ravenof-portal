@@ -1,103 +1,27 @@
 {
   "aroundMe": "Around me",
-  "backToRanked": "← Back to ranked",
   "backHome": "Home",
   "bestRank": "Best:",
-  "claim": "Claim",
   "createDeck": "Create a deck",
-  "currentRank": "Current rank",
-  "daysLeftShort": "{{n}} d",
   "deckInvalidChange": "Your active deck isn't eligible for ranked — change it via “Change”.",
-  "deckInvalidHint": "Deck not eligible for ranked",
   "deckNotEligible": "This deck isn't eligible for ranked — pick another.",
-  "demotionSafe": "Demotion protection is full",
-  "finalRank": "Final rank:",
-  "findMatch": "⚔ FIND MATCH",
-  "gold": "gold",
   "historyEmpty": "No ranked matches played yet.",
-  "invalidChip": "Not ready",
   "leaderboardEmpty": "Empty for now — go play some matches!",
-  "leaders": "Leaders",
-  "locked": "Locked",
   "loginPrompt": "Sign in to play ranked battles.",
-  "lossWarning_one": "{{count}} loss until demotion",
-  "lossWarning_other": "{{count}} losses until demotion",
   "losses": "Losses",
-  "lossesLabel": "Losses:",
   "matchFound": "OPPONENT FOUND",
-  "matchMeta": "{{turns}} turns · {{min}} min",
   "matchPreparing": "Preparing the battle…",
-  "maxRank": "Max rank",
   "medal": {
     "bronze": "Bronze",
     "gold": "Gold",
     "silver": "Silver"
   },
-  "milestone": {
-    "gold1": {
-      "desc": "Reach rank 1 Gold — the highest rank",
-      "title": "Golden Summit"
-    },
-    "rank1": {
-      "desc": "Reach rank 1 Bronze",
-      "title": "Rank 1 reached"
-    },
-    "rank10": {
-      "desc": "Reach rank 10 Bronze",
-      "title": "Rank 10 reached"
-    },
-    "rank15": {
-      "desc": "Reach rank 15 Bronze",
-      "title": "Rank 15 reached"
-    },
-    "rank20": {
-      "desc": "Reach rank 20 Bronze",
-      "title": "Rank 20 reached"
-    },
-    "rank25": {
-      "desc": "Reach rank 25 Bronze",
-      "title": "Rank 25 reached"
-    },
-    "rank30": {
-      "desc": "Reach rank 30 Bronze",
-      "title": "Rank 30 reached"
-    },
-    "rank35": {
-      "desc": "Reach rank 35 Bronze",
-      "title": "Rank 35 reached"
-    },
-    "rank40": {
-      "desc": "Reach rank 40 Bronze",
-      "title": "Rank 40 reached"
-    },
-    "rank45": {
-      "desc": "Reach rank 45 Bronze",
-      "title": "Rank 45 reached"
-    },
-    "rank5": {
-      "desc": "Reach rank 5 Bronze",
-      "title": "Rank 5 reached"
-    }
-  },
-  "monthsShort": "mo",
-  "nav": {
-    "achievements": "Achievements",
-    "history": "Matches",
-    "leaderboard": "Top",
-    "season": "Seasons"
-  },
-  "next": "Next: {{rank}}",
-  "nextReward": "Next reward",
   "noSeasons": "No season finished yet.",
-  "perLosses": "per 2 losses",
-  "perWin": "per win",
   "pickActiveDeck": "Pick an active deck (press “Change”).",
   "player": "Player",
-  "preparing": "Preparing the battle…",
   "ptsShort": "pts",
   "queue": {
     "any": "Searching for an opponent of any rank…",
-    "found": "Opponent found.",
     "similar": "Searching for an opponent of similar rank…",
     "unknown": "Unknown",
     "waitingFor": "Waiting: {{sec}}s",
@@ -114,8 +38,6 @@
   },
   "reportFailed": "Could not save the result: {{msg}}",
   "result": {
-    "achievements": "🏅 Achievements:",
-    "backToRanked": "Back to ranked",
     "dmgDealt": "Damage to opponent",
     "dmgTaken": "Damage taken",
     "encourage": "Once more — victory is near.",
@@ -125,53 +47,99 @@
     "maxReached": "Highest rank reached!",
     "noChange": "Rank unchanged",
     "playAgain": "Play again",
-    "rankDownTo": "Rank down · {{rank}}",
-    "rankUpTo": "Rank up · {{rank}}",
     "rewards": "Rewards",
-    "seasonPath": "Season path",
     "spellsPlayed": "Spells played",
     "toHome": "To home",
-    "unlockedRewards": "🎁 Rewards unlocked:",
     "viewTop": "View leaderboard",
     "vs": "vs {{name}}",
     "win": "Victory"
   },
   "rewards": {
-    "badge": "badge",
-    "card": "card ({{rarity}}+)",
     "packs": "{{count}} pack(s)"
   },
-  "rewardsEarned": "Rewards earned: {{count}}",
-  "rewardsTitle": "Ranked rewards",
   "season": "Season",
-  "seasonEarned": "Earned this season:",
-  "seasonEndInfo": "At season's end you'll receive rewards based on your highest rank reached.",
-  "seasonLen": "season length",
   "seasonTimer": {
     "daysHours": "{{days}}d {{hours}}h",
     "ended": "The season has ended",
     "hours": "{{hours}}h"
   },
-  "sections": {
-    "achievements": "Achievements",
-    "history": "Match history",
-    "rewards": "Rewards",
-    "seasonHistory": "Season history",
-    "top": "Leaderboard"
-  },
-  "stepOf": "Step {{n}} / 50",
-  "streak": "Streak",
   "streakWord": "streak",
-  "subtitle": "Climb the ranks, collect rewards and become the season champion",
-  "timeLeft": "{{time}} left",
   "title": "Ranked battle",
   "top100": "Top 100",
-  "validChip": "Valid",
-  "viewAll": "All",
-  "viewRewards": "View rewards →",
-  "winPct": "Win %:",
-  "wins": "Wins",
-  "winsLabel": "Wins:",
-  "yourDeck": "Your deck",
-  "yourSeasonStats": "Your season stats"
+  "v2": {
+    "all": "Everyone",
+    "auto": "Granted instantly",
+    "change": "Change",
+    "claim": "Claim",
+    "claimAll": "Claim all ({{n}})",
+    "claimFailed": "Could not claim. Try again.",
+    "claimed": "Claimed",
+    "endBest": "By your best rank this season",
+    "endGames": "At least {{min}} battles needed, you played {{n}}",
+    "endOpen": "Season end",
+    "endReset": "Next season you would start at rank {{n}}",
+    "endTitle": "At season end",
+    "endTop": "By place in the top",
+    "firstWin": "First win of the day: +{{n}} XP",
+    "friends": "Friends",
+    "games": "Battles",
+    "goldPeak": "Gold Peak",
+    "got": "Received",
+    "loading": "Loading ranked",
+    "locked": "Not reached",
+    "lossOne": "One more loss in a row: −1 step",
+    "lossRule": "2 losses in a row",
+    "lossVal": "−1 step",
+    "myPlace": "Your place: {{n}}",
+    "next": "Higher ranks",
+    "nextReward": "Next reward",
+    "noFriends": "No friends in the top yet",
+    "noPlace": "Play your first battle to enter the top",
+    "now": "Next rank",
+    "page": "Ranks {{a}}–{{b}}",
+    "pageLast": "Ranks 4–1",
+    "pickDeck": "Choose a deck",
+    "place": "Place {{a}}",
+    "place1": "Place {{n}}",
+    "places": "Places {{a}}–{{b}}",
+    "playFirst": "Play a battle",
+    "prev": "Lower ranks",
+    "rankN": "Rank {{n}}",
+    "rankRange": "Rank {{a}}–{{b}}",
+    "rankTop": "Rank 1",
+    "record": "{{w}} W · {{l}} L",
+    "safe": "Safe point",
+    "safeAt": "You can’t drop below rank {{n}}",
+    "safeMsg": "Safe point: your rank doesn’t drop",
+    "safeNext": "Next safe point: rank {{n}}",
+    "seasonLeft": "{{time}} left",
+    "seasons": "Seasons",
+    "settledAccent": "rewards",
+    "settledKicker": "Ranked season ended",
+    "settledTitle": "Season",
+    "silver": "+{{n}}",
+    "streakMsg": "Win streak: +2 steps",
+    "streakNow": "Streak: {{n}}",
+    "streakRule": "3 wins in a row",
+    "streakVal": "+2 steps",
+    "tab": {
+      "battle": "Battle",
+      "log": "History",
+      "path": "Rank path",
+      "top": "Top"
+    },
+    "toGold": "Only the Gold Peak left",
+    "toRank_few": "{{count}} steps to rank {{rank}}",
+    "toRank_many": "{{count}} steps to rank {{rank}}",
+    "toRank_one": "{{count}} step to rank {{rank}}",
+    "toRank_other": "{{count}} steps to rank {{rank}}",
+    "top": "Highest rank",
+    "unlocked": "Unlocked",
+    "unlockedHint": "Claim on the rank path",
+    "winRate": "{{n}}% wins",
+    "winRule": "Win",
+    "winVal": "+1 step",
+    "xp": "+{{n}} XP"
+  },
+  "wins": "Wins"
 }

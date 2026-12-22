@@ -20,7 +20,7 @@ import { BODY, C, DISPLAY, ErrorState, isMissingRpc, LoadingState, ProgressBar, 
 import { barStyle, boxBtn, DIM, DONE, goldBtn, ICE, ICE_BG, ICE_LINE, iceBtn, NOTE, offBtn, READY_BG, screenBg } from './screenStyle'
 import { Chevron, RewardArt, useRewardText } from './RewardArt'
 import { ChoiceQueue } from './ChoiceModals'
-import { useDesktopUi } from '@/components/digital/ui/useDesktopUi'
+import { useScreenUi } from '@/components/digital/ui/useDesktopUi'
 
 const PER_PAGE = 5
 const COSMETIC = new Set(['card_back', 'player_avatar', 'avatar_frame'])
@@ -37,7 +37,7 @@ export function SeasonPathScreen() {
   const t = useT()
   const { nameOf, noteOf, isOwned } = useRewardText()
   const locale = useLocale()
-  const { desktop: D, vw, vh } = useDesktopUi()
+  const { desktop: D, vw, vh, z } = useScreenUi()
   const roomy = vh >= 700                                  // žemame lange – be aprašymų ir su mažesnėmis ikonomis
   const toast = useToast()
   const refreshCosmetics = useCosmetics((s) => s.refresh)
@@ -48,6 +48,7 @@ export function SeasonPathScreen() {
   const [busy, setBusy] = useState<string | null>(null)
   const [page, setPage] = useState<number | null>(null)
   const [offer, setOffer] = useState(false)
+  const [later, setLater] = useState(false)            // pasirinkimą galima atidėti iki kito atsiėmimo
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -71,7 +72,7 @@ export function SeasonPathScreen() {
   }
   const claim = async (level: number, track: 'free' | 'pass') => {
     if (busy) return
-    setBusy(`${level}:${track}`); playUiClick()
+    setBusy(`${level}:${track}`); setLater(false); playUiClick()
     const r = await claimSeasonRewardV2(level, track)
     setBusy(null)
     if (!r || isProgressionError(r)) { toast.show(t('progression.season.claimFailed'), 'err'); return }
@@ -80,7 +81,7 @@ export function SeasonPathScreen() {
   }
   const claimAll = async () => {
     if (busy) return
-    setBusy('all'); playUiClick()
+    setBusy('all'); setLater(false); playUiClick()
     const r = await claimAllSeasonRewards()
     setBusy(null)
     if (!r || isProgressionError(r)) { toast.show(t('progression.season.claimFailed'), 'err'); return }
@@ -132,7 +133,7 @@ export function SeasonPathScreen() {
   const openOffer = () => { playUiClick(); setOffer(true) }
 
   // ── Paso atlygis ─────────────────────────────────────────────────────────
-  const artH = D ? Math.round(Math.max(96, Math.min(230, (vh - 420) * 0.5))) : Math.max(64, Math.min(130, Math.round(vh * 0.235)))
+  const artH = D ? Math.round(Math.max(96, Math.min(230, (vh - 420) * 0.55))) : Math.max(64, Math.min(130, Math.round(vh * 0.235)))
   const passTile = (row: SeasonLevelRow, i: number) => {
     const s = row.pass, r = s.rewards[0], can = s.claimable
     const status = s.claimed ? t('progression.season.claimed') : can ? t('progression.season.claim')
@@ -148,7 +149,7 @@ export function SeasonPathScreen() {
           gap: D ? (big ? 20 : 6) : big ? 12 : 3, padding: D ? (big ? '12px 18px' : 8) : big ? '6px 10px' : 4, textAlign: big ? 'left' : 'center', color: C.bone,
           background: can ? READY_BG : ICE_BG, border: can ? `2px solid ${C.goldHi}` : `1px solid ${ICE_LINE}`, cursor: can || !state.hasPass ? 'pointer' : 'default',
         }}>
-        <RewardArt reward={r} height={big ? artH : Math.round(artH * 0.5)} face={face} />
+        <RewardArt reward={r} height={big ? artH : Math.round(artH * (D ? 0.78 : 0.5))} face={face} />
         <span style={{ flex: big ? 1 : 'none', minWidth: 0, maxWidth: '100%', display: 'flex', flexDirection: 'column', gap: D ? 6 : 3 }}>
           {big && <span style={{ font: `700 ${D ? 15 : 12}px ${BODY}`, color: ICE }}>{t('progression.season.levelN', { level: row.level })}</span>}
           <span style={{ font: big ? `700 ${D ? 20 : 14}px/1.2 ${DISPLAY}` : `700 ${D ? 15 : 12}px/1.15 ${BODY}` }}>{s.rewards.map(nameOf).join(' · ')}</span>
@@ -171,7 +172,7 @@ export function SeasonPathScreen() {
         }}>
         <span style={{ display: 'flex', gap: 4, flex: 'none' }}>{s.rewards.slice(0, D ? 2 : 1).map((r, i) => (r.type === 'card_finish_kit'
           ? <RewardArt key={i} reward={r} height={D ? 60 : 38} face={null} />
-          : <RewardIcon key={i} reward={r} size={D ? roomy ? Math.min(72, Math.round(vh * 0.08)) : 34 : 32} />))}</span>
+          : <RewardIcon key={i} reward={r} size={D ? roomy ? Math.min(92, Math.round((vh - 420) * 0.2)) : 34 : 32} />))}</span>
         <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
           <span style={{ font: `700 ${D ? 16 : 12}px/1.12 ${BODY}` }}>{s.rewards.map(nameOf).join(' · ')}</span>
           <span style={{ font: `700 ${D ? 14 : 12}px/1.1 ${BODY}`, color: can ? C.goldHi : s.claimed ? DONE : DIM }}>
@@ -189,7 +190,7 @@ export function SeasonPathScreen() {
   const rubyIcon = (size: number) => <RewardIcon reward={{ type: 'rubies', amount: 0 }} size={size} />
 
   return (
-    <div className="rvn-prog-in" data-testid="season-screen" style={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative', overflow: 'hidden', background: screenBg, color: C.bone }}>
+    <div className="rvn-prog-in" data-testid="season-screen" style={{ zoom: z, height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative', overflow: 'hidden', background: screenBg, color: C.bone }}>
       {/* ── Sezonas, lygis, XP ── */}
       <div style={barStyle(D)}>
         <div style={{ minWidth: 0 }}>
@@ -222,7 +223,7 @@ export function SeasonPathScreen() {
         {side && finale && (
           <div style={{ flex: 'none', width: 300, position: 'relative', overflow: 'hidden', border: `1px solid ${ICE_LINE}`, background: '#0b1120', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {face && <img src={face} alt="" aria-hidden style={{ position: 'absolute', left: '50%', top: 0, width: 350, height: 350, transform: 'translateX(-50%)', objectFit: 'cover', maxWidth: 'none' }} />}
+            {face && <img src={face} alt="" aria-hidden style={{ position: 'absolute', left: '50%', top: 0, width: 'auto', height: '74%', minHeight: 350, aspectRatio: '1', transform: 'translateX(-50%)', objectFit: 'cover', maxWidth: 'none' }} />}
             <div aria-hidden style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(11,17,32,0) 40%, #0b1120 68%)' }} />
             <div style={{ position: 'relative', padding: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div style={{ font: `700 14px ${BODY}`, color: ICE }}>{t('progression.season.finale', { level: finale.level })}</div>
@@ -280,7 +281,7 @@ export function SeasonPathScreen() {
         <PassOffer t={t} state={state} title={title} items={passAll} finale={finale} face={face} busy={busy === 'pass'} desktop={D}
           nameOf={nameOf} noteOf={noteOf} onBuy={() => void unlock()} onClose={() => { playUiClick(); setOffer(false) }} />
       )}
-      <ChoiceQueue choices={state.pendingChoices} onResolved={() => void load()} onClose={() => void load()} />
+      <ChoiceQueue choices={later ? [] : state.pendingChoices} onResolved={() => void load()} onClose={() => setLater(true)} />
       {toast.node}
     </div>
   )
