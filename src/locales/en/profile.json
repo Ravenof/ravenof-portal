@@ -1,6 +1,5 @@
 {
   "ach": {
-    "artPending": "Badge artwork is still in production.",
     "autoNote": "Achievement rewards are granted automatically — nothing to claim.",
     "cat": {
       "all": "All",
@@ -12,6 +11,17 @@
       "ranked": "Ranked",
       "start": "Getting started",
       "tactics": "Tactics and mechanics"
+    },
+    "catShort": {
+      "all": "All",
+      "collection": "Collection",
+      "combat": "Battles",
+      "community": "Community",
+      "daily": "Daily",
+      "decks": "Decks",
+      "ranked": "Ranked",
+      "start": "Start",
+      "tactics": "Tactics"
     },
     "categoriesTitle": "Category progress",
     "completedLabel": "completed",
@@ -32,19 +42,16 @@
     "pinFailed": "Could not save featured badges.",
     "pinFull": "You can pin at most 3 achievements.",
     "pinOk": "Badge pinned to your profile.",
+    "pinShort": "Pin",
     "screenTitle": "Achievements",
     "search": "Search achievements",
     "searchClear": "Clear search",
     "secret": "Secret achievement",
     "secretHint": "The requirement is revealed once completed.",
-    "showing": "Showing {{shown}} of {{total}}",
-    "state": {
-      "done": "Completed",
-      "locked": "Locked",
-      "progress": "In progress"
-    },
+    "showAll": "Show all",
     "unpin": "Unpin from profile",
-    "unpinOk": "Badge unpinned."
+    "unpinOk": "Badge unpinned.",
+    "unpinShort": "Unpin"
   },
   "cosmetics": {
     "deckAvatarSet": "Avatar assigned to deck",
@@ -68,31 +75,20 @@
   },
   "level": {
     "actChoose": "Choose now",
-    "actClaimed": "Claimed",
-    "actLocked": "Not reached yet",
-    "autoNote": "Rewards are granted automatically when you reach the level — nothing to claim. Choices wait until you make them.",
-    "cellAria": "Level {{level}}",
-    "choiceNote": "Your choice waits as long as you need – it never expires.",
-    "kicker": "Account level",
     "leftPlain": "{{xp}} XP to level {{level}}",
     "leftWithMatches": "{{xp}} XP to level {{level}}, about {{matches}} battles",
     "levelN": "Level {{level}}",
     "loading": "Loading the level track",
     "maxed": "Max level reached",
-    "milestone": "Milestone",
     "nextMilestone": "Next milestone:",
-    "nextReward": "Next reward",
-    "noRewards": "This level grants no reward.",
-    "pathTitle": "Your path",
+    "nextPage": "Next levels",
+    "pageRange": "Levels {{from}}–{{to}}",
     "pendingCta_one": "Choose {{count}} reward",
     "pendingCta_other": "Choose {{count}} rewards",
-    "pickLevel": "Pick a level on the track to see its exact reward.",
     "play": "Play",
     "prestigeLeft": "Prestige loop {{loops}} · {{xp}} XP to the next reward",
-    "prestigeTitle": "Prestige loop {{loops}}",
-    "rewardsTitle": "Rewards at this level",
-    "rowEarly": "Levels 1-25",
-    "rowLate": "Levels 26-50",
+    "prevPage": "Previous levels",
+    "reachTier": "New tier",
     "screenTitle": "Account level",
     "srcBot": "Battle vs AI",
     "srcDoneToday": "earned today",
@@ -100,7 +96,6 @@
     "srcLesson": "Lesson completed",
     "srcRanked": "Ranked battle",
     "srcUnranked": "Free battle",
-    "srcWaiting": "waiting",
     "start": "Start",
     "state": {
       "claimed": "Claimed",
@@ -108,11 +103,6 @@
       "next": "Next level",
       "pending": "Awaiting choice"
     },
-    "sumBoosters": "boosters",
-    "sumEssence": "essence",
-    "sumRubies": "rubies",
-    "sumSilver": "silver",
-    "tagChoose": "Choose",
     "tier": {
       "elite": "Elite",
       "highMaster": "Grandmaster",
@@ -126,16 +116,7 @@
       "tactician": "Tactician",
       "veteran": "Veteran"
     },
-    "tierOf": "Tier {{n}} of {{total}}",
-    "tiersAria": "Tiers",
-    "totalXp": "{{xp}} XP total",
-    "trackTitle": "Level path 1–50",
-    "unlocks": "Unlocks:",
-    "upcoming": "Upcoming milestones",
-    "winLoss": "{{win}} for a win · {{loss}} for a loss",
     "xpAmount": "+{{xp}} XP",
-    "xpLeftTo": "{{xp}} XP left to this level",
-    "xpRequired": "Requires {{xp}} XP total",
     "xpTitle": "How to earn XP"
   },
   "name": {
@@ -163,6 +144,7 @@
   "nav": {
     "achievements": "Achievements",
     "aria": "Profile sections",
+    "back": "Back to profile",
     "footnote": "Account level, Ranked and Achievements are three separate systems.",
     "kicker": "Player",
     "levels": "Account levels",

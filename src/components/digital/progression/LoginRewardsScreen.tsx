@@ -1,57 +1,36 @@
 'use client'
-// ── Ekranas 1 · Prisijungimo dovanos (relikvijorius) ────────────────────────
-//  Patvirtintas dizainas: screens/01, 02, 03, 05, 18.
-//  Visos sumos, būsenos ir laikai — iš rvn_get_login_cycle().
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useT } from '@/lib/i18n/react'
+// ── Prisijungimo dovanos (v920) ─────────────────────────────────────────────
+//  Langelių tiek, kiek tą mėnesį dienų (cycleLength 28–31). Dovanos imamos iš eilės, po vieną
+//  per dieną, 1 d. viskas iš naujo – todėl praleidus dieną mėnesio finalas nebepasiekiamas,
+//  ir nebepasiekiami langeliai tai parodo. Sumos ir būsenos – iš rvn_get_login_cycle().
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useLocale, useT } from '@/lib/i18n/react'
 import { playUiClick } from '@/lib/ui-sound'
 import {
   claimLoginReward, getLoginRewards, isProgressionError,
   type LoginRewardDay, type LoginRewardState,
 } from '@/lib/progression'
+import { computeLoginStats } from '@/lib/progression/loginStats'
+import { useAccount } from '@/lib/digital/accountStore'
 import { celebrateRewards, rewardItems } from './RewardCelebration'
 import {
-  ART, BODY, C, Cta, DISPLAY, Divider, ErrorState, isMissingRpc, Kicker, LoadingState,
-  ProgressBar, ProgressionModal, ResetChip, RewardIcon, RewardRow, rewardLabel,
-  useCompact, useToast,
+  BODY, C, DISPLAY, ErrorState, isMissingRpc, LoadingState, ProgressBar, ProgressionModal,
+  RewardIcon, rewardLabel, useCountdown, useToast,
 } from './kit'
+import { barStyle, DIM, DONE, goldBtn, ICE, ICE_BG, ICE_LINE, NOTE, offBtn, READY_BG, screenBg, TILE_BG, TILE_LINE } from './screenStyle'
 import { ChoiceQueue } from './ChoiceModals'
-import { rewardRequiresChoice } from '@/lib/rewards/rewardVisuals'
 import { useDesktopUi } from '@/components/digital/ui/useDesktopUi'
-import { computeLoginStats } from '@/lib/progression/loginStats'
 
-const WEEKS = [
-  { roman: 'I', key: 'w1', from: 1, to: 7 },
-  { roman: 'II', key: 'w2', from: 8, to: 14 },
-  { roman: 'III', key: 'w3', from: 15, to: 21 },
-  { roman: 'IV', key: 'w4', from: 22, to: 28 },
-]
-
-type DayState = 'claimed' | 'today' | 'future' | 'milestone'
-
-function dayState(d: LoginRewardDay, claimable: number | null): DayState {
-  if (d.claimed) return 'claimed'
-  if (claimable === d.day) return 'today'
-  return d.milestone ? 'milestone' : 'future'
-}
-
-const TONE: Record<DayState, { border: string; bg: string; label: string }> = {
-  claimed: { border: 'rgba(62,139,109,.45)', bg: 'rgba(62,139,109,.16)', label: 'var(--rvn-green-fg)' },
-  today: { border: 'var(--rvn-gold-hi)', bg: 'linear-gradient(180deg, rgba(226,185,88,.2), rgba(21,17,28,.9))', label: 'var(--rvn-gold-hi)' },
-  milestone: { border: 'rgba(118,80,164,.5)', bg: 'linear-gradient(180deg, rgba(118,80,164,.18), rgba(21,17,28,.9))', label: 'var(--rvn-violet-fg)' },
-  future: { border: 'var(--rvn-line-in)', bg: 'var(--rvn-surface)', label: 'var(--rvn-label)' },
-}
+const COLS = 8, ROWS = 4       // 32 vietos: visos dienos po vieną, finalas užima likusias (31 d. → 2, 28 d. → 5)
 
 export function LoginRewardsScreen() {
   const t = useT()
-  // Desktop: didesnės dienų plytelės ir tekstai (mobile – kaip buvo). Desktop'e
-  // (ir 1024–1239 px lange) visada pilnas 3 kolonų išdėstymas, ne mobilus compact.
-  const { desktop, vw } = useDesktopUi()
-  const compact = useCompact() && !desktop
-  const dk = desktop
-  // Desktop < 1600 px: kairė santrauka → juosta virš kalendoriaus (kad dienų plytelės būtų skaitomos)
-  const dkNarrow = dk && vw < 1600
+  const locale = useLocale()
+  const { desktop: D, vw, vh } = useDesktopUi()
+  const roomy = D && vh >= 700
+  const side = D && vw >= 1280
   const toast = useToast()
+  const refreshAccount = useAccount((s) => s.refresh)
   const [state, setState] = useState<LoginRewardState | null>(null)
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState<string | null | false>(false)
@@ -70,24 +49,30 @@ export function LoginRewardsScreen() {
   const claim = async () => {
     if (busy || !state?.claimableDay) return
     setBusy(true); playUiClick()
+    const day = state.claimableDay
     const r = await claimLoginReward()
     setBusy(false)
     if (!r || isProgressionError(r)) { toast.show(t('progression.login.claimFailed'), 'err'); return }
-    const day = state.claimableDay
     setState(r.snapshot as LoginRewardState)
+    void refreshAccount({ force: true })
     celebrateRewards({ kicker: t('rewards.celebrate.kickerLogin', { day }), title: t('rewards.celebrate.login'), titleAccent: t('rewards.celebrate.loginAccent'), items: rewardItems(r.grantedRewards) })
   }
 
-  const pending = state?.pendingChoices ?? []
+  const countdown = useCountdown(state?.claimableDay ? null : state?.nextClaimAt)
+  // Atėjus naujai dienai (ar mėnesiui) atidarytas ekranas atsinaujina pats
+  useEffect(() => {
+    if (!state || state.claimableDay || !state.nextClaimAt) return
+    const ms = new Date(state.nextClaimAt).getTime() - Date.now() + 1500
+    if (ms > 2_000_000_000) return
+    const id = window.setTimeout(() => void load(), Math.max(1500, ms))
+    return () => window.clearTimeout(id)
+  }, [state, load])
+
   const byDay = useMemo(() => new Map((state?.rewards ?? []).map((d) => [d.day, d])), [state?.rewards])
-  // Fokusas: šiandien atsiimama diena; jei jau atsiimta – šiandien gauta dovana (ne tuščia kortelė)
-  const focusDay = state?.claimableDay ?? (state?.claimedToday ? state.cyclePosition : null)
-  const focus = focusDay ? byDay.get(focusDay) : null
-  const tomorrow = focusDay ? byDay.get(focusDay + 1) : null
-  const stats = useMemo(() => (state ? computeLoginStats(state) : null), [state])
+  const reach = useMemo(() => (state ? computeLoginStats(state).reachableDay : 0), [state])
 
   if (loading && !state) return <LoadingState label={t('progression.login.loading')} />
-  if (failed) return (
+  if (failed && !state) return (
     <ErrorState title={t('progression.common.errorTitle')} body={t('progression.common.errorBody')}
       retryLabel={t('progression.common.retry')} onRetry={() => void load()}
       hint={isMissingRpc(failed || '') ? t('progression.common.migrationsMissing') : null}
@@ -95,302 +80,136 @@ export function LoginRewardsScreen() {
   )
   if (!state) return null
 
-  const monthPct = (state.cyclePosition / state.cycleLength) * 100
-  const statusLine = state.claimedToday ? t('progression.login.statusClaimed')
-    : state.cycleCompleted ? t('progression.login.statusCycleDone')
-    : t('progression.login.statusReady')
-  const statusColor = state.claimedToday ? C.greenFg : state.cycleCompleted ? C.muted : C.goldHi
-  // Ciklas nusinulina kas mėnesį: jei iki finalo šį mėnesį nebespėsi – pasakom atvirai
-  const reachNote = stats && !state.cycleCompleted && stats.reachableDay < state.cycleLength
-    ? t('progression.login.reachable', { day: stats.reachableDay }) : null
+  const last = state.cycleLength
+  const canFinish = reach >= last
+  const now = new Date(state.serverTime)
+  const monthRaw = new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : 'lt-LT', { month: 'long', timeZone: 'UTC' }).format(now)
+  const month = monthRaw.charAt(0).toUpperCase() + monthRaw.slice(1)
+  const nextMonth = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)
+  const daysLeft = Math.max(1, Math.ceil((nextMonth - now.getTime()) / 86_400_000))
+  const focusDay = state.claimableDay ?? state.cyclePosition
+  const focus = byDay.get(focusDay) ?? null
+  const next = byDay.get(focusDay + 1)
+  const reachText = state.cycleCompleted ? t('progression.login.statusCycleDone')
+    : canFinish ? t('progression.login.reachFinal') : t('progression.login.reachUpTo', { day: reach })
 
-  // Bakstelejus dienos plytele: jei tai SIANDIENOS atsiimama diena — atsiimam iskart
-  // (intuityvu: spaudi prizo plytele, o ne atskira mygtuka). Kitos dienos — detales.
+  const claimBtn = (style: CSSProperties, testId: string) => (
+    <button type="button" data-testid={testId} onClick={() => void claim()} disabled={!state.claimableDay || busy}
+      style={{ ...(state.claimableDay ? goldBtn : offBtn), whiteSpace: 'nowrap', opacity: busy ? 0.7 : 1, ...style }}>
+      {state.claimableDay ? t('progression.login.claimBtn') : state.cycleCompleted ? t('progression.login.cycleDoneCta') : t('progression.login.claimedCta')}
+    </button>
+  )
+
+  // Šiandienos langelis iškart atsiima, kiti atidaro detales
   const tapDay = (d: LoginRewardDay) => {
-    if (state.claimableDay === d.day && !d.claimed) { void claim(); return }
+    if (state.claimableDay === d.day) { void claim(); return }
     playUiClick(); setDetail(d)
   }
 
-  // ── dienos mazgas ─────────────────────────────────────────────────────────
-  const dayNode = (d: LoginRewardDay, grow: number) => {
-    const st = dayState(d, state.claimableDay)
-    const tone = TONE[st]
-    const first = d.rewards[0]
-    const status = d.claimed ? t('progression.login.stClaimed')
-      : st === 'today' ? t('progression.login.stReady')
-      : d.rewards.some((r) => rewardRequiresChoice(r)) ? t('progression.login.stChoice')
-      : '\u00a0'
-    const header = (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
-        <span style={{ font: `700 ${dk ? 16 : 10}px ${DISPLAY}`, color: st === 'future' ? C.muted : C.bone, whiteSpace: 'nowrap' }}>
-          {d.day} {t('progression.login.dayShort')}
-        </span>
-        {d.claimed && <span aria-hidden style={{ font: `400 ${dk ? 15 : 10}px ${BODY}`, color: C.greenFg }}>✓</span>}
-      </div>
-    )
-    const btnStyle = {
-      flex: grow, minWidth: 0, minHeight: dk ? 140 : 44, cursor: 'pointer',
-      border: `1px solid ${tone.border}`, background: tone.bg,
-      animation: st === 'today' ? 'rvGlow 2.6s ease-in-out infinite' : undefined,
-    } as const
-
-    if (dk) {
-      // Desktop: ikona ir suma langelio centre, būsena apačioje per centrą (gali laužtis į 2 eilutes – nebekerpama)
-      const labelEl = (
-        <div style={{ font: `700 16px ${BODY}`, color: st === 'future' ? C.muted : C.bone, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
-          {first ? rewardLabel(first) : '—'}
-        </div>
-      )
-      const subEl = d.rewards.length > 1 ? (
-        <div style={{ font: `400 13px ${BODY}`, color: C.label, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
-          {rewardLabel(d.rewards[1])}
-        </div>
-      ) : null
-      return (
-        <button key={d.day} type="button" onClick={() => tapDay(d)} disabled={busy && st === 'today'}
-          className={'rvn-prog-clip' + (st === 'today' ? ' rvn-prog-glow' : '')}
-          aria-label={`${d.day} ${t('progression.login.dayShort')}`}
-          style={{ ...btnStyle, padding: '10px 10px 9px', display: 'flex', flexDirection: 'column', gap: 4, textAlign: 'center' }}>
-          {header}
-          {d.milestone ? (
-            <div style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
-              {first && <div style={{ flex: 'none' }}><RewardIcon reward={first} size={68} /></div>}
-              <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, textAlign: 'left' }}>
-                {labelEl}{subEl}
-              </div>
-            </div>
-          ) : (
-            <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-              {first && <RewardIcon reward={first} size={60} />}
-              {labelEl}{subEl}
-            </div>
-          )}
-          <div style={{ font: `600 10.5px/1.2 ${BODY}`, letterSpacing: 0.5, color: tone.label, textTransform: 'uppercase', textAlign: 'center', overflowWrap: 'anywhere' }}>
-            {status}
-          </div>
-        </button>
-      )
-    }
-
+  const tile = (d: LoginRewardDay) => {
+    const final = d.day === last
+    const today = state.claimableDay === d.day
+    const lost = !d.claimed && d.day > reach
+    const span = COLS * ROWS - last + 1
+    const big = final && span > 1
+    const col = !big || span <= 3                          // siauras finalas: pavadinimas viršuje, ikonos po juo
+    const status = today ? t('progression.login.claimBtn') : d.claimed ? t('progression.login.stClaimed') : lost ? t('progression.login.unreachable') : ''
+    const icon = D ? (roomy ? 48 : 32) : 25
     return (
-      <button key={d.day} type="button" onClick={() => tapDay(d)} disabled={busy && st === 'today'}
-        className={'rvn-prog-clip' + (st === 'today' ? ' rvn-prog-glow' : '')}
-        aria-label={`${d.day} ${t('progression.login.dayShort')}`}
-        style={{ ...btnStyle, textAlign: 'left', padding: '7px 8px', display: 'flex', flexDirection: 'column', gap: 3 }}>
-        {header}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-          {first && <RewardIcon reward={first} size={d.milestone ? 21 : 15} />}
-        </div>
-        <div style={{ font: `700 11px ${BODY}`, color: st === 'future' ? C.muted : C.bone, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          {first ? rewardLabel(first) : '—'}
-        </div>
-        {d.rewards.length > 1 && (
-          <div style={{ font: `400 9px ${BODY}`, color: C.label, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {rewardLabel(d.rewards[1])}
-          </div>
-        )}
-        <div style={{ font: `500 7px ${BODY}`, letterSpacing: 0.5, color: tone.label, textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
-          {status}
-        </div>
+      <button key={d.day} type="button" data-day={d.day} data-state={today ? 'today' : d.claimed ? 'claimed' : lost ? 'lost' : 'future'} onClick={() => tapDay(d)} disabled={busy && today}
+        aria-label={[t('progression.login.finalKicker', { day: d.day }), d.rewards.map(rewardLabel).join(', '), status].filter(Boolean).join(' · ')}
+        style={{
+          gridColumn: final ? `span ${span}` : undefined, position: 'relative', minWidth: 0, minHeight: 0, overflow: 'hidden', cursor: 'pointer', color: C.bone,
+          display: 'flex', flexDirection: col ? 'column' : 'row', alignItems: 'center', justifyContent: 'center', gap: !col ? (D ? 16 : 8) : D ? 4 : 1, padding: D ? '8px 6px' : '3px 4px',
+          background: today ? READY_BG : d.claimed ? 'rgba(20,34,32,.9)' : d.milestone && !lost ? ICE_BG : TILE_BG,
+          border: today ? `2px solid ${C.goldHi}` : `1px solid ${d.claimed ? 'rgba(143,207,179,.4)' : d.milestone && !lost ? ICE_LINE : TILE_LINE}`,
+        }}>
+        <span style={{ position: 'absolute', left: D ? 8 : 5, top: D ? 6 : 3, font: `800 ${D ? 15 : 12}px/1 ${DISPLAY}`, color: today ? C.goldHi : d.claimed ? DONE : d.milestone && !lost ? ICE : DIM }}>{d.day}</span>
+        {d.claimed && <svg aria-hidden width={D ? 16 : 12} height={D ? 16 : 12} viewBox="0 0 16 16" fill="none" stroke={DONE} strokeWidth="2.2" style={{ position: 'absolute', right: D ? 8 : 4, top: D ? 6 : 3 }}><path d="m2.5 8.5 3.5 3.5 7.5-8" /></svg>}
+        {big && col && <span style={{ font: `700 ${D ? 16 : 12}px/1.15 ${DISPLAY}`, color: lost ? DIM : C.bone, whiteSpace: 'nowrap' }}>{t('progression.login.finalTitle')}</span>}
+        <span aria-hidden style={{ display: 'flex', flex: 'none', gap: D ? 6 : 2, opacity: lost ? 0.35 : d.claimed ? 0.6 : 1, filter: lost ? 'grayscale(1)' : undefined }}>
+          {d.rewards.slice(0, big ? 4 : d.rewards.length > 1 ? 2 : 1).map((r, i) => <RewardIcon key={i} reward={r} size={big ? Math.round(icon * (col ? 0.85 : D ? 1.1 : 1)) : d.rewards.length > 1 ? Math.round(icon * 0.82) : icon} />)}
+        </span>
+        <span style={{ minWidth: 0, maxWidth: '100%', textAlign: col ? 'center' : 'left', display: 'flex', flexDirection: 'column', gap: 1 }}>
+          {big && !col && <span style={{ font: `700 ${D ? 18 : 12}px/1.15 ${DISPLAY}`, color: lost ? DIM : C.bone }}>{t('progression.login.finalTitle')}</span>}
+          {(!big || (D && (roomy || !col))) && <span className={col ? undefined : 'rvn-clamp2'} style={{ font: `700 ${D ? (big && col ? 14 : 15) : 12}px/1.15 ${BODY}`, color: lost ? DIM : big ? NOTE : C.bone, ...(!col ? null : { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }) }}>
+            {big ? d.rewards.map(rewardLabel).join(' · ') : rewardLabel(d.rewards[0])}
+          </span>}
+          {(roomy || (big && !col && lost)) && status && <span style={{ font: `700 ${D ? 13 : 12}px/1.15 ${BODY}`, color: today ? C.goldHi : d.claimed ? DONE : DIM }}>{status}</span>}
+        </span>
       </button>
     )
   }
 
-  // Paskutinė mėnesio diena (28–31) = ciklo finalas; savaitės rodo tik iki jos
-  const lastDay = state.cycleLength
-  const finalDay = byDay.get(lastDay)
-  const finalSt = finalDay ? dayState(finalDay, state.claimableDay) : 'future'
-  // Finalo eilė: paprastos dienos tokio pat pločio kaip savaičių eilėse (6×1 + 1.65), finalas – likutis
-  const finalRowDays = [29, 30].filter((n) => n < lastDay && byDay.has(n)).length
-  const finalGrow = 7.65 - finalRowDays
-
   return (
-    <div className="rvn-prog-in" style={{ height: '100%', display: 'flex', gap: dk ? 20 : 14, padding: compact ? '10px 12px' : dk ? '18px 24px' : '14px 16px', minHeight: 0 }}>
-      {/* ── Kairė: mėnesio santrauka ── */}
-      {!compact && !dkNarrow && (
-        <aside style={{ width: dk ? 'clamp(240px, 20vw, 300px)' : 222, flex: 'none', position: 'relative', border: `1px solid ${C.line}`, background: `linear-gradient(180deg, ${C.surface}, #0d0b12)`, padding: dk ? '20px 18px' : '18px 16px', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-          <div aria-hidden style={{ position: 'absolute', inset: 0, background: `url('${ART.cathedral}') center/cover no-repeat`, opacity: 0.1, filter: 'grayscale(.5)' }} />
-          <div style={{ position: 'relative' }}>
-            <Kicker>{t('progression.login.cycleProgress')}</Kicker>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 5, marginTop: 6 }}>
-              <span style={{ font: `800 ${dk ? 68 : 52}px ${DISPLAY}`, lineHeight: 0.9, color: C.goldHi, textShadow: '0 4px 22px rgba(226,185,88,.28)' }}>{state.cyclePosition}</span>
-              <span style={{ font: `600 ${dk ? 22 : 17}px ${DISPLAY}`, color: C.label }}>/ {state.cycleLength}</span>
-            </div>
-            <div style={{ marginTop: 14 }}><ProgressBar pct={monthPct} /></div>
-            <div style={{ font: `600 ${dk ? 15 : 12}px ${DISPLAY}`, letterSpacing: 0.6, color: statusColor, marginTop: 14 }}>{statusLine}</div>
-            <div style={{ marginTop: 10 }}><ResetChip at={state.nextClaimAt ?? state.resetAt} /></div>
-            {reachNote && <div style={{ font: `400 ${dk ? 13.5 : 10}px ${BODY}`, color: C.label, lineHeight: 1.45, marginTop: 10 }}>{reachNote}</div>}
-            <Divider margin={16} />
-            <div style={{ display: 'flex', gap: 10 }}>
-              <div style={{ flex: 1 }}>
-                <Kicker style={dk ? { letterSpacing: 1.6 } : { fontSize: 8, letterSpacing: 1.6 }}>{t('progression.login.streak')}</Kicker>
-                <div style={{ font: `700 ${dk ? 24 : 19}px ${DISPLAY}`, color: C.bone }}>
-                  {state.streak ?? 0} <span style={{ font: `400 ${dk ? 13.5 : 10}px ${BODY}`, color: C.label }}>{t('progression.login.daysShort')}</span>
-                </div>
-              </div>
-              <div style={{ flex: 1 }}>
-                <Kicker style={dk ? { letterSpacing: 1.6 } : { fontSize: 8, letterSpacing: 1.6 }}>{t('progression.login.missed')}</Kicker>
-                <div style={{ font: `700 ${dk ? 24 : 19}px ${DISPLAY}`, color: C.muted }}>{state.missedDays ?? 0}</div>
-              </div>
-            </div>
-          </div>
-          <div style={{ flex: 1 }} />
-          <p style={{ position: 'relative', font: `400 ${dk ? 13.5 : 10}px ${BODY}`, color: C.muted, lineHeight: 1.55, margin: 0 }}>
-            {t('progression.login.rules')}
-          </p>
-        </aside>
-      )}
+    <div className="rvn-prog-in" data-testid="login-screen" style={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', background: screenBg, color: C.bone }}>
+      {/* ── Mėnuo ir progresas ── */}
+      <div style={barStyle(D)}>
+        <div style={{ minWidth: 0, flex: 'none' }}>
+          <h1 style={{ margin: 0, font: `700 ${D ? 22 : 14}px/1.2 ${DISPLAY}`, whiteSpace: 'nowrap' }}>{t('progression.login.screenTitle')}</h1>
+          <div style={{ font: `400 ${D ? 14 : 12}px ${BODY}`, color: DIM, whiteSpace: 'nowrap' }}>{t('progression.login.monthReset', { month, count: daysLeft })}</div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 5, flex: 'none' }}>
+          <span data-testid="login-position" style={{ font: `800 ${D ? 32 : 22}px/1 ${DISPLAY}`, color: C.goldHi }}>{state.cyclePosition}</span>
+          <span style={{ font: `600 ${D ? 16 : 12}px ${DISPLAY}`, color: DIM }}>/ {last}</span>
+        </div>
+        <div style={{ flex: 1, minWidth: 40 }}>
+          <ProgressBar pct={(state.cyclePosition / last) * 100} height={D ? 10 : 6} />
+          <div style={{ marginTop: D ? 5 : 2, font: `400 ${D ? 14 : 12}px/1.15 ${BODY}`, color: canFinish ? DIM : ICE }}>{reachText}</div>
+        </div>
+        {!side && claimBtn({ flex: 'none', height: D ? 46 : 40, padding: D ? '0 20px' : '0 12px', fontSize: D ? 14 : 12 }, 'login-claim')}
+      </div>
 
-      {/* ── Centras: relikvijoriaus kalendorius ── */}
-      <section className="rvn-prog-scroll" style={{ flex: 1, minWidth: 0, position: 'relative', border: `1px solid ${C.line}`, background: C.raised, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-        <div aria-hidden style={{ position: 'absolute', inset: 0, background: `url('${ART.fortress}') center/cover no-repeat`, opacity: 0.14 }} />
-        <div aria-hidden style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(7,6,10,.55), rgba(7,6,10,.9))' }} />
-        {dkNarrow && (
-          <div style={{ position: 'relative', flex: 'none', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '12px 24px', padding: '16px 18px', borderBottom: `1px solid ${C.line}`, background: 'rgba(7,6,10,.55)' }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-              <span style={{ font: `800 34px ${DISPLAY}`, lineHeight: 0.9, color: C.goldHi }}>{state.cyclePosition}</span>
-              <span style={{ font: `600 16px ${DISPLAY}`, color: C.label }}>/ {state.cycleLength}</span>
+      <div style={{ flex: 1, minHeight: 0, display: 'flex', gap: 20, padding: D ? '14px 20px 18px' : '7px 12px 8px' }}>
+        {/* ── Šiandienos dovana (tik plačiame ekrane) ── */}
+        {side && focus && (
+          <div style={{ flex: 'none', width: 300, border: `1px solid ${state.claimableDay ? C.goldHi : ICE_LINE}`, background: 'rgba(11,17,32,.94)', padding: 18, display: 'flex', flexDirection: 'column', gap: 10, minHeight: 0, overflow: 'hidden' }}>
+            <div style={{ font: `700 21px/1.2 ${DISPLAY}` }}>{t('progression.login.todayTitle', { day: focusDay })}</div>
+            <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+              <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                {focus.rewards.slice(0, 4).map((r, i) => <RewardIcon key={i} reward={r} size={focus.rewards.length > 2 ? 58 : focus.rewards.length > 1 ? 92 : roomy ? 136 : 96} />)}
+              </div>
+              <div style={{ font: `800 ${focus.rewards.length > 1 ? 19 : 30}px/1.2 ${DISPLAY}`, color: C.goldHi, textAlign: 'center' }}>{focus.rewards.map(rewardLabel).join(' · ')}</div>
             </div>
-            <div style={{ flex: '1 1 200px', minWidth: 160 }}>
-              <Kicker>{t('progression.login.cycleProgress')}</Kicker>
-              <div style={{ marginTop: 6 }}><ProgressBar pct={monthPct} height={6} /></div>
-              <div style={{ font: `600 14px ${DISPLAY}`, letterSpacing: 0.6, color: statusColor, marginTop: 6 }}>{statusLine}</div>
-            </div>
-            <div>
-              <Kicker style={{ letterSpacing: 1.6 }}>{t('progression.login.streak')}</Kicker>
-              <div style={{ font: `700 20px ${DISPLAY}`, color: C.bone }}>{state.streak ?? 0} <span style={{ font: `400 13.5px ${BODY}`, color: C.label }}>{t('progression.login.daysShort')}</span></div>
-            </div>
-            <div>
-              <Kicker style={{ letterSpacing: 1.6 }}>{t('progression.login.missed')}</Kicker>
-              <div style={{ font: `700 20px ${DISPLAY}`, color: C.muted }}>{state.missedDays ?? 0}</div>
-            </div>
-            <ResetChip at={state.nextClaimAt ?? state.resetAt} />
+            {next && !state.cycleCompleted && next.day <= reach && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, borderTop: `1px solid ${TILE_LINE}`, paddingTop: 10 }}>
+                <RewardIcon reward={next.rewards[0]} size={34} />
+                <span style={{ minWidth: 0 }}>
+                  <span style={{ display: 'block', font: `400 14px ${BODY}`, color: DIM }}>{t('progression.login.tomorrow')}</span>
+                  <span style={{ font: `700 15px/1.2 ${BODY}` }}>{next.rewards.map(rewardLabel).join(' · ')}</span>
+                </span>
+              </div>
+            )}
+            {claimBtn({ minHeight: 52, fontSize: 15 }, 'login-claim')}
+            {countdown && !state.cycleCompleted && <div style={{ font: `700 15px ${BODY}`, color: '#cfeaff', textAlign: 'center' }}>{t('progression.login.nextIn', { time: countdown })}</div>}
+            {roomy && <div style={{ font: `400 14px/1.35 ${BODY}`, color: NOTE }}>{t('progression.login.rules')}</div>}
           </div>
         )}
-        <div className="rvn-prog-scroll" style={{ position: 'relative', flex: 1, minHeight: 0, overflowY: 'auto', padding: compact ? 10 : dk ? 18 : 14, display: 'flex', flexDirection: 'column', gap: dk ? 12 : 8 }}>
-          {WEEKS.map((w) => (
-            <div key={w.key} style={{ display: 'flex', alignItems: 'stretch', gap: 8, flex: 1, minHeight: compact ? 74 : dk ? 140 : 0 }}>
-              <div style={{ width: dk ? 64 : 44, flex: 'none', display: 'flex', flexDirection: 'column', justifyContent: 'center', textAlign: 'center' }}>
-                <div style={{ font: `700 ${dk ? 22 : 15}px ${DISPLAY}`, color: C.gold }}>{w.roman}</div>
-                <div style={{ font: `${dk ? 600 : 500} ${dk ? 12 : 7.5}px ${BODY}`, letterSpacing: 1.2, color: C.label, textTransform: 'uppercase', lineHeight: 1.3 }}>
-                  {t(`progression.login.week.${w.key}`)}
-                </div>
-              </div>
-              <div style={{ flex: 1, display: 'flex', gap: dk ? 10 : 6, minWidth: 0 }}>
-                {Array.from({ length: 7 }, (_, i) => w.from + i)
-                  .filter((n) => n < lastDay)
-                  .map((n) => byDay.get(n))
-                  .filter((d): d is LoginRewardDay => !!d)
-                  .map((d) => dayNode(d, d.milestone ? 1.65 : 1))}
-              </div>
-            </div>
-          ))}
-
-          {/* Finalo juosta: 29, 30 + 31 relikvijorius */}
-          <div style={{ display: 'flex', alignItems: 'stretch', gap: 8, flex: 1, minHeight: compact ? 74 : dk ? 140 : 0 }}>
-            <div style={{ width: dk ? 64 : 44, flex: 'none', display: 'flex', flexDirection: 'column', justifyContent: 'center', textAlign: 'center' }}>
-              <div style={{ font: `700 ${dk ? 22 : 15}px ${DISPLAY}`, color: C.gold }}>V</div>
-              <div style={{ font: `${dk ? 600 : 500} ${dk ? 12 : 7.5}px ${BODY}`, letterSpacing: 1.2, color: C.label, textTransform: 'uppercase' }}>{t('progression.login.week.final')}</div>
-            </div>
-            <div style={{ flex: 1, display: 'flex', gap: dk ? 10 : 6, minWidth: 0 }}>
-              {[29, 30].filter((n) => n < lastDay).map((n) => byDay.get(n)).filter((d): d is LoginRewardDay => !!d).map((d) => dayNode(d, 1))}
-              {finalDay && (
-                <button type="button" onClick={() => tapDay(finalDay)} disabled={busy && finalSt === 'today'}
-                  className="rvn-prog-clip"
-                  aria-label={`${lastDay} ${t('progression.login.dayShort')} · ${t('progression.login.finalTitle')}`}
-                  style={{
-                    flex: finalGrow, minWidth: 0, minHeight: dk ? 140 : 44, cursor: 'pointer', textAlign: 'left',
-                    border: `1px solid ${TONE[finalSt].border}`, background: TONE[finalSt].bg,
-                    padding: dk ? '12px 18px' : '9px 12px', display: 'flex', alignItems: 'center', gap: dk ? 18 : 12,
-                  }}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={ART.chest} alt="" aria-hidden style={{ width: dk ? 76 : 44, height: dk ? 76 : 44, objectFit: 'contain', flex: 'none' }} />
-                  <div style={{ minWidth: 0 }}>
-                    <Kicker color={C.gold}>{lastDay} {t('progression.login.dayShort')} · {t('progression.login.finalKicker')}</Kicker>
-                    <div style={{ font: `700 ${dk ? 22 : 15}px ${DISPLAY}`, color: C.bone, marginTop: 1 }}>{t('progression.login.finalTitle')}</div>
-                    <div style={{ font: `400 ${dk ? 14 : 10}px ${BODY}`, color: C.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {finalDay.rewards.map((r) => rewardLabel(r)).join(' · ')}
-                    </div>
-                  </div>
-                </button>
-              )}
-            </div>
-          </div>
+        {/* ── Mėnesio dienos ── */}
+        <div style={{ flex: 1, minWidth: 0, display: 'grid', gridTemplateColumns: `repeat(${COLS}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${ROWS}, minmax(0, 1fr))`, gap: D ? 10 : 5 }}>
+          {state.rewards.map(tile)}
         </div>
-      </section>
+      </div>
 
-      {/* ── Dešinė: šiandienos fokusas ── */}
-      <aside style={{ width: compact ? 210 : dk ? 'clamp(280px, 24vw, 340px)' : 274, flex: 'none', border: `1px solid ${C.line}`, background: `linear-gradient(180deg, ${C.surface}, #0c0a11)`, padding: compact ? 12 : 16, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-        <Kicker color={C.gold}>{t('progression.login.todayKicker')}</Kicker>
-        <div style={{ font: `700 ${dk ? 28 : 21}px ${DISPLAY}`, color: C.bone, marginTop: 2 }}>
-          {focusDay ? `${focusDay} ${t('progression.login.dayShort')}` : t('progression.login.noRewardToday')}
-        </div>
-
-        <div className="rvn-prog-clip" style={{
-          marginTop: 12, border: `1px solid ${state.claimableDay ? C.goldHi : focus ? 'rgba(62,139,109,.45)' : C.lineIn}`,
-          background: state.claimableDay ? 'linear-gradient(180deg, rgba(226,185,88,.16), rgba(21,17,28,.9))' : focus ? 'linear-gradient(180deg, rgba(62,139,109,.14), rgba(21,17,28,.9))' : C.raised,
-          padding: compact ? '14px 12px' : '22px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8,
-        }}>
-          {focus?.rewards[0]
-            ? <RewardIcon reward={focus.rewards[0]} size={compact ? 52 : dk ? 110 : 74} />
-            : <img src={ART.chest} alt="" aria-hidden style={{ width: compact ? 52 : dk ? 110 : 74, height: compact ? 52 : dk ? 110 : 74, objectFit: 'contain', opacity: 0.55 }} />}
-          <div style={{ font: `800 ${compact ? 20 : dk ? 32 : 26}px ${DISPLAY}`, color: C.goldHi }}>
-            {focus?.rewards[0] ? rewardLabel(focus.rewards[0]) : t('progression.login.cycleDoneCta')}
-          </div>
-          {focus && focus.rewards.length > 1 && <RewardRow rewards={focus.rewards.slice(1)} />}
-        </div>
-
-        <div style={{ font: `600 ${dk ? 14 : 11}px ${DISPLAY}`, letterSpacing: 0.8, color: statusColor, marginTop: 12 }}>◆ {statusLine}</div>
-
-        {tomorrow && (
-          <>
-            <Kicker style={{ marginTop: 14 }}>{t('progression.login.tomorrow')}</Kicker>
-            <div style={{ display: 'flex', alignItems: 'center', gap: dk ? 12 : 10, marginTop: dk ? 8 : 7, border: `1px solid ${C.lineIn}`, background: 'rgba(7,6,10,.5)', padding: dk ? 12 : 10 }}>
-              {tomorrow.rewards[0] && <RewardIcon reward={tomorrow.rewards[0]} size={dk ? 40 : 26} />}
-              <div style={{ minWidth: 0 }}>
-                <div style={{ font: `700 ${dk ? 16 : 12}px ${DISPLAY}`, color: C.bone }}>{tomorrow.day} {t('progression.login.dayShort')}</div>
-                <div style={{ font: `400 ${dk ? 13 : 10}px ${BODY}`, color: C.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {tomorrow.rewards.map((r) => rewardLabel(r)).join(' · ')}
-                </div>
-              </div>
-            </div>
-          </>
-        )}
-
-        <div style={{ flex: 1, minHeight: 8 }} />
-        {dkNarrow && <p style={{ font: `400 13.5px ${BODY}`, color: C.muted, lineHeight: 1.5, margin: '12px 0' }}>{t('progression.login.rules')}{reachNote ? ` ${reachNote}` : ''}</p>}
-        <Cta onClick={claim} busy={busy} disabled={!state.claimableDay} minHeight={compact ? 44 : dk ? 54 : 52}>
-          {state.claimableDay
-            ? t('progression.login.claimCta', { day: state.claimableDay })
-            : state.cycleCompleted ? t('progression.login.cycleDoneCta') : t('progression.login.claimedCta')}
-        </Cta>
-      </aside>
-
-      {/* ── Dienos detalės ── */}
       {detail && (
-        <ProgressionModal open onClose={() => setDetail(null)} width={dk ? 520 : 420}
-          closeLabel={t('common.close')}
-          kicker={`${detail.day} ${t('progression.login.dayShort')}`}
-          title={detail.milestone ? t('progression.login.milestoneTitle') : t('progression.login.detailTitle')}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <ProgressionModal open onClose={() => setDetail(null)} width={D ? 520 : 420} closeLabel={t('common.close')}
+          kicker={t('progression.login.finalKicker', { day: detail.day })}
+          title={detail.day === last ? t('progression.login.finalTitle') : detail.milestone ? t('progression.login.milestoneTitle') : t('progression.login.detailTitle')}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {detail.rewards.map((r, i) => (
-              <div key={i} style={{ display: 'flex', alignItems: 'center', gap: dk ? 14 : 12, border: `1px solid ${C.lineIn}`, background: 'rgba(7,6,10,.5)', padding: dk ? 14 : 12 }}>
-                <RewardIcon reward={r} size={dk ? 44 : 34} />
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ font: `700 ${dk ? 16 : 14}px ${DISPLAY}`, color: C.bone }}>{rewardLabel(r)}</div>
-                  <div style={{ font: `400 ${dk ? 13.5 : 10}px ${BODY}`, color: C.muted, marginTop: dk ? 2 : undefined }}>{t(`progression.reward.${r.type}`)}</div>
-                </div>
+              <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, border: `1px solid ${ICE_LINE}`, background: ICE_BG, padding: 12 }}>
+                <RewardIcon reward={r} size={D ? 44 : 34} />
+                <span style={{ font: `700 ${D ? 17 : 14}px/1.2 ${DISPLAY}` }}>{rewardLabel(r)}</span>
               </div>
             ))}
-            <div style={{ font: `400 ${dk ? 14 : 10.5}px ${BODY}`, color: C.muted, lineHeight: 1.55 }}>
-              {detail.claimed ? t('progression.login.detailClaimed') : t('progression.login.detailPending')}
+            <div style={{ font: `400 ${D ? 15 : 13}px/1.4 ${BODY}`, color: NOTE }}>
+              {detail.claimed ? t('progression.login.detailClaimed') : detail.day > reach ? t('progression.login.detailUnreachable') : t('progression.login.detailPending')}
             </div>
+            <div style={{ font: `400 ${D ? 14 : 12.5}px/1.4 ${BODY}`, color: DIM }}>{t('progression.login.rules')}</div>
           </div>
         </ProgressionModal>
       )}
-
-      {/* ── Pasirinkimų eilė ── */}
-      <ChoiceQueue choices={pending} onResolved={() => void load()} onClose={() => void load()} />
+      <ChoiceQueue choices={state.pendingChoices ?? []} onResolved={() => void load()} onClose={() => void load()} />
       {toast.node}
     </div>
   )

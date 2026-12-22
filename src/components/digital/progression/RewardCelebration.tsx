@@ -245,7 +245,7 @@ function Tile({ item, delay }: { item: CelebrationItem; delay: number }) {
     asset = v.asset; label = item.label; amount = item.count
   } else {
     const v = resolveRewardVisualV2(item.reward)
-    asset = v.asset; label = item.label ?? v.name
+    asset = v.asset; label = item.label ?? ('amount' in item.reward ? v.name : v.label)   // kosmetikai ir rinkiniams – tikras pavadinimas
     if ('amount' in item.reward) amount = item.reward.amount
   }
   return (

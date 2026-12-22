@@ -30,7 +30,7 @@ export const ART = {
   fortress: '/ravenof-ui/backgrounds/background-misty-fortress.webp',
   cathedral: '/ravenof-ui/backgrounds/background-cathedral-ruins.webp',
   questToken: '/ravenof-ui/rewards/daily-quest-token.png',
-  chest: '/digital/icons/fi-gifts.png',
+  chest: '/ui3/pack/shop/daily-reward-chest.png',
 }
 
 // ── Maži primityvai ─────────────────────────────────────────────────────────

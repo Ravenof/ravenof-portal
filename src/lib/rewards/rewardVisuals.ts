@@ -44,6 +44,8 @@ const DEFS: Record<string, Def> = {
   // Tikra nugarėlės miniatiūra (nebe deck nav ikona) — audit Part 4 reward preview
   card_back:     { asset: '/card-backs/v2/cb-default.webp', name: 'rewards.item.card_back.name', desc: 'rewards.item.card_back.desc', opticalScale: 0.95 },
   player_avatar: { asset: I + 'avatar.png',      name: 'rewards.item.player_avatar.name',        desc: 'rewards.item.player_avatar.desc' },
+  avatar_frame:  { asset: '/ravenof-ui/combat/avatars/frames/af-varnagrado-gelezis.webp', name: 'rewards.item.avatar_frame.name', desc: 'rewards.item.avatar_frame.desc', opticalScale: 1.05 },
+  card_finish_kit: { asset: '/card-backs/v2/cb-default.webp', name: 'rewards.item.card_finish_kit.name', desc: 'rewards.item.card_finish_kit.desc', opticalScale: 0.95 },
   card:          { asset: I + 'nav-collection.png', name: 'rewards.item.card.name',         desc: 'rewards.item.card.desc' },
   badge:         { asset: I + 'fi-ranked.png',   name: 'rewards.item.badge.name',  desc: 'rewards.item.badge.desc' },
   missing:       { asset: REWARD_MISSING_ASSET,  name: 'rewards.item.missing.name',         desc: 'rewards.item.missing.desc', opticalScale: 0.95 },
@@ -122,7 +124,7 @@ const V2_DEFS: Record<string, Def> = {
 }
 
 /** v2 RewardDefinition → tas pats vizualų registras. */
-export function resolveRewardVisualV2(r: { type?: string; amount?: number; quantity?: number; rarity?: string; cosmeticId?: string } | null | undefined): RewardVisual {
+export function resolveRewardVisualV2(r: { type?: string; amount?: number; quantity?: number; rarity?: string; cosmeticId?: string; finish?: string } | null | undefined): RewardVisual {
   const type = String(r?.type ?? '')
   const mkV2 = (key: string, label: string, def?: Def): RewardVisual => {
     const d = def ?? DEFS[key] ?? DEFS.missing
@@ -162,6 +164,15 @@ export function resolveRewardVisualV2(r: { type?: string; amount?: number; quant
       const ci = cosmeticInfo((r as { cosmeticId?: string })?.cosmeticId)
       const base = mkV2('player_avatar', ci?.name ?? t('rewards.label.avatar'))
       return ci?.imageUrl ? { ...base, asset: ci.imageUrl } : base
+    }
+    case 'avatar_frame': {
+      const ci = cosmeticInfo(r?.cosmeticId)
+      const base = mkV2('avatar_frame', ci?.name ?? t('rewards.item.avatar_frame.name'))
+      return ci?.imageUrl ? { ...base, asset: ci.imageUrl } : base
+    }
+    case 'card_finish_kit': {
+      const base = mkV2('card_finish_kit', t(`rewards.finishKit.${r?.finish ?? 'silver'}`))
+      return (r?.quantity ?? 1) > 1 ? { ...base, label: `${r?.quantity} × ${base.label}` } : base
     }
     default:
       warnMissing(`v2:${type || '∅'}`, r as RewardPayloadItem)

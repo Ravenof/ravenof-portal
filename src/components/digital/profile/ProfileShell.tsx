@@ -14,6 +14,8 @@ import { useDesktopUi } from '../ui/useDesktopUi'
 import { DT } from '../ui/deskTokens'
 import { useElementWidth } from './profileDesk'
 
+const FULL_SCREENS = ['/digital/profile/achievements', '/digital/profile/levels']
+
 type Item = { key: string; href: string; label: string; sub: string; glyph: string }
 
 export function ProfileShell({ children }: { children: React.ReactNode }) {
@@ -55,6 +57,9 @@ export function ProfileShell({ children }: { children: React.ReactNode }) {
     { key: 'ach', href: '/digital/profile/achievements', label: t('profile.nav.achievements'), sub: ach ? `${ach.done} / ${ach.total}` : '—', glyph: '⬢' },
     { key: 'lvl', href: '/digital/profile/levels', label: t('profile.nav.levels'), sub: t('profile.nav.levelsSub'), glyph: '▲' },
   ]
+
+  // (920) Pasiekimai ir paskyros lygiai – pilno ploto ekranai su savo juosta ir „atgal" mygtuku
+  if (FULL_SCREENS.includes(pathname)) return <>{children}</>
 
   const rail = (
     <nav aria-label={t('profile.nav.aria')} style={{

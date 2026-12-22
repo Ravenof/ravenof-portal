@@ -14,6 +14,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 const DB = process.env.RVN_TEST_DB ?? 'rvntest'
+process.env.PGTZ ??= 'UTC'  // kaip Supabase
 const ROOT = process.cwd()
 const MIGRATIONS = fs.readdirSync(path.join(ROOT, 'supabase/migrations'))
   .filter((f) => /^2026084\d_.*\.sql$/.test(f)).sort()

@@ -55,56 +55,25 @@ console.log('── 1) Daily Login (31 dienos ciklas) ──')
   }
 }
 
-// ── 2) Season Path: 20 lygių × 2 takeliai ──────────────────────────────────
-const SEASON_EXPECTED = {
-  1:  ['silver:250', 'essence:50'],
-  2:  ['essence:50', 'silver:350'],
-  3:  ['silver:350', 'booster:1'],
-  4:  ['silver:400', 'essence:75'],
-  5:  ['booster:1', 'silver:500'],
-  6:  ['silver:500', 'booster:1'],
-  7:  ['card:rare', 'essence:125'],
-  8:  ['essence:100', 'booster:1'],
-  9:  ['silver:650', 'silver:750'],
-  10: ['booster:1', 'booster:2'],
-  11: ['silver:750', 'essence:150'],
-  12: ['essence:150', 'card_back:$season_card_back'],
-  13: ['silver:850', 'booster:1'],
-  14: ['booster:1', 'silver:1000'],
-  15: ['card:epic', 'booster:2'],
-  16: ['silver:1000', 'essence:250'],
-  17: ['essence:200', 'booster:1+silver:500'],
-  18: ['booster:1', 'silver:1500'],
-  19: ['silver:1250', 'booster:2'],
-  20: ['card:legendary', 'player_avatar:$season_player_avatar+booster:2'],
-}
-console.log('── 2) Season Path (20 lygių) ──')
+// ── 2) Season Path v920: 50 lygių; pase TIK kosmetika ir efektų rinkiniai ───
+console.log('── 2) Season Path (50 lygių) ──')
 {
-  const sql = read('20260843_season_path_v2.sql')
-  const m = sql.match(/'season_path_v2',\s*\$j\$([\s\S]*?)\$j\$/)
+  const m = read('20261222_season_pass_50.sql').match(/'season_path_v2',\s*\$j\$([\s\S]*?)\$j\$/)
   if (!m) fail('nerasta season_path_v2 konfigūracija')
   else {
-    const cfg = JSON.parse(m[1])
-    // v3 (20260924) perrašo xp_per_level / total_xp per jsonb_set
-    const v3 = read('20260924_rewards_boost_v3.sql')
-    const xpPer = Number(v3.match(/'\{xp_per_level\}',\s*'(\d+)'/)?.[1] ?? cfg.xp_per_level)
-    const totalXp = Number(v3.match(/'\{total_xp\}',\s*'(\d+)'/)?.[1] ?? cfg.total_xp)
-    if (xpPer !== 1500) fail(`xp_per_level = ${xpPer}, laukta 1500`)
-    if (cfg.levels !== 20) fail(`levels = ${cfg.levels}, laukta 20`)
-    if (totalXp !== 30000) fail(`total_xp = ${totalXp}, laukta 30000`)
-    let bad = 0
-    for (const [lvl, [expFree, expPass]] of Object.entries(SEASON_EXPECTED)) {
-      const r = cfg.rewards[lvl]
-      if (!r) { fail(`nėra ${lvl} lygio`); bad++; continue }
-      const gotFree = fmt(r.free), gotPass = fmt(r.pass)
-      if (gotFree !== expFree) { fail(`${lvl} lygis free: laukta "${expFree}", gauta "${gotFree}"`); bad++ }
-      if (gotPass !== expPass) { fail(`${lvl} lygis pass: laukta "${expPass}", gauta "${gotPass}"`); bad++ }
-    }
-    if (!bad) ok('visi 20 lygių (free + pass) atitinka patvirtintą ekonomiką')
-    const cardRewards = Object.values(cfg.rewards).flatMap((r) => [...r.free, ...r.pass])
-    const cosmetics = cardRewards.filter((r) => r.type === 'card_back' || r.type === 'player_avatar')
-    if (cosmetics.length !== 2) fail(`kosmetikos atlygių ${cosmetics.length}, laukta 2 (1 card back + 1 avatar)`)
-    else ok('kosmetika tik Card Back ir Player Avatar (po vieną)')
+    const cfg = JSON.parse(m[1]); let bad = 0
+    const need = (c, msg) => { if (!c) { fail(msg); bad++ } }
+    need(cfg.levels === 50 && cfg.xp_per_level === 900 && cfg.total_xp === 45000, 'laukta 50 × 900 = 45 000 XP')
+    need(cfg.season_days === 90, 'sezonas turi trukti 90 dienų')
+    need(Object.keys(cfg.rewards).length === 50, 'turi būti 50 lygių')
+    const free = Object.values(cfg.rewards).flatMap((r) => r.free), pass = Object.values(cfg.rewards).flatMap((r) => r.pass)
+    const sum = (ty, k) => free.filter((r) => r.type === ty).reduce((n, r) => n + r[k], 0)
+    need(pass.length === 20, `paso atlygių ${pass.length}, laukta 20`)
+    need(pass.every((r) => ['card_back', 'player_avatar', 'avatar_frame', 'card_finish_kit'].includes(r.type)), 'pase – ne tik kosmetika')
+    need(Object.values(cfg.rewards).every((r) => r.free.length > 0), 'ne kiekvienas lygis turi nemokamą atlygį')
+    need(sum('silver', 'amount') === 10750 && sum('essence', 'amount') === 850 && sum('faction_booster_choice', 'quantity') === 10, 'nemokamo tako sumos')
+    need(pass.every((r) => !r.cosmeticId || cfg.season_cosmetics[r.cosmeticId.slice(1)]), 'kosmetikos vieta be numatytosios reikšmės')
+    if (!bad) ok('50 lygių, pase tik kosmetika (20), nemokamo tako sumos teisingos')
   }
 }
 

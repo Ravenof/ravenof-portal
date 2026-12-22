@@ -6,6 +6,8 @@
 //  SQL: supabase/migrations/2026084*_*.sql
 // ════════════════════════════════════════════════════════════════════════════
 
+import type { CardFinish } from '@/lib/cardFinish'
+
 // ── Valiutos ir atlygio tipai ───────────────────────────────────────────────
 export type ProgressionCurrency = 'silver' | 'essence' | 'rubies'
 export type CardRarityCode = 'rare' | 'epic' | 'legendary'
@@ -20,11 +22,15 @@ export type RewardDefinition =
   | { type: 'card_choice'; rarity: CardRarityCode }
   | { type: 'card_back'; cosmeticId: string }
   | { type: 'player_avatar'; cosmeticId: string }
+  | { type: 'avatar_frame'; cosmeticId: string }
+  | { type: 'card_finish_kit'; finish: CardFinish; quantity: number }
 
 /** Realiai suteiktas atlygis (serverio grąžinamas po claim'o). */
 export type GrantedReward =
   | { type: ProgressionCurrency | 'season_xp'; amount: number }
-  | { type: 'card_back' | 'player_avatar'; cosmeticId: string }
+  | { type: 'card_back' | 'player_avatar' | 'avatar_frame'; cosmeticId: string }
+  /** duplicateOf – kosmetika, kurią žaidėjas jau turėjo (rinkinys duotas vietoj jos) */
+  | { type: 'card_finish_kit'; finish: CardFinish; quantity: number; duplicateOf?: string }
 
 export type Balances = { silver: number; rubies: number; essence: number }
 
@@ -145,6 +151,7 @@ export type SeasonPathState = {
   season: {
     id: string
     title: string
+    titleEn?: string | null
     theme: string | null
     startsAt: string
     endsAt: string | null
@@ -161,6 +168,8 @@ export type SeasonPathState = {
   hasPass: boolean
   passPrice: { silver: number; rubies: number }
   rows: SeasonLevelRow[]
+  /** pasibaigusio sezono paso atlygiai, ką tik išduoti automatiškai */
+  settled?: GrantedReward[]
   pendingChoices: PendingRewardChoice[]
   balances: Balances
   serverTime: string

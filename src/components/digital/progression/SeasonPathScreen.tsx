@@ -1,45 +1,53 @@
 'use client'
-// ── Ekranas 2 · Sezono kelias (kelionė) ─────────────────────────────────────
-//  Patvirtintas dizainas: screens/06–11, 19.
-//  Lygiai, XP, kainos, claimable — tik iš rvn_get_season_path_v2().
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useT } from '@/lib/i18n/react'
+// ── Sezono kelias ir pasas (v920) ───────────────────────────────────────────
+//  Vienas puslapis = 5 lygiai: viršuje paso (tik kosmetikos) atlygiai, apačioje nemokami.
+//  Lygiai, XP, kainos, claimable — tik iš rvn_get_season_path_v2(); lygių skaičius iš serverio
+//  (senas sezonas 20, nuo 2027-01-01 – 50). Naujas sezonas serveryje prasideda pats kas 90 dienų.
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useLocale, useT } from '@/lib/i18n/react'
 import { formatNumber } from '@/lib/i18n/core'
 import { playUiClick } from '@/lib/ui-sound'
 import {
   claimAllSeasonRewards, claimSeasonRewardV2, getSeasonPathV2, isProgressionError,
-  unlockSeasonPassV2, type RewardDefinition, type SeasonLevelRow, type SeasonPathState,
+  unlockSeasonPassV2, type GrantedReward, type RewardDefinition, type SeasonLevelRow, type SeasonPathState,
 } from '@/lib/progression'
+import { CARD_FINISHES, useCardFinishStore, type CardFinish } from '@/lib/cardFinish'
+import { useCosmetics } from '@/lib/digital/cosmeticsStore'
+import { useAccount } from '@/lib/digital/accountStore'
+import { resolveRewardVisualV2 } from '@/lib/rewards/rewardVisuals'
 import { celebrateRewards, rewardItems } from './RewardCelebration'
-import {
-  ART, BODY, C, Cta, DISPLAY, Divider, ErrorState, isMissingRpc, Kicker, LoadingState,
-  ProgressBar, RewardIcon, rewardLabel, useCompact, useToast,
-} from './kit'
+import { BODY, C, DISPLAY, ErrorState, isMissingRpc, LoadingState, ProgressBar, RewardIcon, useToast } from './kit'
+import { barStyle, boxBtn, DIM, DONE, goldBtn, ICE, ICE_BG, ICE_LINE, iceBtn, NOTE, offBtn, READY_BG, screenBg } from './screenStyle'
+import { Chevron, RewardArt, useRewardText } from './RewardArt'
 import { ChoiceQueue } from './ChoiceModals'
 import { useDesktopUi } from '@/components/digital/ui/useDesktopUi'
-import { DT } from '@/components/digital/ui/deskTokens'
 
-const CHAPTERS = [
-  { roman: 'I', key: 'ch1', from: 1, to: 5, color: 'var(--rvn-gold)' },
-  { roman: 'II', key: 'ch2', from: 6, to: 10, color: 'var(--rvn-violet-fg)' },
-  { roman: 'III', key: 'ch3', from: 11, to: 15, color: 'var(--rvn-burgundy-fg)' },
-  { roman: 'IV', key: 'ch4', from: 16, to: 20, color: 'var(--rvn-green-fg)' },
-]
+const PER_PAGE = 5
+const COSMETIC = new Set(['card_back', 'player_avatar', 'avatar_frame'])
+
+type T = (key: string, params?: Record<string, string | number>) => string
+
+/** Praėjusio sezono paso atlygiai, kuriuos serveris ką tik išdavė pats. */
+export function celebrateSettled(settled: GrantedReward[] | undefined, t: T): void {
+  if (!settled?.length) return
+  celebrateRewards({ kicker: t('progression.season.settledKicker'), title: t('progression.season.settledTitle'), titleAccent: t('progression.season.settledAccent'), items: rewardItems(settled) })
+}
 
 export function SeasonPathScreen() {
   const t = useT()
-  const compactRaw = useCompact()
-  const { desktop: D, vh } = useDesktopUi()
-  // Desktop visada su šonine detalių panele (ne mobilus apatinis sheet'as)
-  const compact = compactRaw && !D
+  const { nameOf, noteOf, isOwned } = useRewardText()
+  const locale = useLocale()
+  const { desktop: D, vw, vh } = useDesktopUi()
+  const roomy = vh >= 700                                  // žemame lange – be aprašymų ir su mažesnėmis ikonomis
   const toast = useToast()
-  const trackRef = useRef<HTMLDivElement | null>(null)
-  const [edge, setEdge] = useState({ start: true, end: false })
+  const refreshCosmetics = useCosmetics((s) => s.refresh)
+  const refreshAccount = useAccount((s) => s.refresh)
   const [state, setState] = useState<SeasonPathState | null>(null)
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState<string | null | false>(false)
   const [busy, setBusy] = useState<string | null>(null)
-  const [sel, setSel] = useState<number | null>(null)
+  const [page, setPage] = useState<number | null>(null)
+  const [offer, setOffer] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -47,78 +55,54 @@ export function SeasonPathScreen() {
     setLoading(false)
     if (!r || isProgressionError(r)) { setFailed(r ? String(r.error) : 'no_response'); return }
     setFailed(false); setState(r)
-    setSel((prev) => prev ?? Math.max(1, Math.min(r.levels, r.level || 1)))
-  }, [])
-  useEffect(() => { void load() }, [load])
+    // atidarom ten, kur kitas siekiamas lygis
+    setPage((p) => p ?? Math.floor((Math.min(r.levels, r.level + 1) - 1) / PER_PAGE))
+    celebrateSettled(r.settled, t)
+  }, [t])
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- kalbos pakeitimas sezono neperkrauna
+  useEffect(() => { void load(); void refreshCosmetics() }, [])
 
   const rows = useMemo(() => state?.rows ?? [], [state?.rows])
-  const selected = useMemo(() => rows.find((r) => r.level === sel) ?? rows[0], [rows, sel])
 
-  // ── Desktop: ‹ › valdikliai + auto-scroll į dabartinį lygį ──
-  const updEdge = useCallback(() => {
-    const el = trackRef.current
-    if (!el) return
-    setEdge({ start: el.scrollLeft <= 4, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 4 })
-  }, [])
-  const scrollTrack = (dir: -1 | 1) => {
-    const el = trackRef.current
-    if (!el) return
-    playUiClick()
-    el.scrollBy({ left: dir * Math.max(300, el.clientWidth * 0.8), behavior: 'smooth' })
+  const after = (granted?: GrantedReward[]) => {
+    void refreshAccount({ force: true })
+    if (granted?.some((g) => COSMETIC.has(g.type))) void refreshCosmetics({ force: true })
+    if (granted?.some((g) => g.type === 'card_finish_kit')) void useCardFinishStore.getState().load(true)
   }
-  const curLevel = state ? Math.max(1, Math.min(state.levels, state.level || 1)) : 1
-  const hasState = !!state
-  useEffect(() => {
-    if (!D || !hasState) return
-    const el = trackRef.current
-    if (!el) return
-    const btn = el.querySelector<HTMLElement>(`[data-level="${curLevel}"]`)
-    if (btn) el.scrollLeft = Math.max(0, btn.offsetLeft - (el.clientWidth - btn.offsetWidth) / 2)
-    updEdge()
-  }, [D, hasState, curLevel, updEdge])
-  useEffect(() => {
-    if (!D) return
-    const on = () => updEdge()
-    window.addEventListener('resize', on)
-    return () => window.removeEventListener('resize', on)
-  }, [D, updEdge])
-
   const claim = async (level: number, track: 'free' | 'pass') => {
     if (busy) return
     setBusy(`${level}:${track}`); playUiClick()
     const r = await claimSeasonRewardV2(level, track)
     setBusy(null)
     if (!r || isProgressionError(r)) { toast.show(t('progression.season.claimFailed'), 'err'); return }
-    setState(r.snapshot as SeasonPathState)
+    setState(r.snapshot as SeasonPathState); after(r.grantedRewards)
     celebrateRewards({ kicker: t('rewards.celebrate.kickerSeason', { level }), title: t('rewards.celebrate.claimed'), titleAccent: t('rewards.celebrate.claimedAccent'), items: rewardItems(r.grantedRewards) })
   }
-
   const claimAll = async () => {
     if (busy) return
     setBusy('all'); playUiClick()
     const r = await claimAllSeasonRewards()
     setBusy(null)
     if (!r || isProgressionError(r)) { toast.show(t('progression.season.claimFailed'), 'err'); return }
-    setState(r.snapshot as SeasonPathState)
+    setState(r.snapshot as SeasonPathState); after(r.grantedRewards)
     celebrateRewards({ kicker: t('rewards.celebrate.kickerSeasonAll'), title: t('rewards.celebrate.claimed'), titleAccent: t('rewards.celebrate.claimedAccent'), items: rewardItems(r.grantedRewards) })
   }
-
-  const unlock = async (currency: 'silver' | 'rubies') => {
+  const unlock = async () => {
     if (busy) return
     setBusy('pass'); playUiClick()
-    const r = await unlockSeasonPassV2(currency)
+    const r = await unlockSeasonPassV2('rubies')
     setBusy(null)
     if (!r || isProgressionError(r)) {
-      toast.show(r && isProgressionError(r) && r.error === 'not_enough'
-        ? t('progression.season.notEnough') : t('progression.season.passFailed'), 'err')
+      toast.show(r && isProgressionError(r) && r.error === 'not_enough' ? t('progression.season.notEnough') : t('progression.season.passFailed'), 'err')
       return
     }
-    setState(r.snapshot as SeasonPathState)
+    setState(r.snapshot as SeasonPathState); after()
+    setOffer(false)
     toast.show(t('progression.season.passOk'))
   }
 
   if (loading && !state) return <LoadingState label={t('progression.season.loading')} />
-  if (failed) return (
+  if (failed && !state) return (
     <ErrorState title={t('progression.common.errorTitle')} body={t('progression.common.errorBody')}
       retryLabel={t('progression.common.retry')} onRetry={() => void load()}
       hint={isMissingRpc(failed || '') ? t('progression.common.migrationsMissing') : null}
@@ -126,247 +110,258 @@ export function SeasonPathScreen() {
   )
   if (!state) return null
 
-  const anyClaimable = rows.some((r) => r.free.claimable || r.pass.claimable)
-  // Desktop: mazgai užpildo turimą aukštį (bet ne be ribos), skaitomi pavadinimai
-  const nodeH = D ? Math.round(Math.max(150, Math.min(230, (vh - 500) / 2))) : compact ? 62 : 150
-  const markerSize = D ? 48 : compact ? 34 : 40
+  const pages = Math.max(1, Math.ceil(state.levels / PER_PAGE))
+  const cur = Math.min(pages - 1, page ?? 0)
+  const from = cur * PER_PAGE + 1
+  const to = Math.min(state.levels, from + PER_PAGE - 1)
+  const view = rows.filter((r) => r.level >= from && r.level <= to)
+  const passView = view.filter((r) => r.pass.rewards.length > 0)
+  const wide = passView.length <= 2                        // du dideli paso atlygiai puslapyje
+  const claimables = (rs: SeasonLevelRow[]) => rs.reduce((n, r) => n + (r.free.claimable ? 1 : 0) + (r.pass.claimable ? 1 : 0), 0)
+  const total = claimables(rows)
+  const daysLeft = state.season.endsAt ? Math.max(0, Math.ceil((new Date(state.season.endsAt).getTime() - Date.now()) / 86_400_000)) : null
+  const title = (locale === 'en' && state.season.titleEn) || state.season.title
 
-  // ── vieno takelio mazgas ─────────────────────────────────────────────────
-  const node = (row: SeasonLevelRow, track: 'free' | 'pass') => {
-    const side = row[track]
-    const first: RewardDefinition | undefined = side.rewards[0]
-    const border = side.claimed ? 'rgba(62,139,109,.45)'
-      : side.claimable ? C.goldHi
-      : track === 'pass' && !state.hasPass ? C.lineIn
-      : C.lineIn
-    const bg = side.claimed ? 'rgba(62,139,109,.12)'
-      : side.claimable ? 'linear-gradient(180deg, rgba(226,185,88,.18), rgba(21,17,28,.9))'
-      : track === 'pass' ? 'linear-gradient(180deg, rgba(118,80,164,.12), rgba(15,13,21,.95))'
-      : C.raised
-    return (
-      <div className="rvn-prog-clip" style={{
-        height: nodeH, flex: 'none', border: `1px solid ${border}`, background: bg,
-        padding: D ? '10px 10px' : compact ? '6px 6px' : '9px 8px', display: 'flex', flexDirection: 'column',
-        gap: D ? 6 : 4, justifyContent: 'space-between', opacity: track === 'pass' && !state.hasPass && !side.claimed ? 0.72 : 1,
-      }}>
-        {!compact && (
-          <Kicker style={D ? { letterSpacing: 1.4 } : { fontSize: 8.5, letterSpacing: 1.4 }} color={track === 'pass' ? C.violetFg : C.label}>
-            {t(track === 'pass' ? 'progression.season.passShort' : 'progression.season.freeShort')}
-          </Kicker>
-        )}
-        <div style={{ display: 'flex', justifyContent: 'center', flex: 1, alignItems: 'center' }}>
-          {first && <RewardIcon reward={first} size={D ? 60 : compact ? 20 : 30} />}
-        </div>
-        <div style={{ display: 'flex', alignItems: D ? 'flex-end' : 'center', justifyContent: 'space-between', gap: 4 }}>
-          <span className={D ? 'rvn-clamp2' : undefined} style={D
-            ? { font: `700 ${DT.fs.help}px/1.25 ${BODY}`, color: side.claimed ? C.greenFg : C.bone, textAlign: 'left' }
-            : { font: `700 10.5px ${BODY}`, color: side.claimed ? C.greenFg : C.bone, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {first ? rewardLabel(first) : '—'}
-          </span>
-          {side.claimed && <span aria-hidden style={{ font: `400 ${D ? 15 : 10}px ${BODY}`, color: C.greenFg }}>✓</span>}
-        </div>
-      </div>
-    )
-  }
+  // Sezono finalas = paskutinis kosmetinis paso atlygis (paprastai avataras)
+  const passAll = rows.flatMap((r) => r.pass.rewards.map((reward) => ({ level: r.level, reward })))
+  const finale = [...passAll].reverse().find((p) => p.reward.type === 'player_avatar') ?? null
+  const side = D && !!finale && vw >= 1280               // siaurame lange pasas atidaromas iš viršutinės juostos
+  const face = finale ? resolveRewardVisualV2(finale.reward).asset : null
 
-  const trackRow = (row: SeasonLevelRow) => {
-    const isCurrent = row.level === state.level || (state.level === 0 && row.level === 1)
-    const reached = row.reached
+  const go = (n: number) => { playUiClick(); setPage(Math.max(0, Math.min(pages - 1, n))) }
+  const openOffer = () => { playUiClick(); setOffer(true) }
+
+  // ── Paso atlygis ─────────────────────────────────────────────────────────
+  const artH = D ? Math.round(Math.max(96, Math.min(230, (vh - 420) * 0.5))) : Math.max(64, Math.min(130, Math.round(vh * 0.235)))
+  const passTile = (row: SeasonLevelRow, i: number) => {
+    const s = row.pass, r = s.rewards[0], can = s.claimable
+    const status = s.claimed ? t('progression.season.claimed') : can ? t('progression.season.claim')
+      : !state.hasPass ? t(row.reached ? 'progression.season.reachedNeedPass' : 'progression.season.withPass')
+      : t('progression.season.notReached')
+    const big = wide
     return (
-      <div style={{ flex: 'none', height: markerSize + 12, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div aria-hidden style={{ position: 'absolute', left: -8, right: -8, top: '50%', height: reached ? 3 : 1, transform: 'translateY(-50%)', background: reached ? C.gold : C.lineIn }} />
-        <div className="rvn-prog-diamond" style={{
-          position: 'relative', width: markerSize, height: markerSize,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          background: isCurrent ? 'linear-gradient(180deg,#E2B958,#b98f38)' : reached ? '#8a6c2c' : C.plum,
-          boxShadow: isCurrent ? '0 0 18px rgba(226,185,88,.45)' : undefined,
+      <button key={row.level} type="button" data-pass-level={row.level} disabled={busy != null || s.claimed || (state.hasPass && !can)}
+        onClick={() => (can ? void claim(row.level, 'pass') : openOffer())}
+        style={{
+          gridColumn: big ? `span ${passView.length === 1 ? 5 : i === 0 ? 3 : 2}` : undefined, minWidth: 0, minHeight: 0, overflow: 'hidden',
+          display: 'flex', flexDirection: big ? 'row' : 'column', alignItems: 'center', justifyContent: big ? 'flex-start' : 'center',
+          gap: D ? (big ? 20 : 6) : big ? 12 : 3, padding: D ? (big ? '12px 18px' : 8) : big ? '6px 10px' : 4, textAlign: big ? 'left' : 'center', color: C.bone,
+          background: can ? READY_BG : ICE_BG, border: can ? `2px solid ${C.goldHi}` : `1px solid ${ICE_LINE}`, cursor: can || !state.hasPass ? 'pointer' : 'default',
         }}>
-          <span style={{ font: `700 ${D ? 16 : compact ? 11 : 13}px ${DISPLAY}`, color: isCurrent ? '#1a1206' : reached ? '#1a1206' : C.label }}>{row.level}</span>
-        </div>
-      </div>
+        <RewardArt reward={r} height={big ? artH : Math.round(artH * 0.5)} face={face} />
+        <span style={{ flex: big ? 1 : 'none', minWidth: 0, maxWidth: '100%', display: 'flex', flexDirection: 'column', gap: D ? 6 : 3 }}>
+          {big && <span style={{ font: `700 ${D ? 15 : 12}px ${BODY}`, color: ICE }}>{t('progression.season.levelN', { level: row.level })}</span>}
+          <span style={{ font: big ? `700 ${D ? 20 : 14}px/1.2 ${DISPLAY}` : `700 ${D ? 15 : 12}px/1.15 ${BODY}` }}>{s.rewards.map(nameOf).join(' · ')}</span>
+          {big && D && (roomy || isOwned(r)) && <span className="rvn-clamp2" style={{ font: `400 15px/1.3 ${BODY}`, color: NOTE }}>{!s.claimed && isOwned(r) ? t('progression.season.alreadyOwned') : noteOf(r)}</span>}
+          {big && !D && !s.claimed && isOwned(r) && <span style={{ font: `400 12px/1.2 ${BODY}`, color: NOTE }}>{t('progression.season.alreadyOwned')}</span>}
+          <span style={{ font: `700 ${D ? 15 : 12}px ${BODY}`, color: s.claimed ? DONE : can ? C.goldHi : '#cfeaff' }}>{status}</span>
+        </span>
+      </button>
     )
   }
 
-  const detailSide = (track: 'free' | 'pass') => {
-    if (!selected) return null
-    const side = selected[track]
-    const locked = track === 'pass' && !state.hasPass
+  const freeTile = (row: SeasonLevelRow) => {
+    const s = row.free, can = s.claimable
     return (
-      <>
-        <Kicker color={track === 'pass' ? C.violetFg : C.greenFg} style={{ marginTop: track === 'pass' ? (D ? 18 : 14) : 0 }}>
-          {t(track === 'pass' ? 'progression.season.passTrack' : 'progression.season.freeTrack')}
-        </Kicker>
-        <div style={{ display: 'flex', alignItems: 'center', gap: D ? 12 : 10, marginTop: D ? 8 : 7, border: `1px solid ${side.claimable ? C.goldHi : C.lineIn}`, background: 'rgba(7,6,10,.5)', padding: D ? 12 : 10, flexWrap: D ? 'wrap' : undefined }}>
-          {side.rewards[0] && <RewardIcon reward={side.rewards[0]} size={D ? 44 : 28} />}
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ font: `700 ${D ? DT.fs.h3 : 13}px ${DISPLAY}`, color: locked && !side.claimed ? C.muted : C.bone }}>
-              {side.rewards.map((r) => rewardLabel(r)).join(' · ') || '—'}
-            </div>
-            <div style={{ font: `400 ${D ? DT.fs.help : 9.5}px ${BODY}`, color: C.label, marginTop: D ? 2 : undefined }}>
-              {side.claimed ? t('progression.season.claimed')
-                : side.claimable ? t('progression.season.claimable')
-                : locked ? t('progression.season.needPass')
-                : t('progression.season.notReached')}
-            </div>
-          </div>
-          {side.claimable && (
-            <button type="button" onClick={() => void claim(selected.level, track)}
-              disabled={busy === `${selected.level}:${track}`}
-              style={{ minHeight: D ? DT.cta : 44, minWidth: D ? 120 : 92, flex: D ? '1 0 100%' : undefined, border: 0, background: 'linear-gradient(180deg,#E2B958,#b98f38)', color: '#1a1206', font: `700 ${D ? 13 : 10}px ${DISPLAY}`, letterSpacing: 1.2, textTransform: 'uppercase', cursor: 'pointer' }}>
-              {t('progression.season.claim')}
-            </button>
-          )}
-        </div>
-      </>
+      <button key={row.level} type="button" data-free-level={row.level} disabled={!can || busy != null} onClick={() => void claim(row.level, 'free')}
+        style={{
+          minWidth: 0, minHeight: 0, overflow: 'hidden', color: C.bone, cursor: can ? 'pointer' : 'default',
+          display: 'flex', flexDirection: D ? 'column' : 'row', alignItems: 'center', justifyContent: D ? 'center' : 'flex-start', gap: D ? (roomy ? 4 : 2) : 6, padding: D ? (roomy ? 8 : 4) : '3px 6px',
+          textAlign: D ? 'center' : 'left', background: can ? READY_BG : 'rgba(14,16,26,.9)', border: can ? `2px solid ${C.goldHi}` : '1px solid #343a50',
+        }}>
+        <span style={{ display: 'flex', gap: 4, flex: 'none' }}>{s.rewards.slice(0, D ? 2 : 1).map((r, i) => (r.type === 'card_finish_kit'
+          ? <RewardArt key={i} reward={r} height={D ? 60 : 38} face={null} />
+          : <RewardIcon key={i} reward={r} size={D ? roomy ? Math.min(72, Math.round(vh * 0.08)) : 34 : 32} />))}</span>
+        <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <span style={{ font: `700 ${D ? 16 : 12}px/1.12 ${BODY}` }}>{s.rewards.map(nameOf).join(' · ')}</span>
+          <span style={{ font: `700 ${D ? 14 : 12}px/1.1 ${BODY}`, color: can ? C.goldHi : s.claimed ? DONE : DIM }}>
+            {can ? t('progression.season.claim') : s.claimed ? t('progression.season.claimed') : t('progression.season.freeStatus')}
+          </span>
+        </span>
+      </button>
     )
   }
+
+  const cols: CSSProperties = { display: 'grid', gridTemplateColumns: `repeat(${PER_PAGE}, minmax(0, 1fr))`, gap: D ? 12 : 7 }
+  const railPct = Math.max(0, Math.min(100, (state.level - from + 0.5) * (100 / PER_PAGE) + (state.level >= to ? 100 / PER_PAGE / 2 : 0)))
+  const node = D ? 30 : 20
+  const rubies = formatNumber(state.passPrice.rubies)
+  const rubyIcon = (size: number) => <RewardIcon reward={{ type: 'rubies', amount: 0 }} size={size} />
 
   return (
-    <div className="rvn-prog-in" style={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-      {/* ── Sezono juosta ── */}
-      <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: compact ? 10 : D ? 24 : 16, padding: compact ? '9px 12px' : D ? '14px 20px' : '11px 18px', borderBottom: `1px solid #1e1a26`, background: 'linear-gradient(180deg,#0e0c14,#0a0810)' }}>
+    <div className="rvn-prog-in" data-testid="season-screen" style={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative', overflow: 'hidden', background: screenBg, color: C.bone }}>
+      {/* ── Sezonas, lygis, XP ── */}
+      <div style={barStyle(D)}>
         <div style={{ minWidth: 0 }}>
-          <div style={{ font: `700 ${D ? DT.fs.h2 : 14}px ${DISPLAY}`, letterSpacing: 1, color: C.bone, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{state.season.title}</div>
-          <div style={{ font: `400 ${D ? DT.fs.help : 9.5}px ${BODY}`, color: C.label, marginTop: D ? 2 : undefined }}>
-            {state.season.endsAt ? t('progression.season.endsAt', { date: new Date(state.season.endsAt).toLocaleDateString() }) : ''}
+          <h1 style={{ margin: 0, font: `700 ${D ? 22 : 14}px/1.2 ${DISPLAY}`, whiteSpace: 'nowrap' }}>{title}</h1>
+          {daysLeft != null && <div style={{ font: `400 ${D ? 14 : 12}px ${BODY}`, color: DIM }}>{t('progression.season.daysLeft', { count: daysLeft })}</div>}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 5, flex: 'none' }}>
+          {D && <span style={{ font: `400 14px ${BODY}`, color: DIM }}>{t('progression.season.level')}</span>}
+          <span data-testid="season-level" style={{ font: `800 ${D ? 32 : 22}px/1 ${DISPLAY}`, color: C.goldHi }}>{state.level}</span>
+          <span style={{ font: `600 ${D ? 16 : 12}px ${DISPLAY}`, color: DIM }}>/ {state.levels}</span>
+        </div>
+        <div style={{ flex: 1, minWidth: 40 }}>
+          <ProgressBar pct={(state.xpIntoLevel / state.xpForNextLevel) * 100} height={D ? 10 : 6} />
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: D ? 5 : 2, font: `400 ${D ? 14 : 12}px ${BODY}`, color: DIM, whiteSpace: 'nowrap' }}>
+            <span>{formatNumber(state.xpIntoLevel)} / {formatNumber(state.xpForNextLevel)} XP</span>
+            {D && (side || state.hasPass) && <span>{state.level < state.levels ? t('progression.season.xpToNext', { level: state.level + 1, xp: formatNumber(state.xpForNextLevel - state.xpIntoLevel) }) : t('progression.season.maxLevel')}</span>}
           </div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, flex: 'none', borderLeft: `1px solid ${C.line}`, paddingLeft: 16 }}>
-          <span style={{ font: `${D ? 600 : 500} ${D ? DT.fs.label : 8}px ${BODY}`, letterSpacing: 1.8, color: C.label, textTransform: 'uppercase' }}>{t('progression.season.level')}</span>
-          <span style={{ font: `800 ${D ? 30 : 24}px ${DISPLAY}`, color: C.goldHi, lineHeight: 1 }}>{state.level}</span>
-          <span style={{ font: `600 ${D ? 15 : 12}px ${DISPLAY}`, color: C.label }}>/ {state.levels}</span>
-        </div>
-        <div style={{ flex: 1, minWidth: 80 }}>
-          <ProgressBar pct={(state.xpIntoLevel / state.xpForNextLevel) * 100} height={D ? 8 : 6} />
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: D ? 6 : 4, font: `400 ${D ? DT.fs.help : 9.5}px ${BODY}`, color: C.label }}>
-            <span>{state.xpIntoLevel} / {state.xpForNextLevel} XP</span>
-            <span>{state.level < state.levels ? t('progression.season.toLevel', { level: state.level + 1 }) : t('progression.season.maxLevel')}</span>
-          </div>
-        </div>
-        <div style={{
-          flex: 'none', font: `600 ${D ? 12.5 : 9.5}px ${DISPLAY}`, letterSpacing: 1.4, textTransform: 'uppercase', padding: D ? '0 14px' : '8px 11px',
-          minHeight: D ? DT.ctlSm : undefined, display: D ? 'flex' : undefined, alignItems: D ? 'center' : undefined,
-          color: state.hasPass ? C.greenFg : C.label,
-          border: `1px solid ${state.hasPass ? 'rgba(62,139,109,.5)' : C.lineIn}`,
-          background: state.hasPass ? 'rgba(62,139,109,.12)' : 'transparent',
-        }}>
-          {state.hasPass ? `✓ ${t('progression.season.passActive')}` : t('progression.season.passInactive')}
-        </div>
+        {!side && (state.hasPass
+          ? <span style={{ flex: 'none', font: `700 12px ${BODY}`, color: '#cfeaff' }}>{t('progression.season.passActive')}</span>
+          : <button type="button" data-testid="season-pass-open" onClick={openOffer} style={{ ...iceBtn, flex: 'none', height: 40, padding: '0 12px', fontSize: 12, display: 'flex', alignItems: 'center', gap: 5 }}>{t('progression.season.passTrack')}{rubyIcon(16)}{rubies}</button>)}
+        <button type="button" data-testid="season-claim-all" onClick={() => void claimAll()} disabled={!total || busy != null}
+          style={{ ...(total ? goldBtn : offBtn), flex: 'none', height: D ? 46 : 40, padding: D ? '0 20px' : '0 12px', fontSize: D ? 14 : 12, whiteSpace: 'nowrap' }}>
+          {total ? t('progression.season.claimAllN', { n: total }) : t('progression.season.nothingToClaim')}
+        </button>
       </div>
 
-      <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
-        {/* ── Kelias ── */}
-        <div style={{ flex: 1, minWidth: 0, position: 'relative', overflow: 'hidden', background: '#08070c', display: 'flex', flexDirection: 'column' }}>
-          <div aria-hidden style={{ position: 'absolute', inset: 0, background: `url('${ART.fortress}') center/cover no-repeat`, opacity: 0.2 }} />
-          <div aria-hidden style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(7,6,10,.55) 0%, rgba(7,6,10,.2) 45%, rgba(7,6,10,.85) 100%)' }} />
-          <div style={{ position: 'relative', flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: D ? '14px 20px 0' : '9px 16px 0', gap: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: D ? 10 : 7, font: `${D ? 600 : 500} ${D ? DT.fs.label : 8}px ${BODY}`, letterSpacing: 2, color: C.label, textTransform: 'uppercase' }}>
-              <span aria-hidden style={{ width: D ? 22 : 16, height: D ? 2 : 1, background: C.green, display: 'block' }} />{t('progression.season.freeTrack')}
-              <span aria-hidden style={{ width: D ? 22 : 16, height: D ? 2 : 1, background: C.violet, display: 'block', marginLeft: 10 }} />{t('progression.season.passTrack')}
-            </div>
-            {D ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <button type="button" className="rvn-d-trackbtn" onClick={() => scrollTrack(-1)} disabled={edge.start} aria-label={t('collection.prevPage')}>‹</button>
-                <button type="button" className="rvn-d-trackbtn" onClick={() => scrollTrack(1)} disabled={edge.end} aria-label={t('collection.nextPage')}>›</button>
-              </div>
-            ) : (
-              <div style={{ font: `400 9px ${BODY}`, letterSpacing: 1.4, color: C.muted, textTransform: 'uppercase' }}>{t('progression.season.dragPath')}</div>
-            )}
-          </div>
-          <div ref={trackRef} onScroll={D ? updEdge : undefined} className="rvn-prog-scroll"
-            onWheel={D ? (e) => { const el = trackRef.current; if (el && Math.abs(e.deltaY) > Math.abs(e.deltaX)) el.scrollLeft += e.deltaY } : undefined}
-            style={{ position: 'relative', flex: 1, minHeight: 0, overflowX: 'auto', overflowY: 'hidden', padding: D ? '10px 20px 16px' : '6px 16px 12px' }}>
-            <div style={{ height: '100%', display: 'flex', alignItems: D ? 'center' : 'stretch', minWidth: 'max-content' }}>
-              {CHAPTERS.map((ch) => (
-                <div key={ch.key} style={{ display: 'flex', flexDirection: 'column', borderLeft: `1px solid rgba(198,161,79,.14)`, padding: D ? '0 8px' : '0 4px' }}>
-                  <div style={{ flex: 'none', padding: D ? '0 8px 10px' : '0 6px 6px', display: 'flex', alignItems: 'baseline', gap: D ? 10 : 7 }}>
-                    <span style={{ font: `700 ${D ? 17 : 12}px ${DISPLAY}`, color: ch.color }}>{ch.roman}</span>
-                    <span style={{ font: `${D ? 600 : 500} ${D ? DT.fs.label : 8}px ${BODY}`, letterSpacing: 1.8, color: C.label, textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
-                      {t(`progression.season.chapter.${ch.key}`)}
-                    </span>
-                  </div>
-                  <div style={{ flex: 1, minHeight: 0, display: 'flex', gap: D ? 12 : 8 }}>
-                    {rows.filter((r) => r.level >= ch.from && r.level <= ch.to).map((row) => (
-                      <button key={row.level} type="button" onClick={() => { playUiClick(); setSel(row.level) }}
-                        aria-pressed={sel === row.level} data-level={row.level}
-                        style={{
-                          width: D ? 164 : compact ? 92 : 116, flex: 'none', display: 'flex', flexDirection: 'column',
-                          justifyContent: compact ? 'flex-start' : 'center', gap: 0, background: 'transparent', border: 0, padding: 0, cursor: 'pointer',
-                          transform: compact ? undefined : `translateY(${row.level % 2 ? -6 : 6}px)`,
-                          outline: sel === row.level ? `${D ? 2 : 1}px solid rgba(198,161,79,${D ? '.7' : '.45'})` : 'none',
-                          outlineOffset: D ? 3 : undefined,
-                        }}>
-                        {node(row, 'free')}
-                        {trackRow(row)}
-                        {node(row, 'pass')}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
+      <div style={{ flex: 1, minHeight: 0, display: 'flex', gap: D ? 20 : 0, padding: D ? '14px 20px 12px' : '7px 12px 6px' }}>
+        {/* ── Sezono finalas ir pasas (tik plačiame ekrane) ── */}
+        {side && finale && (
+          <div style={{ flex: 'none', width: 300, position: 'relative', overflow: 'hidden', border: `1px solid ${ICE_LINE}`, background: '#0b1120', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {face && <img src={face} alt="" aria-hidden style={{ position: 'absolute', left: '50%', top: 0, width: 350, height: 350, transform: 'translateX(-50%)', objectFit: 'cover', maxWidth: 'none' }} />}
+            <div aria-hidden style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(11,17,32,0) 40%, #0b1120 68%)' }} />
+            <div style={{ position: 'relative', padding: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ font: `700 14px ${BODY}`, color: ICE }}>{t('progression.season.finale', { level: finale.level })}</div>
+              <div style={{ font: `700 22px/1.15 ${DISPLAY}` }}>{nameOf(finale.reward)}</div>
+              <div className="rvn-clamp2" style={{ font: `400 15px/1.35 ${BODY}`, color: NOTE }}>{noteOf(finale.reward)}</div>
+              {state.hasPass
+                ? <div style={{ minHeight: 48, border: `1px solid ${ICE}`, color: '#cfeaff', font: `700 16px ${BODY}`, display: 'grid', placeItems: 'center' }}>{t('progression.season.passActive')}</div>
+                : <button type="button" data-testid="season-pass-open" onClick={openOffer} style={{ ...iceBtn, minHeight: 50, fontSize: 15, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>{t('progression.season.unlockFor')}{rubyIcon(22)}{rubies}</button>}
+              <button type="button" onClick={openOffer} style={{ background: 'none', border: 0, padding: 6, cursor: 'pointer', color: '#cfeaff', font: `700 15px ${BODY}`, textDecoration: 'underline' }}>{t('progression.season.seeAll')}</button>
             </div>
           </div>
-        </div>
-
-        {/* ── Detalių panelė (kompaktiškame – apatinis sheet'as) ── */}
-        {!compact && (
-          <aside className={D ? 'rvn-prog-scroll' : undefined} style={D
-            ? { width: 360, flex: 'none', borderLeft: `1px solid ${C.line}`, background: `linear-gradient(180deg, ${C.surface}, #0c0a11)`, padding: 20, display: 'flex', flexDirection: 'column', minHeight: 0, overflowY: 'auto' }
-            : { width: 288, flex: 'none', borderLeft: `1px solid ${C.line}`, background: `linear-gradient(180deg, ${C.surface}, #0c0a11)`, padding: 16, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-            <Kicker color={C.gold}>{t('progression.season.selectedLevel')}</Kicker>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: D ? 4 : 2, flexWrap: D ? 'wrap' : undefined }}>
-              <span style={{ font: `700 ${D ? 24 : 22}px ${DISPLAY}`, color: C.bone }}>{t('progression.season.level')} {selected?.level ?? '—'}</span>
-              <span style={{ font: `400 ${D ? DT.fs.help : 10}px ${BODY}`, color: C.label }}>
-                {selected?.reached ? t('progression.season.reached') : t('progression.season.notReached')}
-              </span>
-            </div>
-            <Divider margin={13} />
-            {detailSide('free')}
-            {detailSide('pass')}
-
-            {!state.hasPass && (
-              <div style={{ marginTop: D ? 18 : 14, border: `1px solid rgba(118,80,164,.4)`, background: 'rgba(118,80,164,.08)', padding: D ? 14 : 12 }}>
-                <Kicker color={C.violetFg}>{t('progression.season.unlockKicker')}</Kicker>
-                <p style={{ font: `400 ${D ? DT.fs.help : 10}px ${BODY}`, color: C.muted, lineHeight: 1.5, margin: D ? '8px 0 12px' : '6px 0 10px' }}>{t('progression.season.unlockNote')}</p>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  {/* Aiškūs valiutų pavadinimai (audit #21) — ne pliki skaičiai */}
-                  {/* Season Pass perkamas TIK už rubinus (migr. 20260919_shop_currency_rules) – sidabro mygtuko nebėra */}
-                  <Cta onClick={() => void unlock('rubies')} busy={busy === 'pass'} tone="ghost" minHeight={44}>
-                    {t('shop.buyRubies', { price: formatNumber(state.passPrice.rubies) })}
-                  </Cta>
-                </div>
-              </div>
-            )}
-
-            <div style={{ flex: 1, minHeight: D ? 20 : 10, maxHeight: D ? 20 : undefined }} />
-            <p style={{ font: `400 ${D ? DT.fs.help : 10}px ${BODY}`, color: C.muted, lineHeight: 1.5, margin: D ? '0 0 12px' : '0 0 10px' }}>{t('progression.season.note')}</p>
-            <Cta onClick={claimAll} busy={busy === 'all'} disabled={!anyClaimable}>{t('progression.season.claimAll')}</Cta>
-          </aside>
         )}
+
+        {/* ── Penki lygiai ── */}
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: D ? 8 : 3 }}>
+          {D && (
+            <div style={{ flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <h2 style={{ margin: 0, font: `700 19px ${DISPLAY}` }}>{t('progression.season.levelRange', { from, to })}</h2>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button type="button" onClick={() => go(cur - 1)} disabled={cur === 0} aria-label={t('progression.season.prevChapter')} style={{ ...boxBtn, width: 46, height: 42, opacity: cur === 0 ? 0.4 : 1 }}><Chevron dir="l" /></button>
+                <button type="button" onClick={() => go(cur + 1)} disabled={cur === pages - 1} aria-label={t('progression.season.nextChapter')} style={{ ...boxBtn, width: 46, height: 42, opacity: cur === pages - 1 ? 0.4 : 1 }}><Chevron dir="r" /></button>
+              </div>
+            </div>
+          )}
+          <div style={{ ...cols, flex: '1.6 1 0', minHeight: 0 }}>{(wide ? passView : view).map((r, i) => (r.pass.rewards.length ? passTile(r, i) : <span key={r.level} />))}</div>
+          <div style={{ ...cols, flex: 'none', height: node * 1.45, position: 'relative' }}>
+            <div aria-hidden style={{ position: 'absolute', left: 0, right: 0, top: '50%', height: D ? 4 : 3, transform: 'translateY(-50%)', background: '#2b2f40' }}><div style={{ height: '100%', width: `${railPct}%`, background: C.gold }} /></div>
+            {view.map((r) => (
+              <div key={r.level} style={{ position: 'relative', display: 'grid', placeItems: 'center' }}>
+                <span style={{ width: node, height: node, transform: 'rotate(45deg)', display: 'grid', placeItems: 'center', background: r.reached ? '#C6A14F' : '#151826', border: `${D ? 2 : 1}px solid ${r.level === state.level ? '#fff1c9' : r.reached ? '#C6A14F' : '#4a5069'}` }}>
+                  <span style={{ transform: 'rotate(-45deg)', font: `800 ${D ? 14 : 12}px ${DISPLAY}`, color: r.reached ? '#14100a' : NOTE }}>{r.level}</span>
+                </span>
+              </div>
+            ))}
+          </div>
+          <div style={{ ...cols, flex: '1 1 0', minHeight: 0 }}>{view.map(freeTile)}</div>
+        </div>
       </div>
 
-      {compact && selected && (
-        <div style={{ flex: 'none', borderTop: `1px solid ${C.line}`, background: 'linear-gradient(180deg,#12101a,#0a0810)', padding: '9px 12px', display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{ flex: 'none' }}>
-            <div style={{ font: `700 14px ${DISPLAY}`, color: C.bone }}>{t('progression.season.level')} {selected.level}</div>
-            <div style={{ font: `400 9px ${BODY}`, color: C.label }}>{selected.free.claimable || selected.pass.claimable ? t('progression.season.claimable') : selected.reached ? t('progression.season.claimed') : t('progression.season.notReached')}</div>
-          </div>
-          <div style={{ flex: 1, display: 'flex', gap: 8, overflowX: 'auto' }} className="rvn-prog-scroll">
-            {(['free', 'pass'] as const).map((tr) => selected[tr].rewards.map((r, i) => (
-              <div key={tr + i} style={{ display: 'flex', alignItems: 'center', gap: 6, border: `1px solid ${selected[tr].claimable ? C.goldHi : C.lineIn}`, padding: '6px 9px', flex: 'none' }}>
-                <RewardIcon reward={r} size={16} />
-                <span style={{ font: `700 10px ${BODY}`, color: C.bone, whiteSpace: 'nowrap' }}>{rewardLabel(r)}</span>
-              </div>
-            )))}
-          </div>
-          <div style={{ width: 180, flex: 'none' }}>
-            <Cta onClick={claimAll} busy={busy === 'all'} disabled={!anyClaimable}>{t('progression.season.claimAll')}</Cta>
+      {/* ── Puslapiai ── */}
+      <div style={{ flex: 'none', display: 'grid', gridTemplateColumns: `repeat(${pages}, minmax(0, 1fr))`, gap: D ? 6 : 4, padding: D ? '0 20px 12px' : '0 12px 6px' }}>
+        {Array.from({ length: pages }, (_, i) => {
+          const a = i * PER_PAGE + 1, b = Math.min(state.levels, a + PER_PAGE - 1), n = claimables(rows.slice(a - 1, b)), on = i === cur
+          return (
+            <button key={i} type="button" onClick={() => go(i)} aria-pressed={on} style={{ position: 'relative', minWidth: 0, height: D ? 52 : 38, cursor: 'pointer', color: C.bone, background: on ? '#2b3042' : 'rgba(14,16,26,.9)', border: `1px solid ${on ? '#cfeaff' : '#343a50'}`, display: 'grid', placeItems: 'center', font: `700 ${D ? 15 : 12}px ${DISPLAY}`, whiteSpace: 'nowrap' }}>
+              {a}–{b}
+              {n > 0 && <span aria-hidden style={{ position: 'absolute', right: D ? 6 : 3, top: D ? 6 : 3, width: D ? 10 : 7, height: D ? 10 : 7, borderRadius: '50%', background: C.goldHi }} />}
+              <span aria-hidden style={{ position: 'absolute', left: 0, bottom: 0, height: D ? 4 : 3, background: C.gold, width: `${Math.max(0, Math.min(1, (state.level - a + 1) / (b - a + 1))) * 100}%` }} />
+            </button>
+          )
+        })}
+      </div>
+
+      {offer && (
+        <PassOffer t={t} state={state} title={title} items={passAll} finale={finale} face={face} busy={busy === 'pass'} desktop={D}
+          nameOf={nameOf} noteOf={noteOf} onBuy={() => void unlock()} onClose={() => { playUiClick(); setOffer(false) }} />
+      )}
+      <ChoiceQueue choices={state.pendingChoices} onResolved={() => void load()} onClose={() => void load()} />
+      {toast.node}
+    </div>
+  )
+}
+
+// ── „Ką duoda pasas" – visas paso turinys ir pirkimas ───────────────────────
+function PassOffer({ t, state, title, items, finale, face, busy, desktop: D, nameOf, noteOf, onBuy, onClose }: {
+  t: T; state: SeasonPathState; title: string; items: { level: number; reward: RewardDefinition }[]
+  finale: { level: number; reward: RewardDefinition } | null; face: string | null; busy: boolean; desktop: boolean
+  nameOf: (r: RewardDefinition) => string; noteOf: (r: RewardDefinition) => string; onBuy: () => void; onClose: () => void
+}) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }
+    document.addEventListener('keydown', k, true)
+    return () => document.removeEventListener('keydown', k, true)
+  }, [onClose])
+  const kits = CARD_FINISHES.map((finish) => ({ finish, n: items.reduce((s, i) => s + (i.reward.type === 'card_finish_kit' && i.reward.finish === finish ? i.reward.quantity : 0), 0) })).filter((k) => k.n > 0)
+  const rest = items.filter((i) => i.reward.type !== 'card_finish_kit' && i !== finale)
+  const onlyCosmetics = items.every((i) => i.reward.type === 'card_finish_kit' || COSMETIC.has(i.reward.type))   // senas 20 lygių sezonas pase turėjo ir pakuočių
+  const short = state.passPrice.rubies - state.balances.rubies
+  const artH = D ? 150 : 66
+  return (
+    <div role="dialog" aria-modal="true" aria-label={t('progression.season.offerTitle')} data-testid="season-pass-offer" className="rvn-prog-in"
+      style={{ position: 'absolute', inset: 0, zIndex: 30, display: 'flex', background: '#0a0c15' }}>
+      {finale && (
+        <div style={{ flex: 'none', width: D ? '30%' : '26%', position: 'relative', overflow: 'hidden', background: '#0b1120' }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {face && <img src={face} alt="" aria-hidden style={{ position: 'absolute', inset: 0, width: '100%', height: '78%', objectFit: 'cover', objectPosition: 'center top' }} />}
+          <div aria-hidden style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(11,17,32,0) 45%, #0b1120 77%)' }} />
+          <div style={{ position: 'absolute', left: D ? 24 : 12, right: D ? 24 : 12, bottom: D ? 24 : 10 }}>
+            <div style={{ font: `700 ${D ? 15 : 12}px ${BODY}`, color: ICE }}>{t('progression.season.finale', { level: finale.level })}</div>
+            <div style={{ font: `700 ${D ? 26 : 15}px/1.15 ${DISPLAY}`, marginTop: 3 }}>{nameOf(finale.reward)}</div>
+            {D && <div style={{ font: `400 16px/1.35 ${BODY}`, color: NOTE, marginTop: 6 }}>{noteOf(finale.reward)}</div>}
           </div>
         </div>
       )}
-
-      <ChoiceQueue choices={state.pendingChoices} onResolved={() => void load()} onClose={() => void load()} />
-      {toast.node}
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+        <div style={{ flex: 'none', display: 'flex', justifyContent: 'space-between', gap: 12, padding: D ? '18px 24px 8px' : '8px 12px 4px' }}>
+          <div style={{ minWidth: 0 }}>
+            <h2 style={{ margin: 0, font: `700 ${D ? 26 : 16}px/1.2 ${DISPLAY}` }}>{t('progression.season.offerTitle')} · {title}</h2>
+            {onlyCosmetics && <div style={{ font: `400 ${D ? 16 : 12.5}px/1.3 ${BODY}`, color: NOTE, marginTop: 2 }}>{t('progression.season.offerSub')}</div>}
+          </div>
+          <button type="button" onClick={onClose} aria-label={t('progression.season.close')} style={{ ...boxBtn, flex: 'none', width: 44, height: 44 }}>
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="m3 3 12 12M15 3 3 15" /></svg>
+          </button>
+        </div>
+        <div className="rvn-prog-scroll" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: D ? '10px 24px' : '4px 12px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(5, Math.max(1, rest.length))}, minmax(0, 1fr))`, gap: D ? 12 : 8 }}>
+            {rest.map((i) => (
+              <div key={`${i.level}:${i.reward.type}`} style={{ minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: D ? 4 : 2 }}>
+                <RewardArt reward={i.reward} height={artH} face={face} />
+                <span style={{ font: `700 ${D ? 14 : 12}px ${BODY}`, color: ICE }}>{t('progression.season.levelN', { level: i.level })}</span>
+                <span style={{ font: `700 ${D ? 15 : 12}px/1.2 ${BODY}` }}>{nameOf(i.reward)}</span>
+              </div>
+            ))}
+          </div>
+          {kits.length > 0 && <>
+            <h3 style={{ margin: D ? '18px 0 10px' : '10px 0 6px', paddingTop: D ? 14 : 8, borderTop: `1px solid ${ICE_LINE}`, font: `700 ${D ? 17 : 13}px ${DISPLAY}` }}>{t('progression.season.kitsTitle')}</h3>
+            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${kits.length}, minmax(0, 1fr))`, gap: D ? 12 : 8 }}>
+              {kits.map((k: { finish: CardFinish; n: number }) => (
+                <div key={k.finish} style={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: D ? 10 : 6 }}>
+                  <RewardArt reward={{ type: 'card_finish_kit', finish: k.finish, quantity: k.n }} height={D ? 84 : 54} face={null} />
+                  <span style={{ minWidth: 0 }}>
+                    <span style={{ display: 'block', font: `800 ${D ? 22 : 15}px ${DISPLAY}`, color: C.goldHi }}>{k.n}×</span>
+                    <span style={{ font: `700 ${D ? 14 : 12}px/1.15 ${BODY}` }}>{t(`rewards.finishKit.${k.finish}`)}</span>
+                  </span>
+                </div>
+              ))}
+            </div>
+          </>}
+        </div>
+        <div style={{ flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, padding: D ? '12px 24px 18px' : '6px 12px 8px', borderTop: '1px solid #2b2f40' }}>
+          <div style={{ font: `400 ${D ? 15 : 12}px/1.3 ${BODY}`, color: NOTE }}>{!state.hasPass && <>{t('progression.season.offerLate')} </>}{t('progression.season.offerDup')}</div>
+          {state.hasPass
+            ? <span style={{ flex: 'none', font: `700 ${D ? 17 : 13}px ${BODY}`, color: '#cfeaff' }}>{t('progression.season.passActive')}</span>
+            : <button type="button" data-testid="season-pass-buy" onClick={onBuy} disabled={busy || short > 0}
+                style={{ ...(short > 0 ? offBtn : iceBtn), flex: 'none', minHeight: D ? 54 : 44, padding: D ? '0 28px' : '0 16px', fontSize: D ? 17 : 13, display: 'flex', alignItems: 'center', gap: 8 }}>
+                {short > 0 ? t('progression.season.missingRubies', { n: formatNumber(short) }) : <>{t('progression.season.unlockFor')}<RewardIcon reward={{ type: 'rubies', amount: 0 }} size={D ? 24 : 18} />{formatNumber(state.passPrice.rubies)}</>}
+              </button>}
+        </div>
+      </div>
     </div>
   )
 }

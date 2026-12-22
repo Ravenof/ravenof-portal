@@ -1,8 +1,9 @@
 'use client'
 // ── Ekranas 3 · Dienos užduotys (sutartys) ──────────────────────────────────
-//  Patvirtintas dizainas: screens/12–16, 20.
+//  (920) Ta pati kalba kaip sezono paso ekranas; viskas telpa be slinkimo.
 //  Užduotys, progresas, atlygiai, perrinkimo kaina — iš rvn_get_daily_quests_v2().
 import { useCallback, useEffect, useState } from 'react'
+import { Check } from 'lucide-react'
 import { useT } from '@/lib/i18n/react'
 import { playUiClick } from '@/lib/ui-sound'
 import {
@@ -10,27 +11,10 @@ import {
   rerollDailyQuest, type DailyQuest, type DailyQuestsState,
 } from '@/lib/progression'
 import { celebrateRewards, rewardItems } from './RewardCelebration'
-import {
-  ART, BODY, C, Cta, DISPLAY, ErrorState, isMissingRpc, Kicker, LoadingState, ResetChip,
-  RewardChip, RewardIcon, rewardLabel, useCompact, useToast,
-} from './kit'
+import { ART, BODY, C, DISPLAY, ErrorState, isMissingRpc, LoadingState, ProgressBar, RewardIcon, rewardLabel, useCountdown, useToast } from './kit'
+import { barStyle, boxBtn, DIM, DONE, goldBtn, ICE_LINE, NOTE, offBtn, READY_BG, screenBg, TILE_BG, TILE_LINE } from './screenStyle'
 import { ChoiceQueue, RerollConfirmModal } from './ChoiceModals'
 import { useDesktopUi } from '@/components/digital/ui/useDesktopUi'
-import { DT } from '@/components/digital/ui/deskTokens'
-
-// Kategorijų akcentai (dizainas: kovos — burgundija, kortų — violetinė, pergalių — auksas)
-type Category = 'combat' | 'cards' | 'victory'
-function categoryOf(objectiveType: string): Category {
-  if (objectiveType.startsWith('win')) return 'victory'
-  if (objectiveType.includes('creature') || objectiveType.includes('spell')) return 'cards'
-  return 'combat'
-}
-const CAT: Record<Category, { accent: string; fg: string; wash: string; art: string }> = {
-  combat: { accent: 'var(--rvn-burgundy)', fg: 'var(--rvn-burgundy-fg)', wash: 'rgba(110,38,51,.45)', art: ART.fortress },
-  cards: { accent: 'var(--rvn-violet)', fg: 'var(--rvn-violet-fg)', wash: 'rgba(118,80,164,.4)', art: ART.cathedral },
-  victory: { accent: 'var(--rvn-gold)', fg: 'var(--rvn-gold-hi)', wash: 'rgba(198,161,79,.32)', art: ART.fortress },
-}
-const DIFF_COLOR: Record<string, string> = { easy: 'var(--rvn-green-fg)', medium: 'var(--rvn-violet-fg)', hard: 'var(--rvn-burgundy-fg)' }
 
 /** Ravenof simbolis perrinkimo mygtukui (lankas + smaigalys + rombas). */
 function RerollGlyph({ spinning, size = 19 }: { spinning: boolean; size?: number }) {
@@ -46,14 +30,15 @@ function RerollGlyph({ spinning, size = 19 }: { spinning: boolean; size?: number
 
 export function DailyQuestsScreen() {
   const t = useT()
-  const { desktop: D } = useDesktopUi()
-  const compact = useCompact() && !D
+  const { desktop: D, vh } = useDesktopUi()
+  const roomy = vh >= 700
   const toast = useToast()
   const [state, setState] = useState<DailyQuestsState | null>(null)
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState<string | null | false>(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [reroll, setReroll] = useState<DailyQuest | null>(null)
+  const countdown = useCountdown(state?.resetAt)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -111,188 +96,99 @@ export function DailyQuestsScreen() {
   const done = state.quests.filter((q) => q.completed).length
   const rerollsLeft = Math.max(0, state.reroll.max - state.reroll.used)
 
-  // ── sutarties stulpelis ───────────────────────────────────────────────────
+  const chest = state.chest
+  const cta = { width: '100%', minHeight: D ? 50 : 40, fontSize: D ? 15 : 12, padding: '0 8px' }
+
+  const rewardRow = (r: DailyQuest['rewards'][number], i: number, size: number) => (
+    <span key={i} style={{ minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: D ? 6 : 1 }}>
+      <RewardIcon reward={r} size={size} />
+      <span style={{ font: `700 ${D ? 16 : 12}px/1.15 ${BODY}`, textAlign: 'center' }}>{rewardLabel(r)}</span>
+    </span>
+  )
+
   const questCard = (q: DailyQuest) => {
-    const cat = CAT[categoryOf(q.objectiveType)]
     const pct = q.target > 0 ? Math.min(100, (q.progress / q.target) * 100) : 0
-    const segments = q.target <= 8
+    const ready = q.completed && !q.claimed
+    const st = q.claimed ? 'claimed' : ready ? 'ready' : 'active'
     return (
-      <div key={q.id} className="rvn-prog-clip" style={{
-        flex: 1, minWidth: D ? 0 : compact ? 230 : 210, scrollSnapAlign: 'center', position: 'relative',
-        display: 'flex', flexDirection: 'column', border: `1px solid ${q.claimed ? 'rgba(62,139,109,.4)' : C.lineIn}`,
-        background: C.raised, overflow: 'hidden',
+      <article key={q.id} data-quest={q.difficulty} data-state={st} style={{
+        minWidth: 0, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', gap: D ? 12 : 5, padding: D ? 18 : '7px 9px 9px',
+        background: ready ? READY_BG : q.claimed ? 'rgba(20,34,32,.9)' : TILE_BG,
+        border: ready ? `2px solid ${C.goldHi}` : `1px solid ${q.claimed ? 'rgba(143,207,179,.4)' : TILE_LINE}`,
       }}>
-        <div aria-hidden style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 2, background: cat.accent, zIndex: 2 }} />
-        {/* iliustruota galvutė */}
-        <div style={{ flex: D ? 'none' : 1, height: D ? 190 : undefined, minHeight: compact ? 92 : 150, position: 'relative', overflow: 'hidden', borderBottom: `1px solid ${C.lineIn}` }}>
-          <div aria-hidden style={{ position: 'absolute', inset: 0, background: `url('${cat.art}') center 28%/cover no-repeat`, opacity: 0.5, filter: 'grayscale(.35)' }} />
-          <div aria-hidden style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, rgba(7,6,10,.25), ${cat.wash} 100%)` }} />
-          <div style={{ position: 'absolute', left: D ? 16 : 12, top: D ? 14 : 11, display: 'flex', alignItems: 'center', gap: D ? 8 : 7 }}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={ART.questToken} alt="" aria-hidden style={{ width: D ? 22 : 17, height: D ? 22 : 17, objectFit: 'contain' }} />
-            <span style={{ font: `${D ? 600 : 500} ${D ? DT.fs.label : 8.5}px ${BODY}`, letterSpacing: 2, color: cat.fg, textTransform: 'uppercase' }}>
-              {t(`progression.quests.category.${categoryOf(q.objectiveType)}`)}
-            </span>
-          </div>
-          <div style={{ position: 'absolute', right: D ? 14 : 11, top: D ? 12 : 10, font: `600 ${D ? 12.5 : 9.5}px ${DISPLAY}`, letterSpacing: 0.8, color: DIFF_COLOR[q.difficulty], border: `1px solid ${C.lineIn}`, background: 'rgba(7,6,10,.7)', padding: D ? '5px 10px' : '3px 8px' }}>
-            {t(`progression.quests.difficulty.${q.difficulty}`)}
-          </div>
-          <div style={{ position: 'absolute', left: D ? 16 : 12, right: D ? 16 : 12, bottom: D ? 14 : 10, font: `700 ${D ? 20 : 17}px${D ? '/1.25' : ''} ${DISPLAY}`, color: C.bone, textShadow: '0 2px 10px #000' }}>
-            {t(q.titleKey, { target: q.target, count: q.target })}
-          </div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: D ? 44 : 32 }}>
+          <span style={{ font: `700 ${D ? 16 : 12}px/1.15 ${BODY}`, color: q.claimed ? DONE : NOTE }}>{t(`progression.quests.difficulty.${q.difficulty}`)}</span>
+          {q.rerollable && (
+            <button type="button" onClick={() => { playUiClick(); setReroll(q) }} aria-label={t('progression.quests.rerollAria')}
+              title={q.rerollCostSilver === 0 ? t('progression.quests.rerollFree') : t('progression.quests.rerollCost', { cost: q.rerollCostSilver ?? 0 })}
+              style={{ ...boxBtn, flex: 'none', width: D ? 44 : 36, height: D ? 44 : 32 }}>
+              <RerollGlyph spinning={busy === 'reroll' && reroll?.id === q.id} size={D ? 22 : 17} />
+            </button>
+          )}
         </div>
-
-        <div style={{ flex: D ? 1 : 'none', display: 'flex', flexDirection: 'column', padding: D ? 16 : compact ? 10 : 12, gap: D ? 14 : 9 }}>
-          <div style={{ font: `400 ${D ? 14.5 : 11}px ${BODY}`, color: C.muted, lineHeight: 1.45 }}>{t(q.descKey, { target: q.target, count: q.target })}</div>
-
-          <div>
-            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 6 }}>
-              <span style={{ font: `700 ${D ? 15 : 11}px ${DISPLAY}`, letterSpacing: 0.6, color: q.completed ? C.greenFg : C.goldHi }}>
-                {q.progress} / {q.target}
-              </span>
-              <span style={{ font: `${D ? 600 : 400} ${D ? DT.fs.label : 9}px ${BODY}`, letterSpacing: 1.4, color: C.label, textTransform: 'uppercase' }}>
-                {q.claimed ? t('progression.quests.stClaimed') : q.completed ? t('progression.quests.stDone') : t('progression.quests.stActive')}
-              </span>
-            </div>
-            {segments ? (
-              <div style={{ display: 'flex', gap: 3, marginTop: 7 }}>
-                {Array.from({ length: q.target }, (_, i) => (
-                  <span key={i} style={{
-                    flex: 1, height: D ? 9 : 7, border: `1px solid ${i < q.progress ? 'rgba(62,139,109,.6)' : C.lineIn}`,
-                    background: i < q.progress ? C.green : '#1a1420',
-                  }} />
-                ))}
-              </div>
-            ) : (
-              <div style={{ position: 'relative', height: D ? 11 : 9, marginTop: D ? 8 : 7, background: '#1a1420', border: `1px solid ${C.lineIn}` }}>
-                <span style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${pct}%`, background: q.completed ? C.green : 'linear-gradient(90deg,#8a6c2c,#E2B958)' }} />
-                {[25, 50, 75].map((m) => (
-                  <span key={m} aria-hidden style={{ position: 'absolute', top: 1, bottom: 1, left: `${m}%`, width: 1, background: 'rgba(7,6,10,.75)' }} />
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            {q.rewards.map((r, i) => <RewardChip key={i} reward={r} />)}
-          </div>
-
-          {D && <div style={{ flex: 1 }} />}
-          <div style={{ display: 'flex', alignItems: 'stretch', gap: D ? 8 : 7 }}>
-            <div style={{ flex: 1 }}>
-              <Cta onClick={() => void claim(q)} busy={busy === `q${q.id}`} disabled={!q.completed || q.claimed}
-                tone={q.claimed ? 'green' : 'gold'}>
-                {q.claimed ? t('progression.quests.claimed') : t('progression.quests.claim')}
-              </Cta>
-            </div>
-            {q.rerollable && (
-              <button type="button" onClick={() => { playUiClick(); setReroll(q) }}
-                aria-label={t('progression.quests.rerollAria')}
-                title={q.rerollCostSilver === 0 ? t('progression.quests.rerollFree') : t('progression.quests.rerollCost', { cost: q.rerollCostSilver ?? 0 })}
-                style={{ width: D ? DT.cta : 44, minHeight: D ? DT.cta : 44, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', border: `1px solid ${C.lineIn}`, background: 'transparent', color: C.gold, cursor: 'pointer' }}>
-                <RerollGlyph spinning={busy === 'reroll' && reroll?.id === q.id} size={D ? 22 : 19} />
-              </button>
-            )}
-          </div>
+        <div>
+          <h2 style={{ margin: 0, font: `700 ${D ? 24 : 15}px/1.2 ${DISPLAY}` }}>{t(q.titleKey, { target: q.target, count: q.target })}</h2>
+          <p className="rvn-clamp3" style={{ margin: D ? '6px 0 0' : '1px 0 0', font: `400 ${D ? 16 : 12}px/1.3 ${BODY}`, color: NOTE }}>{t(q.descKey, { target: q.target, count: q.target })}</p>
         </div>
-      </div>
+        <div style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-evenly', gap: 6, opacity: q.claimed ? 0.55 : 1 }}>
+          {q.rewards.map((r, i) => rewardRow(r, i, D ? (roomy ? 84 : 58) : 32))}
+        </div>
+        <div>
+          <div style={{ font: `800 ${D ? 20 : 13}px/1.1 ${DISPLAY}`, color: q.completed ? (q.claimed ? DONE : C.goldHi) : C.bone, marginBottom: D ? 7 : 3 }}>{Math.min(q.progress, q.target)} / {q.target}</div>
+          <ProgressBar pct={pct} height={D ? 10 : 6} />
+        </div>
+        <button type="button" data-testid={`quest-claim-${q.difficulty}`} onClick={() => void claim(q)} disabled={!ready || !!busy}
+          style={{ ...(ready ? goldBtn : offBtn), ...cta, ...(q.claimed ? { background: 'transparent', color: DONE } : null) }}>
+          {q.claimed ? t('progression.quests.claimed') : ready ? t('progression.quests.claim') : t('progression.quests.stActive')}
+        </button>
+      </article>
     )
   }
 
   return (
-    <div className="rvn-prog-in" style={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-      {/* ── Antraštės juosta ── */}
-      <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: D ? 12 : 10, padding: compact ? '9px 12px' : D ? '14px 20px' : '11px 18px', borderBottom: `1px solid #1e1a26`, flexWrap: D ? 'wrap' : undefined }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: D ? 8 : 7 }}>
-          <span style={{ font: `800 ${D ? 30 : 22}px ${DISPLAY}`, color: C.goldHi, lineHeight: 1 }}>{done}</span>
-          <span style={{ font: `600 ${D ? 15 : 12}px ${DISPLAY}`, color: C.label }}>/ {state.quests.length || 3}</span>
-          <span style={{ font: `${D ? 600 : 500} ${D ? DT.fs.label : 8.5}px ${BODY}`, letterSpacing: 1.8, color: C.muted, textTransform: 'uppercase', marginLeft: 4 }}>
-            {t('progression.quests.completedLabel')}
-          </span>
+    <div className="rvn-prog-in" data-testid="quests-screen" style={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', background: screenBg, color: C.bone }}>
+      <div style={barStyle(D)}>
+        <div style={{ flex: 'none' }}>
+          <h1 style={{ margin: 0, font: `700 ${D ? 22 : 14}px/1.2 ${DISPLAY}`, whiteSpace: 'nowrap' }}>{t('progression.quests.screenTitle')}</h1>
+          {countdown && <div style={{ font: `400 ${D ? 14 : 12}px ${BODY}`, color: DIM, whiteSpace: 'nowrap' }}>{t('progression.common.resetsIn')} {countdown}</div>}
         </div>
-        <div style={{ flex: 1 }} />
-        <ResetChip at={state.resetAt} />
-        <div style={{ display: 'flex', alignItems: 'center', gap: D ? 8 : 7, border: `1px solid ${rerollsLeft ? C.lineIn : C.lineDis}`, background: 'rgba(7,6,10,.7)', padding: D ? '0 12px' : '6px 10px', minHeight: D ? DT.ctlSm : undefined }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={ART.questToken} alt="" aria-hidden style={{ width: D ? 18 : 13, height: D ? 18 : 13, objectFit: 'contain' }} />
-          <span style={{ font: `400 ${D ? DT.fs.help : 10}px ${BODY}`, color: C.muted }}>
-            {t('progression.quests.rerollsLeft')} <span style={{ color: rerollsLeft ? C.goldHi : C.lineDis, fontWeight: 700 }}>{rerollsLeft}</span>
-          </span>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 5, flex: 'none' }}>
+          <span data-testid="quests-done" style={{ font: `800 ${D ? 32 : 22}px/1 ${DISPLAY}`, color: C.goldHi }}>{done}</span>
+          <span style={{ font: `600 ${D ? 16 : 12}px ${DISPLAY}`, color: DIM }}>/ {state.quests.length || 3}</span>
         </div>
+        <div style={{ flex: 1, minWidth: 40 }}><ProgressBar pct={(done / (state.quests.length || 3)) * 100} height={D ? 10 : 6} /></div>
+        <div style={{ flex: 'none', font: `400 ${D ? 16 : 12}px ${BODY}`, color: NOTE }}>{t('progression.quests.rerollsLeft')} <b style={{ color: rerollsLeft ? C.goldHi : DIM }}>{rerollsLeft}</b></div>
       </div>
 
-      {/* ── Sutartys + skrynia ── */}
       {state.quests.length === 0 ? (
         <ErrorState title={t('progression.quests.emptyTitle')} body={t('progression.quests.emptyBody')} retryLabel={t('progression.common.retry')} onRetry={() => void load()} />
       ) : (
-        <div className="rvn-prog-scroll" style={D ? {
-          // Desktop: 3 sutartys + skrynia vienoje eilutėje, natūralaus aukščio (ne ištemptos iki apačios)
-          flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', alignItems: 'stretch', alignContent: 'start',
-          gap: DT.sp.lg, padding: '20px 20px', overflowY: 'auto', overflowX: 'hidden', width: '100%',
-        } : {
-          flex: 1, minHeight: 0, display: 'flex', gap: 12, padding: compact ? '10px 12px' : '14px 16px',
-          overflowX: 'auto', scrollSnapType: compact ? 'x mandatory' : undefined,
-        }}>
+        <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr)) minmax(0, 1.15fr)', gridTemplateRows: 'minmax(0, 1fr)', gap: D ? 14 : 7, padding: D ? '18px 20px 20px' : '7px 12px 8px' }}>
           {state.quests.map(questCard)}
 
-          {/* 4-ta destinacija: dienos skrynia */}
-          <div className="rvn-prog-clip" style={{
-            width: D ? undefined : compact ? 230 : 250, flex: 'none', scrollSnapAlign: 'center', position: 'relative',
-            display: 'flex', flexDirection: 'column', border: `1px solid ${state.chest.claimable ? C.goldHi : C.lineIn}`,
-            background: C.raised, overflow: 'hidden',
+          {/* Dienos skrynia: atsidaro, kai užpildyti visi trys antspaudai */}
+          <section data-testid="quest-chest" data-state={chest.claimed ? 'claimed' : chest.claimable ? 'ready' : 'locked'} style={{
+            minWidth: 0, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', gap: D ? 12 : 4, padding: D ? 18 : '8px 9px 9px', textAlign: 'center',
+            background: chest.claimable ? READY_BG : 'rgba(11,17,32,.94)', border: chest.claimable ? `2px solid ${C.goldHi}` : `1px solid ${ICE_LINE}`,
           }}>
-            <div aria-hidden style={{ position: 'absolute', inset: 0, background: `url('${ART.cathedral}') center/cover no-repeat`, opacity: 0.12 }} />
-            <div style={{ position: 'relative', padding: D ? 18 : compact ? 11 : 14, display: 'flex', flexDirection: 'column', height: '100%' }}>
-              <Kicker color={C.gold}>{t('progression.quests.chestKicker')}</Kicker>
-              <div style={{ font: `700 ${D ? DT.fs.h2 : 16}px ${DISPLAY}`, color: C.bone, marginTop: D ? 4 : 2 }}>{t('progression.quests.chestTitle')}</div>
-
-              <div style={{ position: 'relative', margin: `${compact ? 8 : 12}px 0`, display: 'flex', justifyContent: 'center' }}>
-                {state.chest.claimable && (
-                  <div aria-hidden style={{ position: 'absolute', inset: 0, background: 'radial-gradient(circle, rgba(226,185,88,.28), transparent 62%)' }} />
-                )}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={ART.chest} alt="" aria-hidden
-                  style={{ position: 'relative', width: D ? 104 : compact ? 62 : 86, height: D ? 104 : compact ? 62 : 86, objectFit: 'contain', opacity: state.chest.claimed ? 0.4 : state.chest.claimable ? 0.95 : 0.55, filter: 'saturate(.72) brightness(.92) drop-shadow(0 6px 18px rgba(0,0,0,.6))' }} />
-              </div>
-
-              <div style={{ display: 'flex', gap: 6 }}>
-                {(['easy', 'medium', 'hard'] as const).map((d) => {
-                  const q = state.quests.find((x) => x.difficulty === d)
-                  const ok = !!q?.completed
-                  return (
-                    <div key={d} style={{ flex: 1, textAlign: 'center', border: `1px solid ${ok ? 'rgba(62,139,109,.5)' : C.lineIn}`, background: ok ? 'rgba(62,139,109,.14)' : 'transparent', padding: D ? '8px 2px' : '6px 2px' }}>
-                      <div style={{ font: `700 ${D ? 15 : 12}px ${DISPLAY}`, color: ok ? C.greenFg : C.lineDis }}>{ok ? '✓' : '—'}</div>
-                      <div style={{ font: `${D ? 600 : 500} ${D ? DT.fs.label : 8}px ${BODY}`, letterSpacing: 1, color: C.label, textTransform: 'uppercase' }}>
-                        {t(`progression.quests.difficulty.${d}`)}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-
-              <div aria-hidden style={{ height: 1, background: C.lineIn, margin: `${compact ? 9 : 12}px 0` }} />
-              <Kicker>{t('progression.quests.chestHolds')}</Kicker>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
-                {state.chest.rewards.map((r, i) => (
-                  <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, border: `1px solid ${r.type === 'season_xp' ? 'rgba(118,80,164,.4)' : 'rgba(198,161,79,.4)'}`, background: r.type === 'season_xp' ? 'rgba(118,80,164,.08)' : 'rgba(198,161,79,.06)', padding: D ? '9px 12px' : '7px 9px' }}>
-                    <RewardIcon reward={r} size={D ? 22 : 16} />
-                    <span style={{ font: `700 ${D ? 14 : 11}px ${BODY}`, color: r.type === 'season_xp' ? C.violetFg : C.goldHi }}>
-                      {rewardLabel(r)} <span style={{ fontWeight: 400, color: C.muted }}>{t(`progression.reward.${r.type}`)}</span>
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              <div style={{ flex: 1, minHeight: D ? 16 : 8 }} />
-              <p style={{ font: `400 ${D ? DT.fs.help : 10}px ${BODY}`, color: C.muted, lineHeight: 1.5, margin: D ? '0 0 12px' : '0 0 10px' }}>{t('progression.quests.chestNote')}</p>
-              <Cta onClick={openChest} busy={busy === 'chest'} disabled={!state.chest.claimable}
-                tone={state.chest.claimed ? 'green' : 'gold'}>
-                {state.chest.claimed ? t('progression.quests.chestOpened')
-                  : state.chest.claimable ? t('progression.quests.chestOpen')
-                  : t('progression.quests.chestSealed')}
-              </Cta>
+            <h2 style={{ margin: 0, font: `700 ${D ? 24 : 15}px/1.2 ${DISPLAY}` }}>{t('progression.quests.chestTitle')}</h2>
+            <div style={{ flex: 1, minHeight: 0, display: 'grid', placeItems: 'center' }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={ART.chest} alt="" aria-hidden style={{ height: D ? (roomy ? 170 : 84) : 76, maxWidth: '100%', objectFit: 'contain', opacity: chest.claimed ? 0.5 : 1 }} />
             </div>
-          </div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-evenly', gap: 6, opacity: chest.claimed ? 0.55 : 1 }}>{chest.rewards.map((r, i) => rewardRow(r, i, D ? 44 : 24))}</div>
+            <div style={{ display: 'flex', gap: D ? 8 : 4 }}>
+              {(['easy', 'medium', 'hard'] as const).map((d) => {
+                const ok = !!state.quests.find((x) => x.difficulty === d)?.completed
+                return <span key={d} title={t(`progression.quests.difficulty.${d}`)} style={{ flex: 1, minWidth: 0, height: D ? 34 : 22, display: 'grid', placeItems: 'center', border: `1px solid ${ok ? DONE : '#40465e'}`, background: ok ? 'rgba(143,207,179,.16)' : '#10131f', font: `700 ${D ? 14 : 12}px ${BODY}`, color: ok ? DONE : DIM }}>{ok ? <Check size={D ? 20 : 14} aria-label={t(`progression.quests.difficulty.${d}`)} /> : D ? t(`progression.quests.difficulty.${d}`) : null}</span>
+              })}
+            </div>
+            {D && <p style={{ margin: 0, font: `400 15px/1.35 ${BODY}`, color: NOTE }}>{t('progression.quests.chestNote')}</p>}
+            <button type="button" data-testid="chest-claim" onClick={() => void openChest()} disabled={!chest.claimable || !!busy}
+              style={{ ...(chest.claimable ? goldBtn : offBtn), ...cta, ...(chest.claimed ? { background: 'transparent', color: DONE } : null) }}>
+              {chest.claimed ? t('progression.quests.chestOpened') : chest.claimable ? t('progression.quests.chestOpen') : t('progression.quests.chestSealed')}
+            </button>
+          </section>
         </div>
       )}
 

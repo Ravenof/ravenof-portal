@@ -56,6 +56,15 @@ const COLLECTION_ROWS = CARDS.map((c, i) => ({ card_id: c.id, quantity: OWNED[i 
 
 
 // ── Fazė 2 fixtūros ──
+const cosm = (id, kind, name, description, imageUrl) => ({ id, kind, name, description, imageUrl, priceGold: 220, css: null, emoji: null, rarity: 'epic' })
+const SEASON_COSMETICS = [
+  cosm('af_salcio_karuna', 'avatar_frame', 'Šalčio karūna', 'Melsvo plieno rėmelis su ledo ašmenų karūna.', '/ravenof-ui/combat/avatars/frames/af-salcio-karuna.webp'),
+  cosm('af_arkanos_antspaudas', 'avatar_frame', 'Arkanos antspaudas', 'Tamsaus sidabro rėmelis su trimis arkanos kristalais.', '/ravenof-ui/combat/avatars/frames/af-arkanos-antspaudas.webp'),
+  cosm('rare_card_back', 'card_back', 'Šalčio karūnos nugarėlė', 'Melsvas plienas ir ledo kristalai kampuose.', '/card-backs/v2/cb-salcio-karuna.webp'),
+  cosm('cb_audros_smaigalys', 'card_back', 'Audros smaigalio nugarėlė', 'Sidabriniai smaigaliai ir geltoni žaibo plyšiai.', '/card-backs/v2/cb-audros-smaigalys.webp'),
+  cosm('cb_arkanos_antspaudas', 'card_back', 'Arkanos antspaudo nugarėlė', 'Sidabro ir mėlyno emalio apvadas su arkanos kristalais.', '/card-backs/v2/cb-arkanos-antspaudas.webp'),
+  cosm('av_varnu_pranase', 'avatar', 'Varnų pranašė', 'Akla Varnagrado pranašė: mato tai, ko kiti nemato.', '/avatars/v2/varnu-pranase/face-neutral.webp'),
+]
 const DECKS = [
   { id: 'deck-1', name: 'Šalčio giesmė', faction_id: 5, visibility: 'private', card_count: 30, avg_gold_cost: 210, bound_avatar: null, updated_at: '2026-07-20T10:00:00Z', faction: { id: 5, name: 'Mistikos melodija', slug: 'mistikos-melodija', color_hex: '#526FAE', icon_url: null } },
   { id: 'deck-2', name: 'Kapų šauksmas', faction_id: 1, visibility: 'private', card_count: 30, avg_gold_cost: 240, bound_avatar: null, updated_at: '2026-07-19T10:00:00Z', faction: { id: 1, name: 'Mirties maršas', slug: 'mirties-marsas', color_hex: '#6F8562', icon_url: null } },
@@ -123,39 +132,23 @@ const RPC = {
   ...(() => {
     const iso = (d) => new Date(d).toISOString()
     const midnight = () => { const d = new Date(); d.setUTCHours(24, 0, 0, 0); return d.toISOString() }
-    const LOGIN_DEFS = [
-      [1, [{ type: 'silver', amount: 100 }]], [2, [{ type: 'essence', amount: 25 }]],
-      [3, [{ type: 'silver', amount: 150 }]], [4, [{ type: 'silver', amount: 150 }]],
-      [5, [{ type: 'essence', amount: 50 }]], [6, [{ type: 'silver', amount: 200 }]],
-      [7, [{ type: 'faction_booster_choice', quantity: 1 }]], [8, [{ type: 'silver', amount: 200 }]],
-      [9, [{ type: 'essence', amount: 50 }]], [10, [{ type: 'silver', amount: 250 }]],
-      [11, [{ type: 'silver', amount: 250 }]], [12, [{ type: 'essence', amount: 75 }]],
-      [13, [{ type: 'silver', amount: 300 }]],
-      [14, [{ type: 'faction_booster_choice', quantity: 1 }, { type: 'silver', amount: 100 }]],
-      [15, [{ type: 'silver', amount: 300 }]], [16, [{ type: 'essence', amount: 75 }]],
-      [17, [{ type: 'silver', amount: 350 }]], [18, [{ type: 'essence', amount: 100 }]],
-      [19, [{ type: 'silver', amount: 400 }]], [20, [{ type: 'silver', amount: 500 }]],
-      [21, [{ type: 'card_choice', rarity: 'rare' }]], [22, [{ type: 'silver', amount: 450 }]],
-      [23, [{ type: 'essence', amount: 100 }]], [24, [{ type: 'silver', amount: 500 }]],
-      [25, [{ type: 'essence', amount: 125 }]], [26, [{ type: 'silver', amount: 600 }]],
-      [27, [{ type: 'silver', amount: 750 }]],
-      [28, [{ type: 'faction_booster_choice', quantity: 1 }, { type: 'essence', amount: 150 }]],
-      [29, [{ type: 'silver', amount: 1000 }]], [30, [{ type: 'rubies', amount: 25 }]],
-      [31, [{ type: 'faction_booster_choice', quantity: 2 }, { type: 'essence', amount: 200 }]],
-    ]
-    const MILESTONE = new Set([7, 14, 21, 28, 30, 31])
-    let position = 17
+    // v3 lentelė iš migracijos; paskutinė mėnesio diena = 31-os (finalo) atlygis. POS / NOW / CLAIMED=1 – būsenos bandymams
+    const nowIso = process.env.NOW ?? new Date().toISOString(), nd = new Date(nowIso)
+    const LEN = new Date(Date.UTC(nd.getUTCFullYear(), nd.getUTCMonth() + 1, 0)).getUTCDate()
+    const LOGIN_DEFS = [...fs.readFileSync('supabase/migrations/20260924_rewards_boost_v3.sql', 'utf8').matchAll(/\(3,\s*(\d+),\s*'(\[[^']*\])'/g)]
+      .map((m) => [Number(m[1]), JSON.parse(m[2])]).filter(([d]) => d < LEN || d === 31).map(([d, r]) => [d === 31 ? LEN : d, r])
+    const MILESTONE = new Set([7, 14, 21, 28, 30, LEN])
+    const position = Number(process.env.POS ?? 17), claimedToday = process.env.CLAIMED === '1'
     const balances = { silver: 12480, rubies: 340, essence: 1205 }
     const loginState = () => ({
       cycleId: 'c0000000-0000-4000-8000-000000000001', cycleIndex: 1, economyVersion: 2,
-      cyclePosition: position, cycleLength: 31, cycleStartedAt: iso(Date.now() - 20 * 864e5),
-      claimedToday: false, claimableDay: position + 1, nextClaimAt: null, resetAt: midnight(),
-      cycleCompleted: false, claimedDays: Array.from({ length: position }, (_, i) => i + 1),
-      streak: 12, missedDays: 2,
+      cyclePosition: position, cycleLength: LEN,
+      claimedToday, claimableDay: claimedToday || position >= LEN ? null : position + 1, nextClaimAt: claimedToday ? midnight() : null, resetAt: midnight(),
+      cycleCompleted: position >= LEN, claimedDays: Array.from({ length: position }, (_, i) => i + 1),
       rewards: LOGIN_DEFS.map(([day, rewards]) => ({
         day, rewards, milestone: MILESTONE.has(day), claimed: day <= position, claimedAt: null,
       })),
-      pendingChoices: [], balances, serverTime: new Date().toISOString(),
+      pendingChoices: [], balances, serverTime: nowIso,
     })
     const FACTIONS = [
       [6, 'mirties-marsas', 'Mirties maršas', 'dark'], [7, 'plesiku-naktis', 'Plėšikų naktis', 'dark'],
@@ -163,45 +156,22 @@ const RPC = {
       [10, 'inkvizicijos-legionas', 'Inkvizicijos legionas', 'light'], [11, 'sviesos-pulkas', 'Šviesos pulkas', 'light'],
       [12, 'mistikos-melodija', 'Mistikos melodija', 'light'], [13, 'rytu-vejas', 'Rytų vėjas', 'light'],
     ].map(([factionId, slug, name, alignment], i) => ({ factionId, slug, name, alignment, collectionProgressPct: 20 + i * 7 }))
-    const SEASON_DEFS = {
-      1: [[{ type: 'silver', amount: 250 }], [{ type: 'essence', amount: 50 }]],
-      2: [[{ type: 'essence', amount: 50 }], [{ type: 'silver', amount: 350 }]],
-      3: [[{ type: 'silver', amount: 350 }], [{ type: 'faction_booster_choice', quantity: 1 }]],
-      4: [[{ type: 'silver', amount: 400 }], [{ type: 'essence', amount: 75 }]],
-      5: [[{ type: 'faction_booster_choice', quantity: 1 }], [{ type: 'silver', amount: 500 }]],
-      6: [[{ type: 'silver', amount: 500 }], [{ type: 'faction_booster_choice', quantity: 1 }]],
-      7: [[{ type: 'card_choice', rarity: 'rare' }], [{ type: 'essence', amount: 125 }]],
-      8: [[{ type: 'essence', amount: 100 }], [{ type: 'faction_booster_choice', quantity: 1 }]],
-      9: [[{ type: 'silver', amount: 650 }], [{ type: 'silver', amount: 750 }]],
-      10: [[{ type: 'faction_booster_choice', quantity: 1 }], [{ type: 'faction_booster_choice', quantity: 2 }]],
-      11: [[{ type: 'silver', amount: 750 }], [{ type: 'essence', amount: 150 }]],
-      12: [[{ type: 'essence', amount: 150 }], []],
-      13: [[{ type: 'silver', amount: 850 }], [{ type: 'faction_booster_choice', quantity: 1 }]],
-      14: [[{ type: 'faction_booster_choice', quantity: 1 }], [{ type: 'silver', amount: 1000 }]],
-      15: [[{ type: 'card_choice', rarity: 'epic' }], [{ type: 'faction_booster_choice', quantity: 2 }]],
-      16: [[{ type: 'silver', amount: 1000 }], [{ type: 'essence', amount: 250 }]],
-      17: [[{ type: 'essence', amount: 200 }], [{ type: 'faction_booster_choice', quantity: 1 }, { type: 'silver', amount: 500 }]],
-      18: [[{ type: 'faction_booster_choice', quantity: 1 }], [{ type: 'silver', amount: 1500 }]],
-      19: [[{ type: 'silver', amount: 1250 }], [{ type: 'faction_booster_choice', quantity: 2 }]],
-      20: [[{ type: 'card_choice', rarity: 'legendary' }], [{ type: 'faction_booster_choice', quantity: 2 }]],
-    }
+    // Sezono pasas v920 – lentelė tiesiai iš migracijos (PASS=1 – pasas nupirktas)
     const seasonState = () => {
-      const xp = 6851
-      const level = Math.floor(xp / 1000)
+      const cfg = JSON.parse(fs.readFileSync(process.env.OLD === '1' ? 'supabase/migrations/20260843_season_path_v2.sql' : 'supabase/migrations/20261222_season_pass_50.sql', 'utf8').match(/\$j\$([\s\S]*?)\$j\$/)[1])
+      const per = cfg.xp_per_level, xp = 17 * per + 540, level = Math.floor(xp / per), hasPass = process.env.PASS === '1'
+      const real = (r) => (!cfg.season_cosmetics) ? r : (r.cosmeticId ? { ...r, cosmeticId: cfg.season_cosmetics[r.cosmeticId.slice(1)] } : r)
       return {
-        season: { id: 's1', title: 'Pirmasis sezonas · Sezono kelias', theme: 'Vasaros', startsAt: iso(Date.now() - 49 * 864e5), endsAt: iso(Date.now() + 41 * 864e5), economyVersion: 2 },
-        xp, level, levels: 20, xpPerLevel: 1000, totalXp: 20000,
-        xpIntoLevel: xp % 1000, xpForNextLevel: 1000, hasPass: true,
-        passPrice: { silver: 8000, rubies: 950 },
-        rows: Object.entries(SEASON_DEFS).map(([lv, [free, pass]]) => {
-          const n = Number(lv); const reached = xp >= n * 1000
-          return {
-            level: n, xpRequired: n * 1000, reached,
-            free: { rewards: free, claimed: reached && n < 6, claimable: reached && n >= 6 },
-            pass: { rewards: pass, claimed: reached && n < 6, claimable: reached && n >= 6, locked: false },
-          }
+        season: { id: 's1', title: 'Žiemos sezonas 2027', titleEn: 'Winter Season 2027', theme: 'Žiemos', startsAt: iso(Date.now() - 20 * 864e5), endsAt: iso(Date.now() + 70 * 864e5), economyVersion: 3 },
+        xp, level, levels: cfg.levels, xpPerLevel: per, totalXp: cfg.total_xp,
+        xpIntoLevel: xp % per, xpForNextLevel: per, hasPass, passPrice: { silver: 0, rubies: 950 }, settled: [],
+        rows: Object.entries(cfg.rewards).map(([lv, r]) => {
+          const n = Number(lv), reached = level >= n, done = n < 16, pass = r.pass.map(real)
+          return { level: n, xpRequired: n * per, reached,
+            free: { rewards: r.free, claimed: reached && done, claimable: reached && !done },
+            pass: { rewards: pass, claimed: hasPass && reached && done && pass.length > 0 && n !== 15, claimable: hasPass && n === 15, locked: !hasPass } }
         }),
-        pendingChoices: [], balances, serverTime: new Date().toISOString(),
+        pendingChoices: [], balances: { ...balances, rubies: Number(process.env.RUBIES ?? 1100) }, serverTime: new Date().toISOString(),
       }
     }
     const QUESTS = [
@@ -209,10 +179,12 @@ const RPC = {
       { id: 2, difficulty: 'medium', templateCode: 'med_win_2', objectiveType: 'win_match', titleKey: 'quests.v2.winMatch.title', descKey: 'quests.v2.winMatch.desc', target: 2, progress: 2, factionId: null, rewards: [{ type: 'silver', amount: 150 }, { type: 'season_xp', amount: 100 }], completed: true, claimed: false, rerollable: false, rerollCostSilver: null },
       { id: 3, difficulty: 'hard', templateCode: 'hard_damage_30', objectiveType: 'deal_damage', titleKey: 'quests.v2.dealDamage.title', descKey: 'quests.v2.dealDamage.desc', target: 30, progress: 30, factionId: null, rewards: [{ type: 'silver', amount: 200 }, { type: 'season_xp', amount: 120 }], completed: true, claimed: false, rerollable: false, rerollCostSilver: null },
     ]
+    // QUESTS_MIX=1 – atsiimta / vykdoma / vykdoma, skrynia dar užantspauduota
+    if (process.env.QUESTS_MIX) { Object.assign(QUESTS[0], { claimed: true }); Object.assign(QUESTS[1], { progress: 1, completed: false, rerollable: true, rerollCostSilver: 0 }); Object.assign(QUESTS[2], { progress: 12, completed: false, rerollable: true, rerollCostSilver: 0 }) }
     const questsState = () => ({
       dateKey: new Date().toISOString().slice(0, 10), resetAt: midnight(),
       quests: QUESTS, allCompleted: QUESTS.every((q) => q.completed),
-      chest: { rewards: [{ type: 'essence', amount: 50 }, { type: 'season_xp', amount: 100 }], claimable: true, claimed: false },
+      chest: { rewards: [{ type: 'essence', amount: 50 }, { type: 'season_xp', amount: 100 }], claimable: QUESTS.every((q) => q.completed), claimed: false },
       reroll: { used: 0, max: 3, freeRemaining: 1, nextCostSilver: 0 },
       dailyMax: { silver: 450, essence: 50, season_xp: 400 },
       pendingChoices: [], balances, serverTime: new Date().toISOString(),
@@ -235,6 +207,29 @@ const RPC = {
       __factions: FACTIONS,
     }
   })(),
+  // Paskyros lygiai ir pasiekimai – iš migracijos ir sugeneruoto registro (LEVEL_XP keičia XP)
+  rvn_get_account_level: () => {
+    const sql = fs.readFileSync(new URL('../supabase/migrations/20261128_account_level_v4.sql', import.meta.url), 'utf8')
+    const cfg = JSON.parse(sql.split('$j$')[1]), need = JSON.parse('[' + sql.match(/array\[([\d,\s]+)\]/)[1] + ']')
+    const xp = Number(process.env.LEVEL_XP ?? 3000), level = need.filter((n) => xp >= n).length, max = level >= 50
+    const pend = [{ id: 'pc1', source: 'account_level', kind: 'faction_booster_choice', type: 'faction_booster_choice', level, options: [] }]
+    return {
+      level, maxLevel: 50, totalXp: xp, xpIntoLevel: xp - need[level - 1], xpForNextLevel: max ? 0 : need[level] - need[level - 1], isMaxLevel: max,
+      track: need.map((n, i) => ({ level: i + 1, xpRequired: n, rewards: cfg.levels[i + 1] ?? [], milestone: cfg.milestoneLevels.includes(i + 1), state: i + 1 === level ? 'pending' : i + 1 < level ? 'claimed' : i === level ? 'next' : 'future' })),
+      pendingChoices: pend, balances: { silver: 2450, rubies: 320, essence: 1840 }, tiers: cfg.tiers,
+      prestige: { ...cfg.prestige, active: max, loops: 0, xpIntoLoop: max ? xp - need[49] : 0 },
+      unlocks: { daily: 2, deckBuilder: 3, pveNormal: 3, friends: 4, ranked: 5, season: 5, pveHard: 5, classic: 6, deckPublish: 7 },
+      xpSources: { firstWinOfDay: 100, lesson: 60 }, matchXp: { bot: { win: 40, loss: 15 }, unranked: { win: 60, loss: 25 }, ranked: { win: 80, loss: 35 } }, firstWinAvailable: true,
+    }
+  },
+  rvn_sync_achievements: () => {
+    const src = fs.readFileSync(new URL('../src/lib/profile/achievements.ts', import.meta.url), 'utf8')
+    const rows = [...src.matchAll(/\{ id: (\d+), code: '(\w+)', category: '(\w+)', nameLt: '([^']*)', requirementLt: '([^']*)', badgeFile: (?:'([^']*)'|null), status: '(\w+)'/g)].map(([, id, code, category, nameLt, requirementLt, badgeFile, status]) => {
+      const n = Number(id), target = Number(requirementLt.match(/\d+/)?.[0] ?? 1), done = n % 3 === 1
+      return { code, sortOrder: n, category, nameLt, requirementLt, badgeFile: badgeFile ?? null, status, target, rewards: n % 5 === 0 ? [{ kind: 'booster', count: 1 }] : [{ kind: 'coins', amount: 150 }, ...(n % 4 === 0 ? [{ kind: 'gems', amount: 10 }] : [])], isSecret: n === 29, progress: done ? target : n % 3 === 2 ? Math.floor(target * 0.6) : 0, completedAt: done ? '2026-12-01T00:00:00Z' : null }
+    })
+    return { achievements: rows, completed: 0, total: rows.length, categories: {}, featured: ['ach_01', 'ach_10'] }
+  },
   rvn_get_daily_tasks: {
     dateKey: '2026-07-23',
     tasks: [
@@ -277,7 +272,7 @@ const RPC = {
     { position: 3, is_bot: true, entity_id: 'b3', name: 'Šešėlis_LT', avatar: null, rank_step: 126, rank_number: 8, medal_tier: 'gold', wins: 50, losses: 14 },
   ],
   rvn_get_ranked_decks: DECKS.map((d) => ({ id: d.id, name: d.name, faction: d.faction.name, factionIcon: null, factionColor: d.faction.color_hex })),
-  rvn_get_cosmetics: { items: AVATARS, owned: [], equippedCardBack: null, equippedBoard: null, equippedAvatar: null },
+  rvn_get_cosmetics: { items: [...AVATARS, ...SEASON_COSMETICS], owned: [], equippedCardBack: null, equippedBoard: null, equippedAvatar: null },
   rvn_get_daily_deal: { cards: [] },
   rvn_maybe_simulate_bot_matches: null,
   rvn_set_active_deck: { ok: true },

@@ -30,6 +30,10 @@
       "desc": "Raises your account level — levels grant rewards.",
       "name": "Experience (XP)"
     },
+    "avatar_frame": {
+      "desc": "A cosmetic frame around your avatar.",
+      "name": "Avatar frame"
+    },
     "badge": {
       "desc": "A badge for your season rank achievement.",
       "name": "Rank Badge"
@@ -41,6 +45,10 @@
     "card_back": {
       "desc": "A cosmetic back for your deck.",
       "name": "Card Back"
+    },
+    "card_finish_kit": {
+      "desc": "Applies a finish to one of your Unique or rarer cards.",
+      "name": "Card finish kit"
     },
     "essence": {
       "desc": "Used to craft and upgrade cards.",
@@ -80,5 +88,12 @@
     "packs_one": "{{count}} booster",
     "packs_other": "{{count}} boosters",
     "pathXp": "{{xp}} path XP"
+  },
+  "finishKit": {
+    "silver": "Silver Finish Kit",
+    "gold": "Gold Finish Kit",
+    "reverse": "Reverse Holo Finish Kit",
+    "holo": "Holo Finish Kit",
+    "prism": "Prism Finish Kit"
   }
 }

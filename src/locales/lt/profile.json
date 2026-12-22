@@ -1,6 +1,5 @@
 {
   "ach": {
-    "artPending": "Ženklo iliustracija dar ruošiama.",
     "autoNote": "Atlygiai už pasiekimus suteikiami automatiškai — atsiimti nereikia.",
     "cat": {
       "all": "Visos",
@@ -9,9 +8,20 @@
       "community": "Bendruomenė",
       "daily": "Dienos aktyvumas",
       "decks": "Kaladės ir frakcijos",
-      "ranked": "Ranked",
+      "ranked": "Reitingas",
       "start": "Pradžia ir profilis",
       "tactics": "Taktika ir mechanikos"
+    },
+    "catShort": {
+      "all": "Visi",
+      "collection": "Kolekcija",
+      "combat": "Kovos",
+      "community": "Bendruomenė",
+      "daily": "Kasdien",
+      "decks": "Kaladės",
+      "ranked": "Reitingas",
+      "start": "Pradžia",
+      "tactics": "Taktika"
     },
     "categoriesTitle": "Kategorijų progresas",
     "completedLabel": "užbaigta",
@@ -32,19 +42,16 @@
     "pinFailed": "Nepavyko išsaugoti prisegtų ženklų.",
     "pinFull": "Galima prisegti daugiausiai 3 pasiekimus.",
     "pinOk": "Ženklas prisegtas prie profilio.",
+    "pinShort": "Prisegti",
     "screenTitle": "Pasiekimai",
     "search": "Ieškoti pasiekimo",
     "searchClear": "Išvalyti paiešką",
     "secret": "Slaptas pasiekimas",
     "secretHint": "Sąlyga atskleidžiama užbaigus.",
-    "showing": "Rodoma {{shown}} iš {{total}}",
-    "state": {
-      "done": "Užbaigta",
-      "locked": "Užrakinta",
-      "progress": "Vyksta"
-    },
+    "showAll": "Rodyti visus",
     "unpin": "Nusegti nuo profilio",
-    "unpinOk": "Ženklas nusegtas."
+    "unpinOk": "Ženklas nusegtas.",
+    "unpinShort": "Nusegti"
   },
   "cosmetics": {
     "deckAvatarSet": "Avataras priskirtas kaladei",
@@ -68,33 +75,22 @@
   },
   "level": {
     "actChoose": "Pasirinkti dabar",
-    "actClaimed": "Atsiimta",
-    "actLocked": "Dar nepasiekta",
-    "autoNote": "Atlygiai skiriami automatiškai pasiekus lygį — atsiimti nereikia. Pasirinkimai laukia tol, kol juos padarysi.",
-    "cellAria": "{{level}} lygis",
-    "choiceNote": "Pasirinkimas laukia tiek, kiek reikia – niekur nedingsta.",
-    "kicker": "Paskyros lygis",
     "leftPlain": "Iki {{level}} lygio liko {{xp}} XP",
     "leftWithMatches": "Iki {{level}} lygio liko {{xp}} XP, maždaug {{matches}} kovų",
     "levelN": "{{level}} lygis",
     "loading": "Kraunamas lygio kelias",
     "maxed": "Aukščiausias lygis pasiektas",
-    "milestone": "Etapas",
     "nextMilestone": "Kitas etapas:",
-    "nextReward": "Kitas atlygis",
-    "noRewards": "Šis lygis atlygio neduoda.",
-    "pathTitle": "Tavo kelias",
+    "nextPage": "Kiti lygiai",
+    "pageRange": "{{from}}–{{to}} lygiai",
     "pendingCta_few": "Pasirinkti {{count}} apdovanojimus",
     "pendingCta_many": "Pasirinkti {{count}} apdovanojimo",
     "pendingCta_one": "Pasirinkti {{count}} apdovanojimą",
     "pendingCta_other": "Pasirinkti {{count}} apdovanojimų",
-    "pickLevel": "Pasirink lygį takelyje, kad pamatytum tikslų apdovanojimą.",
     "play": "Žaisti",
     "prestigeLeft": "Prestižo ratas {{loops}} · iki kito atlygio liko {{xp}} XP",
-    "prestigeTitle": "Prestižo ratas {{loops}}",
-    "rewardsTitle": "Šio lygio apdovanojimai",
-    "rowEarly": "1–25 lygis",
-    "rowLate": "26–50 lygis",
+    "prevPage": "Ankstesni lygiai",
+    "reachTier": "Nauja pakopa",
     "screenTitle": "Paskyros lygis",
     "srcBot": "Kova su DI",
     "srcDoneToday": "šiandien gauta",
@@ -102,7 +98,6 @@
     "srcLesson": "Įveikta pamoka",
     "srcRanked": "Reitingo kova",
     "srcUnranked": "Laisva kova",
-    "srcWaiting": "laukia",
     "start": "Pradžia",
     "state": {
       "claimed": "Atsiimta",
@@ -110,11 +105,6 @@
       "next": "Kitas lygis",
       "pending": "Laukia pasirinkimo"
     },
-    "sumBoosters": "boosterių",
-    "sumEssence": "esencijos",
-    "sumRubies": "rubinų",
-    "sumSilver": "sidabro",
-    "tagChoose": "Pasirink",
     "tier": {
       "elite": "Elitas",
       "highMaster": "Didmeistris",
@@ -128,16 +118,7 @@
       "tactician": "Taktikas",
       "veteran": "Veteranas"
     },
-    "tierOf": "{{n}} pakopa iš {{total}}",
-    "tiersAria": "Pakopos",
-    "totalXp": "Iš viso {{xp}} XP",
-    "trackTitle": "1–50 lygių kelias",
-    "unlocks": "Atrakina:",
-    "upcoming": "Artimiausi etapai",
-    "winLoss": "{{win}} už pergalę · {{loss}} už pralaimėjimą",
     "xpAmount": "+{{xp}} XP",
-    "xpLeftTo": "Iki šio lygio liko {{xp}} XP",
-    "xpRequired": "Reikia {{xp}} XP iš viso",
     "xpTitle": "Kaip gauti XP"
   },
   "name": {
@@ -165,6 +146,7 @@
   "nav": {
     "achievements": "Pasiekimai",
     "aria": "Profilio skiltys",
+    "back": "Atgal į profilį",
     "footnote": "Paskyros lygis, Ranked ir Pasiekimai — trys atskiros sistemos.",
     "kicker": "Žaidėjas",
     "levels": "Paskyros lygiai",

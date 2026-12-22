@@ -30,6 +30,10 @@
       "desc": "Kelia paskyros lygį — lygiai duoda atlygius.",
       "name": "Patirtis (XP)"
     },
+    "avatar_frame": {
+      "desc": "Kosmetinis rėmelis aplink avatarą.",
+      "name": "Avataro rėmelis"
+    },
     "badge": {
       "desc": "Sezono rango pasiekimo ženklas.",
       "name": "Rango ženklelis"
@@ -41,6 +45,10 @@
     "card_back": {
       "desc": "Kosmetinė nugarėlė tavo kaladei.",
       "name": "Kortų nugarėlė"
+    },
+    "card_finish_kit": {
+      "desc": "Uždeda efektą vienai tavo Unikaliai ar retesnei kortai.",
+      "name": "Kortos efekto rinkinys"
     },
     "essence": {
       "desc": "Naudojama kortoms kurti ir tobulinti.",
@@ -82,5 +90,12 @@
     "packs_one": "{{count}} boosteris",
     "packs_other": "{{count}} boosterių",
     "pathXp": "{{xp}} kelio XP"
+  },
+  "finishKit": {
+    "silver": "Sidabrinis rinkinys",
+    "gold": "Auksinis rinkinys",
+    "reverse": "Reverse holo rinkinys",
+    "holo": "Holo rinkinys",
+    "prism": "Prizminis rinkinys"
   }
 }

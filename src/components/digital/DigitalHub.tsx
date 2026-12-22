@@ -20,6 +20,7 @@ import {
 } from '@/lib/progression'
 import { getStarterDecks } from '@/lib/starterDecks'
 import { getNoviceState, type NoviceState } from '@/lib/digital/novice'
+import { celebrateSettled } from './progression/SeasonPathScreen'
 import { getActiveSeason, ensureProfile } from '@/lib/ranked/client'
 import { rankDisplay, seasonTitle } from '@/lib/ranked/rank'
 import { RAVENOF_ASSET, RavenofToast } from './ui/RavenofKit'
@@ -129,6 +130,7 @@ export function DigitalHub({ loggedIn }: { loggedIn: boolean }) {
     // Sezono kelias — v2 (tas pats šaltinis kaip /digital/season, ne senasis v1)
     getSeasonPathV2().then((sp) => {
       if (!sp || isProgressionError(sp)) return
+      celebrateSettled(sp.settled, t)
       setSeason({ cur: sp.level, total: sp.levels, pct: sp.levels ? Math.round((sp.level / sp.levels) * 100) : 0 })
       const cl = sp.rows.filter((r) => r.reached && (r.free.claimable || (sp.hasPass && r.pass.claimable))).length
       setSeasonClaimable(cl)
