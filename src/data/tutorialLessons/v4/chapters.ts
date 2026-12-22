@@ -8,16 +8,18 @@
 //   • Veiksmo žingsnis VISADA turi `objective` – replika po perskaitymo dingsta,
 //     o tikslas lieka viršuje.
 //   • Tik aktyvios kolekcijos kortos (patikrinta gyvoje DB 2026-12-17).
-//   • Be balso: voiceId nenustatomas → direktorius laukia pagal teksto ilgį.
+//   • Balsai – voManifest.ts; eilutė be įrašo laukia pagal teksto ilgį.
 // ════════════════════════════════════════════════════════════════════════════
 
 import type { LessonSeed, Dialogue, LessonStep, HighlightTarget } from '@/lib/tutorial2/lessonTypes'
 import { LINES, tr, type V4LineId } from './lines'
 
-const KORVAS = tr('Senasis Vilgaudas', 'Old Vilgaudas')
+const KORVAS = tr('Senasis Korvas', 'Old Korvas')
+/** Mokytojas = žaidėjo avataras Korvas: tas pats veidas, vardas ir balsas (2026-12-22). */
+const KORVAS_FACE = '/avatars/v2/korvas/face-neutral.webp'
 
-/** Vilgaudo replika. */
-const K = (id: V4LineId): Dialogue => ({ id, speaker: 'guide', name: KORVAS, text: LINES[id].lt })
+/** Korvo replika. */
+const K = (id: V4LineId): Dialogue => ({ id, speaker: 'guide', name: KORVAS, text: LINES[id].lt, portrait: KORVAS_FACE })
 /** Pasakotojo eilutė (skyriaus įžangos komikso metu). */
 const NARR = tr('Naktis prieš Varngradą', 'The Night Road')
 const N = (id: V4LineId): Dialogue => ({ id, speaker: 'narrator', name: NARR, text: LINES[id].lt })
@@ -112,7 +114,7 @@ const chapter0: LessonSeed = {
   seedKey: 'tut-v4-c0', slug: 'v4-prologas-lauzas', sortOrder: -20,
   title: tr('Prologas. Laužas', 'Prologue. The Campfire'),
   subtitle: tr('Auksas, pirmas karys, pirma pergalė', 'Gold, your first fighter, your first victory'),
-  description: tr('Naktį stovyklą užpuola goblinų žvalgai. Vilgaudas moko vadovauti greičiau, nei planavo.', 'Goblin scouts raid the camp at night. Vilgaudas teaches you to command sooner than he planned.'),
+  description: tr('Naktį stovyklą užpuola goblinų žvalgai. Korvas moko vadovauti greičiau, nei planavo.', 'Goblin scouts raid the camp at night. Korvas teaches you to command sooner than he planned.'),
   icon: '🔥', estMinutes: 3, status: 'active',
   reward: { exp: 60, gold: 200, badge: 'tutorial-1' },
   config: {
@@ -262,7 +264,7 @@ const C2_STEPS: LessonStep[] = [
     dialogue: [VAE('c2-e2'), K('c2-04')], ...drag(hand(TORN), anchor('units-ai')),
     allow: [{ kind: 'play-spell', cardName: TORN }], wrongHint: HINT_GLOW,
     complete: { on: 'event', eventType: 'spell', side: 'you', cardName: TORN, afterMs: 2200 } },
-  // Tvarka: Tornadas išvalo lentą (matosi) → Vilgaudas pamini nekromantą → TIK TADA iššoka kortos peržiūra.
+  // Tvarka: Tornadas išvalo lentą (matosi) → Korvas pamini nekromantą → TIK TADA iššoka kortos peržiūra.
   { id: 'c2-bc-intro', dialogue: [K('c2-05')], complete: { on: 'next' } },
   { id: 'c2-bc-card', dialogue: [K('c2-17')], showCard: NECRO, complete: { on: 'next' } },
   { id: 'c2-bc', objective: tr('Iškviesk Kapinių nekromantą', 'Summon the Graveyard Necromancer'),
@@ -408,7 +410,7 @@ const C4_STEPS: LessonStep[] = [
     allow: [{ kind: 'attack-unit', cardName: HOK, targetName: SHIELDED }],
     wrongHint: tr('Tempk Hokieg’ą ant pėstininko.', 'Drag Hokieg’as onto the footman.'),
     complete: { on: 'event', eventType: 'attack', side: 'you', afterMs: 1900 } },
-  // Pirma matosi, kad pėstininkas krito, ir teisėjo replika; lauko korta iššoka tik su Vilgaudo paaiškinimu.
+  // Pirma matosi, kad pėstininkas krito, ir teisėjo replika; lauko korta iššoka tik su Korvo paaiškinimu.
   { id: 'c4-field-foe', dialogue: [MAD('c4-e5')], complete: { on: 'next' } },
   { id: 'c4-field-intro', dialogue: [K('c4-10')], showCard: MINE, complete: { on: 'next' } },
   { id: 'c4-field', objective: tr('Sužaisk lauko kortą', 'Play the field card'),

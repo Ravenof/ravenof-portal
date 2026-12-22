@@ -1,7 +1,7 @@
-// ── Google / Facebook prisijungimas (Supabase OAuth, PKCE) ───────────────────
+// ── Google prisijungimas (Supabase OAuth, PKCE) ───────────────────
 // Trys aplinkos:
 //  • web (Next / Vercel)  – įprastas redirect'as į Google ir atgal į /digital/auth/callback
-//  • Electron (desktop)   – Google/Facebook atsidaro sistemos naršyklėje, Supabase
+//  • Electron (desktop)   – Google atsidaro sistemos naršyklėje, Supabase
 //                           grąžina į `ravenof://auth/callback?code=…`; main procesas
 //                           gauna deep link'ą ir persiunčia į renderer'į (preload tiltas)
 //  • Capacitor (Android)  – tas pats principas per App.openUrl + appUrlOpen listener
@@ -12,7 +12,7 @@
 import { createClient } from '@/lib/supabase/client'
 import { isNativeApp } from '@/lib/digital/native'
 
-export type OAuthProvider = 'google' | 'facebook'
+export type OAuthProvider = 'google'
 export const DEEP_LINK_REDIRECT = 'ravenof://auth/callback'
 const NEXT_KEY = 'rvn.oauth.next'
 
