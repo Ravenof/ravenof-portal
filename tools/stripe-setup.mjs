@@ -10,6 +10,7 @@
 //   stripe-setup.bat status
 // Raktas laikomas tik atmintyje ir Supabase secrets, į repo ar .env nerašomas.
 // Reikia .env.local: NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
+import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import readline from 'node:readline'
@@ -22,6 +23,16 @@ for (const f of ['.env.local', '.env']) {
     if (m && !ENV[m[1]]) ENV[m[1]] = m[2].trim().replace(/^["']|["']$/g, '')
   }
 }
+// Tinklo pertrūkiai: kol dirba Supabase CLI, serveris uždaro nenaudojamą ryšį ir pirma užklausa krenta – kartojam.
+async function net(url, opt) {
+  for (let i = 1; ; i++) {
+    try { return await fetch(url, opt) }
+    catch (e) {
+      if (i >= 6) die(`Nepavyko susisiekti su ${new URL(url).hostname}: ${e?.cause?.code ?? e?.message}. Patikrink internetą ir paleisk dar kartą.`)
+      await new Promise((res) => setTimeout(res, i * 700))
+    }
+  }
+}
 const die = (m) => { console.error('\n[X] ' + m); process.exit(1) }
 const SB = ENV.NEXT_PUBLIC_SUPABASE_URL, SRK = ENV.SUPABASE_SERVICE_ROLE_KEY
 if (!SB || !SRK) die('.env.local trūksta NEXT_PUBLIC_SUPABASE_URL arba SUPABASE_SERVICE_ROLE_KEY')
@@ -31,7 +42,7 @@ const EVENTS = ['checkout.session.completed', 'checkout.session.async_payment_su
 
 // ── Supabase REST (service role) ─────────────────────────────────────────────
 async function db(method, path, body, prefer) {
-  const r = await fetch(`${SB}/rest/v1/${path}`, { method, body: body ? JSON.stringify(body) : undefined,
+  const r = await net(`${SB}/rest/v1/${path}`, { method, body: body ? JSON.stringify(body) : undefined,
     headers: { apikey: SRK, ...(SRK.startsWith('sb_') ? {} : { authorization: `Bearer ${SRK}` }), 'content-type': 'application/json', ...(prefer ? { prefer } : {}) } })
   const t = await r.text()
   if (!r.ok) throw new Error(`DB ${path.split('?')[0]}: ${r.status} ${t.slice(0, 200)}`)
@@ -66,9 +77,9 @@ const PACKS = [
 ]
 
 async function api(method, p, params) {
-  const r = await fetch(`https://api.stripe.com/v1/${p}`, {
+  const r = await net(`https://api.stripe.com/v1/${p}`, {
     method,
-    headers: { authorization: `Bearer ${KEY}`, 'content-type': 'application/x-www-form-urlencoded' },
+    headers: { authorization: `Bearer ${KEY}`, 'content-type': 'application/x-www-form-urlencoded', ...(method === 'POST' ? { 'idempotency-key': randomUUID() } : {}) },
     body: params ? new URLSearchParams(params).toString() : undefined,
   })
   const j = await r.json()
@@ -118,7 +129,7 @@ console.log('\n[3/5] Supabase funkcijos')
 const sb = (args) => spawnSync(`npx --yes supabase@latest ${args}`, { stdio: 'inherit', shell: true }).status === 0
 const loggedIn = spawnSync('npx --yes supabase@latest projects list', { stdio: 'ignore', shell: true }).status === 0
 if (!loggedIn) { console.log('  Reikia vieną kartą prisijungti prie Supabase – atsidarys naršyklė.'); if (!sb('login')) die('Supabase prisijungimas nepavyko.') }
-for (const fn of ['create-checkout', 'stripe-webhook']) if (!sb(`functions deploy ${fn} --no-verify-jwt --use-api --project-ref ${REF}`)) die(`Nepavyko įkelti ${fn}`)
+for (const fn of ['create-checkout', 'stripe-webhook']) if (!sb(`functions deploy ${fn} --no-verify-jwt --use-api --yes --project-ref ${REF}`)) die(`Nepavyko įkelti ${fn}`)
 
 // ── 4. Webhook'as + raktai ───────────────────────────────────────────────────
 console.log('\n[4/5] Webhook\'as ir raktai')
@@ -130,7 +141,7 @@ const TMP = '.env.stripe-setup.local'
 let ok = false
 try {
   writeFileSync(TMP, `STRIPE_SECRET_KEY=${KEY}\nSTRIPE_WEBHOOK_SECRET=${hook.secret}\nSTRIPE_AUTOMATIC_TAX=${taxOk}\n`, { mode: 0o600 })
-  ok = sb(`secrets set --env-file ${TMP} --project-ref ${REF}`)
+  ok = sb(`secrets set --env-file ${TMP} --yes --project-ref ${REF}`)
 } finally { try { unlinkSync(TMP) } catch { /* */ } }
 if (!ok) { await api('DELETE', `webhook_endpoints/${hook.id}`).catch(() => {}); die('Nepavyko įrašyti Supabase secrets.') }
 for (const h of old) await api('DELETE', `webhook_endpoints/${h.id}`)   // seno parašo nebežinom – keičiam nauju
@@ -142,7 +153,7 @@ for (const [pid, id] of Object.entries(priceIds)) {
   if (rows.length !== 1) die(`iap_products nėra ${pid}`)
 }
 await setCfg({ enabled: false, live: LIVE })
-const ping = await fetch(`${SB}/functions/v1/create-checkout`, { method: 'POST', headers: { apikey: ENV.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? ENV.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '' } })
+const ping = await net(`${SB}/functions/v1/create-checkout`, { method: 'POST', headers: { apikey: ENV.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? ENV.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '' } })
 console.log(`  funkcija atsako: ${ping.status === 401 ? 'gerai' : ping.status}`)
 console.log(LIVE
   ? '\nOK. Prijungta LIVE. Nusipirk mažiausią paketą savo paskyra, patikrink, tada: stripe-setup.bat open'
