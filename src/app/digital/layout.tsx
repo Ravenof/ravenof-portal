@@ -8,7 +8,7 @@ import '@/components/digital/ui/ravenof-ui.css'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
-import { Home, LayoutGrid, Layers, ShoppingBag, Menu, Bell, Settings } from 'lucide-react'
+import { Home, LayoutGrid, Layers, ShoppingBag, Menu, Bell, Settings, Bug } from 'lucide-react'
 import { Flames } from '@/components/digital/Flames'
 import { SettingsModal } from '@/components/digital/SettingsModal'
 import { NotificationsModal } from '@/components/digital/NotificationsModal'
@@ -21,7 +21,6 @@ import { GamepadLayer } from '@/components/digital/gamepad/GamepadLayer'
 import { BugReportLayer, requestOpenBugReport } from '@/components/digital/BugReportModal'
 import { NoNativeTooltips } from '@/components/digital/ui/NoNativeTooltips'
 import { installBugConsoleCapture } from '@/lib/digital/bugReport'
-import { isTesterRole } from '@/lib/digital/accountStore'
 import { ShopModal } from '@/components/digital/ShopModal'
 import { startMenuMusic, stopMusic } from '@/lib/game/musicManager'
 import { playUiClick } from '@/lib/ui-sound'
@@ -292,15 +291,13 @@ export default function DigitalLayout({ children }: { children: React.ReactNode 
             ? <button key={it.key} onClick={() => { playUiClick(); setStoreOpen(true) }} className="w-full ravenof-press" data-gp-nav style={style} aria-current={active ? 'page' : undefined}>{inner}</button>
             : <Link key={it.key} href={it.href!} onClick={() => { playUiClick(); setStoreOpen(false); setSettingsOpen(false) }} className="w-full ravenof-press" data-gp-nav style={style} aria-current={active ? 'page' : undefined}>{inner}</Link>
         })}
-        {/* Testeriams/adminams: nuolat matoma „Klaida" ikona (bet kuriame ekrane, vienu paspaudimu) */}
-        {isTesterRole(profile?.role) && (
-          <button onClick={() => { playUiClick(); requestOpenBugReport() }} className="w-full ravenof-press" style={{ borderRight: '2px solid transparent', marginTop: 6 }} aria-label={t('bug.title')}>
-            <span className="flex flex-col items-center justify-center" style={{ gap: deskUi ? 6 : 3, padding: deskUi ? '10px 0' : '6px 0', minHeight: deskUi ? 56 : 40 }}>
-              <span style={{ fontSize: deskUi ? 22 : 16, lineHeight: 1, filter: 'grayscale(.2)' }}>🐞</span>
-              <span style={{ font: `600 ${deskUi ? 12 : 8.5}px var(--ravenof-font-display)`, letterSpacing: '.4px', color: '#7bd389' }}>{t('bug.navLabel')}</span>
-            </span>
-          </button>
-        )}
+        {/* Klaidos pranešimas – VISIEMS (923): uždaros beta žaidėjai naršyklėje turi raktą, bet ne testerio rolę */}
+        <button onClick={() => { playUiClick(); requestOpenBugReport() }} className="w-full ravenof-press" style={{ borderRight: '2px solid transparent', marginTop: 6 }} aria-label={t('bug.title')}>
+          <span className="flex flex-col items-center justify-center" style={{ gap: deskUi ? 6 : 3, padding: deskUi ? '10px 0' : '6px 0', minHeight: deskUi ? 56 : 40, color: '#a79a86' }}>
+            <Bug size={deskUi ? 24 : 17} strokeWidth={1.6} aria-hidden />
+            <span style={{ font: `600 ${deskUi ? 12 : 8.5}px var(--ravenof-font-display)`, letterSpacing: '.4px' }}>{t('bug.navLabel')}</span>
+          </span>
+        </button>
       </nav>}
 
       {/* ── Turinio stulpelis: header + main ── */}

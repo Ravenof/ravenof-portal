@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="lt">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Ravenof</title>
+<style>
+@font-face{font-family:C;src:url(/ravenof-ui/fonts/cinzel-latin-wght-normal.woff2)}
+@font-face{font-family:C;src:url(/ravenof-ui/fonts/cinzel-latin-ext-wght-normal.woff2);unicode-range:U+0100-02AF,U+1E00-1EFF}
+body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;padding:24px;box-sizing:border-box;text-align:center;background:#0b0911;color:#efe6d2;font:18px/1.5 system-ui,sans-serif}
+h1{margin:0 0 12px;font:700 clamp(26px,5vw,38px)/1.2 C,Georgia,serif;color:#e6bd5c}
+p{margin:0;max-width:36ch;color:#c5baa6}
+</style>
+</head>
+<body><h1></h1><p></p>
+<script>
+var q=new URLSearchParams(location.search),lt=q.get('l')!=='en',ok=q.get('s')!=='cancel'
+document.documentElement.lang=lt?'lt':'en'
+document.querySelector('h1').textContent=ok?(lt?'Ačiū, apmokėta':'Thank you, payment received'):(lt?'Mokėjimas atšauktas':'Payment cancelled')
+document.querySelector('p').textContent=ok?(lt?'Grįžk į žaidimą, rubinai atsiras per kelias sekundes. Šį langą gali uždaryti.':'Go back to the game, your rubies will appear in a few seconds. You can close this window.'):(lt?'Pinigai nenuskaičiuoti. Gali uždaryti šį langą ir grįžti į žaidimą.':'You were not charged. You can close this window and go back to the game.')
+</script>
+</body>
+</html>

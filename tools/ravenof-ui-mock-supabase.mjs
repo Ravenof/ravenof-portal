@@ -363,6 +363,10 @@ http.createServer((req, res) => {
     return send(CAMPAIGNS)
   }
   if (p.startsWith('/rest/v1/avatar_vo_overrides')) return send(['victory', 'bigHit', 'emoteThreat', 'defeat'].flatMap((ev, i) => [1, 2].map((n) => ({ id: i * 10 + n, avatar_id: 'av_varnu_pranase', lang: 'lt', event: ev, variant: n, disabled: false, file_url: null, approved: true }))))
+  if (p.startsWith('/rest/v1/economy_config')) return send(url.search.includes('web_pay') ? { value: { enabled: true, live: true } } : [])
+  if (p.startsWith('/rest/v1/iap_products')) return send([[100, 0, 0.99], [200, 0, 1.99], [500, 25, 4.99], [1000, 100, 9.99], [2000, 300, 19.99], [5000, 1000, 49.99], [10000, 2500, 99.99]].map(([b, x, e]) => ({ product_id: 'ravenof.rubies.' + b, base_amount: b, bonus_amount: x, price_eur: e, payload: [{ type: 'currency', currency: 'rubies', amount: b + x }], image_url: null, active: true })))
+  if (p.startsWith('/functions/v1/create-checkout')) { globalThis.__paidAt = Date.now() + 5000; return send({ url: 'https://checkout.stripe.com/x', id: 'cs_1' }) }
+  if (p.startsWith('/rest/v1/purchases')) return send(Date.now() > (globalThis.__paidAt ?? Infinity) ? { status: 'granted', payload: [{ type: 'currency', currency: 'rubies', amount: 525 }] } : null)
   if (p.startsWith('/rest/v1/pvp_matches')) return send([])
   if (p.startsWith('/rest/v1/ranked_matches')) return send(Array.from({ length: 12 }, (_, i) => { const w = i % 3 !== 1, a = 58 - i; return { id: 'g' + i, result: w ? 'win' : 'loss', opponent_name: ['ShadowRook', 'Mantas K.', 'TopdeckTomas', 'Gabija'][i % 4], rank_step_before: w ? a - (i % 4 === 0 ? 2 : 1) : a + (i % 2), rank_step_after: a, gold_gained: i % 3 === 0 ? 100 : 0, exp_gained: w ? 80 : 35, created_at: new Date(Date.now() - i * 9e6).toISOString() } }))
   if (p.startsWith('/rest/v1/ranked_season_history')) return send([{ season_id: 's0', final_rank_step: 40, best_rank_step: 47, leaderboard_position: 9, wins: 52, losses: 31, win_rate: 0.63, kd_ratio: 1.4, rewards_earned: [], created_at: '', ranked_seasons: { name: 'Pirmasis sezonas' } }])

@@ -2,8 +2,13 @@
 // window.ravenofDesktop.{platform, steamPlayer(), unlockAchievement(slug)}.
 // Klientas (src/lib/digital/native.ts) gali tikrinti `window.ravenofDesktop` – kaip isNativeApp().
 const { contextBridge, ipcRenderer } = require('electron')
+// Steam build'as (build-steam.bat įdeda resources/steam-build arba žaidimą paleido Steam) – mokėjimai tik per Steam Wallet.
+const fs = require('node:fs')
+const path = require('node:path')
+const fromSteam = !!process.env.SteamAppId || fs.existsSync(path.join(process.resourcesPath || '', 'steam-build'))
 contextBridge.exposeInMainWorld('ravenofDesktop', {
   platform: process.platform,
+  store: fromSteam ? 'steam' : 'direct',
   steamPlayer: () => ipcRenderer.invoke('steam:player'),
   unlockAchievement: (slug) => ipcRenderer.invoke('steam:unlock', slug),
   // Prisijungimas per Steam: { ticket (hex), steamId, persona } arba null

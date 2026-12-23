@@ -115,15 +115,20 @@ export function useAvatarVoicePreview(id: string | null, onState: (s: AvatarPrev
     const [face, fx] = MOOD[ev]!
     n.current += 1
     out.current({ face, line, n: n.current, fx })
-    window.clearTimeout(timer.current)
-    const calm = () => { out.current({ face: 'neutral', line, n: n.current, fx: null }) }
+    // Veidas grįžta į ramų, kai frazė ištarta. „ended“ vienas nepatikimas: dalies įrašų gale yra ~1 s tylos,
+    // o kartais jis neateina visai – todėl laikmatis pagal frazės ilgį, patikslinamas pagal tikrą įrašo trukmę.
+    const started = Date.now()
+    const calm = () => { window.clearTimeout(timer.current); out.current({ face: 'neutral', line, n: n.current, fx: null }) }
+    const calmAt = (ms: number) => { window.clearTimeout(timer.current); timer.current = window.setTimeout(calm, Math.max(0, started + ms - Date.now())) }
+    const spoken = line ? 900 + line.length * 75 : 2500
+    calmAt(spoken)
     audio.current?.pause()
     const a = new Audio(clip.url)
     a.volume = Math.max(0.2, Math.min(1, getSfxVolume()))
     audio.current = a
-    a.onended = () => { if (audio.current === a) { window.clearTimeout(timer.current); timer.current = window.setTimeout(calm, 500) } }
-    timer.current = window.setTimeout(calm, 12000)
-    void a.play().catch(() => { window.clearTimeout(timer.current); timer.current = window.setTimeout(calm, 2500) })
+    a.onloadedmetadata = () => { if (audio.current === a && Number.isFinite(a.duration)) calmAt(Date.now() - started + Math.min(a.duration * 1000 + 200, spoken)) }
+    a.onended = () => { if (audio.current === a) calm() }
+    void a.play().catch(() => {})
   }, [id, clips])
 
   return { ready: clips.length > 0, mute: loaded && clips.length === 0, speak }
@@ -136,7 +141,7 @@ export function AvatarPackControls({ state, ready, mute, onSpeak, desktop: D }: 
       <div aria-live="polite" style={{ minHeight: D ? 116 : 68, display: 'flex', alignItems: 'center' }}>
         {state.line
           ? <p style={{ margin: 0, font: `600 ${D ? 23 : 15}px/1.35 var(--ravenof-font-display)`, color: 'var(--ravenof-text-primary)', textWrap: 'balance' }}>„{state.line}“</p>
-          : <p style={{ margin: 0, font: `400 ${D ? 17 : 12.5}px/1.5 var(--ravenof-font-body)`, color: 'var(--ravenof-text-secondary)', maxWidth: '44ch' }}>{t('shop.avatarPack.about')}</p>}
+          : <p style={{ margin: 0, font: `400 ${D ? 17 : 12.5}px/1.5 var(--ravenof-font-body)`, color: 'var(--ravenof-text-secondary)', maxWidth: '44ch' }}>{t(mute ? 'shop.avatarPack.aboutMute' : 'shop.avatarPack.about')}</p>}
       </div>
       {!mute && <button type="button" onClick={onSpeak} disabled={!ready} data-testid="avatar-speak" className="ravenof-press flex items-center justify-center"
         style={{ gap: 10, alignSelf: 'flex-start', minHeight: D ? 48 : 40, padding: D ? '0 24px' : '0 16px', background: 'rgba(212,163,59,.1)', border: '1px solid var(--ravenof-border-gold)', borderRadius: 0,

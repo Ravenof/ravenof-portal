@@ -19,6 +19,8 @@ echo [steam] App ID %STEAM_APP_ID%, versija %APPVER%
 cd apps\desktop
 call npm run build:app || goto :fail
 call npx electron-builder --win dir || goto :fail
+rem Zyme klientui (preload.js): Steam versija - tik Steam Wallet, be Stripe
+echo steam> "release\win-unpacked\resources\steam-build" || goto :fail
 cd /d "%~dp0"
 
 if "%1"=="--no-upload" ( echo [steam] Surinkta: apps\desktop\release\win-unpacked & goto :end )

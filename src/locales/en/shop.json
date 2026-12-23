@@ -61,10 +61,10 @@
     "pending": "Payment is still pending – rubies will be credited once it goes through.",
     "failed": "Purchase failed. You were not charged or will be refunded – please try again.",
     "unavailable": "Purchases are available only in the Android app (Google Play).",
-    "webSoon": "Buying rubies in the browser is coming soon. For now, rubies can be bought in the Android app (Google Play).",
+    "webSoon": "Buying rubies here is coming soon. For now, rubies can be bought in the Android app (Google Play).",
     "webSecure": "Secure payment via Stripe (card, Apple Pay, Google Pay). Final price, VAT included.",
     "webAccountTitle": "Account required",
-    "webAccountBody": "You need an account to buy – so your rubies are not lost if the browser clears its data. Link an email – your progress stays the same.",
+    "webAccountBody": "You need an account to buy, so your rubies are not lost if you switch devices or clear your data. Link an email – your progress stays the same.",
     "webConfirmTitle": "Buy {{count}} rubies",
     "webConfirmBody": "Price: {{price}} (VAT included). You will be taken to a secure Stripe payment page and return to the game afterwards.",
     "webWaiver": "I agree that the rubies are delivered immediately and I acknowledge that I thereby lose my 14-day right of withdrawal.",
@@ -72,10 +72,14 @@
     "webWaiting": "Payment received – crediting your rubies…",
     "webCredited": "+{{count}} rubies added!",
     "webDelayed": "Payment received, but the rubies are not credited yet. They will appear within a few minutes – if not, contact info@ravenof.lt.",
+    "desktopConfirmBody": "Price: {{price}} (VAT included). A secure Stripe payment page will open in your browser. The game stays open.",
+    "desktopWaitTitle": "Waiting for payment",
+    "desktopWaitBody": "Pay on the page that opened in your browser, then come back here. The rubies will appear on their own. If you close this window, paid rubies are still credited.",
     "webCancelled": "Payment cancelled – you were not charged."
   },
   "avatarPack": {
     "about": "Speaks with their own voice in battle, and their face changes with every turn of the fight.",
+    "aboutMute": "The face changes with every turn of the fight.",
     "speak": "Hear a line"
   },
   "sections": {

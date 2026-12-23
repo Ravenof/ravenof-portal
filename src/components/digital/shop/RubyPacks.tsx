@@ -2,21 +2,21 @@
 
 // ══════════════════════════════════════════════════════════════════════════════
 // Parduotuvė → RUBINAI: 7 paketai už tikrus pinigus.
-//   Android – Google Play Billing; naršyklė (play.ravenof.lt) – Stripe Checkout (webPay.ts);
+//   Android – Google Play Billing; naršyklė ir tiesioginis EXE – Stripe Checkout (webPay.ts);
 //   Steam – (vėliau) Steam Wallet. Kainos visur tos pačios (price_eur, su PVM).
 // Paketai iš iap_products (base_amount + bonus_amount, price_eur atsarginė kaina);
 // tikra lokalizuota kaina – iš Google Play (getStorePrices). Rubinus suteikia TIK
 // serveris (verify-receipt), klientas niekada pats nepriskaičiuoja.
 // Paveikslėliai: image_url arba /ravenof-ui/shop/rubies/rubies-<base>.webp
 // ══════════════════════════════════════════════════════════════════════════════
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useT } from '@/lib/i18n/react'
 import { formatNumber } from '@/lib/i18n/core'
 import { playUiClick, playSuccess, playError } from '@/lib/ui-sound'
 import { listRubyPacks, getStorePrices, buyProduct, recoverGooglePurchases, billingAvailable, type IapPack } from '@/lib/digital/iap'
 import { useAccount } from '@/lib/digital/accountStore'
-import { webPayAvailable, startWebCheckout } from '@/lib/digital/webPay'
-import { isWebClient } from '@/lib/digital/platform'
+import { webPayAvailable, webPayOpen, stripeClient, startWebCheckout, waitForWebPurchase } from '@/lib/digital/webPay'
+import { isDirectDesktop } from '@/lib/digital/platform'
 import { createClient } from '@/lib/supabase/client'
 import { GuestUpgradeCard } from '@/components/digital/GuestUpgradeCard'
 
@@ -65,7 +65,13 @@ export function RubyPacks({ desktop: D, onToast, onPurchased }: { desktop: boole
   const [prices, setPrices] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState<string | null>(null)
   const role = useAccount((s) => s.profile?.role ?? null)
-  const web = webPayAvailable(role)
+  const [payOpen, setPayOpen] = useState(false)
+  const web = webPayAvailable(role, payOpen)
+  // PC programa: apmokama sistemos naršyklėje, čia laukiam įskaitymo
+  const [waiting, setWaiting] = useState(false)
+  const waitCtl = useRef<AbortController | null>(null)
+  useEffect(() => () => waitCtl.current?.abort(), [])
+  useEffect(() => { if (stripeClient()) webPayOpen().then(setPayOpen).catch(() => {}) }, [])
   const canBuy = billingAvailable() || web
   const [isGuest, setIsGuest] = useState(false)
   const [confirm, setConfirm] = useState<IapPack | null>(null)
@@ -96,7 +102,7 @@ export function RubyPacks({ desktop: D, onToast, onPurchased }: { desktop: boole
   const buy = async (p: IapPack) => {
     if (busy) return
     playUiClick()
-    if (!canBuy) { onToast(t(isWebClient() ? 'shop.rubies.webSoon' : 'shop.rubies.unavailable')); return }
+    if (!canBuy) { onToast(t(stripeClient() ? 'shop.rubies.webSoon' : 'shop.rubies.unavailable')); return }
     if (web) {
       // Naršyklė: pirkti gali tik žaidėjas su paskyra (svečio progresas naršyklėje gali dingti)
       if (isGuest) { setNeedAccount(true); return }
@@ -116,8 +122,17 @@ export function RubyPacks({ desktop: D, onToast, onPurchased }: { desktop: boole
     playUiClick()
     setBusy(confirm.product_id)
     const r = await startWebCheckout(confirm.product_id, true)
-    if (r.ok) return // nukreipiama į Stripe
+    if (r.ok && !r.wait) return // nukreipiama į Stripe
     setBusy(null)
+    if (r.ok) {
+      setConfirm(null); setWaiting(true)
+      const ctl = new AbortController(); waitCtl.current = ctl
+      const n = await waitForWebPurchase(r.wait!, 30 * 60_000, ctl.signal)   // tiek galioja mokėjimo puslapis
+      if (ctl.signal.aborted) return
+      setWaiting(false)
+      if (n !== null) { playSuccess(); onToast(t('shop.rubies.webCredited', { count: formatNumber(n) })); refreshWallet() }
+      return
+    }
     if (r.reason === 'guest') { setConfirm(null); setNeedAccount(true); return }
     playError(); onToast(t('shop.rubies.failed'))
   }
@@ -130,7 +145,7 @@ export function RubyPacks({ desktop: D, onToast, onPurchased }: { desktop: boole
   return (
     <div className="flex flex-col" style={{ gap: D ? 14 : 8 }}>
       <style>{CSS}</style>
-      {!canBuy && <p style={{ margin: 0, font: `500 ${D ? 13 : 10.5}px var(--ravenof-font-body)`, color: 'var(--ravenof-text-secondary)' }}>{t(isWebClient() ? 'shop.rubies.webSoon' : 'shop.rubies.androidOnly')}</p>}
+      {!canBuy && <p style={{ margin: 0, font: `500 ${D ? 13 : 10.5}px var(--ravenof-font-body)`, color: 'var(--ravenof-text-secondary)' }}>{t(stripeClient() ? 'shop.rubies.webSoon' : 'shop.rubies.androidOnly')}</p>}
       {web && <p style={{ margin: 0, font: `500 ${D ? 13 : 10.5}px var(--ravenof-font-body)`, color: 'var(--ravenof-text-secondary)' }}>{t('shop.rubies.webSecure')}</p>}
       {needAccount && (
         <div className="rvn-rp-dlg" onClick={(e) => { if (e.target === e.currentTarget) setNeedAccount(false) }}>
@@ -142,11 +157,21 @@ export function RubyPacks({ desktop: D, onToast, onPurchased }: { desktop: boole
           </div>
         </div>
       )}
+      {waiting && (
+        <div className="rvn-rp-dlg">
+          <div role="dialog" aria-modal="true" aria-live="polite">
+            <h3>{t('shop.rubies.desktopWaitTitle')}</h3>
+            <p>{t('shop.rubies.desktopWaitBody')}</p>
+            <div className="flex justify-center" style={{ padding: 12 }}><span className="ravenof-spinner" style={{ width: 36, height: 36 }} /></div>
+            <div className="row"><button type="button" className="ghost" onClick={() => { waitCtl.current?.abort(); setWaiting(false); refreshWallet() }}>{t('common.close')}</button></div>
+          </div>
+        </div>
+      )}
       {confirm && (
         <div className="rvn-rp-dlg" onClick={(e) => { if (e.target === e.currentTarget && !busy) setConfirm(null) }}>
           <div role="dialog" aria-modal="true">
             <h3>{t('shop.rubies.webConfirmTitle', { count: formatNumber(totalOf(confirm)) })}</h3>
-            <p>{t('shop.rubies.webConfirmBody', { price: fmtPrice(confirm) })}</p>
+            <p>{t(isDirectDesktop() ? 'shop.rubies.desktopConfirmBody' : 'shop.rubies.webConfirmBody', { price: fmtPrice(confirm) })}</p>
             <label><input type="checkbox" checked={waiver} onChange={(e) => setWaiver(e.target.checked)} /><span>{t('shop.rubies.webWaiver')}</span></label>
             <div className="row">
               <button type="button" className="ghost" disabled={!!busy} onClick={() => setConfirm(null)}>{t('common.cancel')}</button>

@@ -83,3 +83,4 @@ apps/digital/dist-web/
 tools/.web-deploys.json
 tools/.r2-cache.json
 tools/stripe-prices.sql
+.env.stripe-setup.local

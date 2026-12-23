@@ -38,12 +38,17 @@ type Session = {
   total_details?: { amount_tax?: number } | null
 }
 
-async function grant(s: Session): Promise<Response> {
+async function grant(s: Session, live: boolean): Promise<Response> {
   if (s.payment_status !== 'paid') return new Response('not paid yet', { status: 200 })
   const userId = s.client_reference_id || s.metadata?.user_id
   const productId = s.metadata?.product_id
   if (!userId || !productId) { console.error('session without user/product', s.id); return new Response('missing metadata', { status: 200 }) }
+  if (!live) {   // test mode – tikri rubinai tik testuotojams
+    const { data: me } = await admin.from('profiles').select('role').eq('id', userId).maybeSingle()
+    if (me?.role !== 'admin' && me?.role !== 'tester') return new Response('test payment ignored', { status: 200 })
+  }
   const raw = {
+    livemode: live, client: s.metadata?.client ?? 'web',
     session: s.id, payment_intent: s.payment_intent ?? null, amount_total: s.amount_total, currency: s.currency,
     amount_tax: s.total_details?.amount_tax ?? null, country: s.customer_details?.country ?? null,
     waiver_accepted_at: s.metadata?.waiver_accepted_at ?? null,
@@ -69,13 +74,15 @@ Deno.serve(async (req) => {
   if (!secret) return new Response('webhook secret missing', { status: 500 })
   const raw = await req.text()
   if (!(await verify(raw, req.headers.get('stripe-signature'), secret))) return new Response('bad signature', { status: 400 })
-  const evt = JSON.parse(raw) as { type: string; data: { object: Record<string, unknown> } }
+  const evt = JSON.parse(raw) as { type: string; livemode?: boolean; data: { object: Record<string, unknown> } }
   const obj = evt.data.object
   switch (evt.type) {
     case 'checkout.session.completed':
     case 'checkout.session.async_payment_succeeded':
-      return grant(obj as unknown as Session)
+      return grant(obj as unknown as Session, evt.livemode === true)
     case 'charge.refunded':
+      // dalinis grąžinimas (refunded = false) rubinų neatima – sprendžia adminas
+      if (obj.refunded !== true) { console.warn('partial refund', obj.payment_intent); return new Response('partial refund', { status: 200 }) }
       return revoke(obj.payment_intent as string | null, 'refund')
     case 'charge.dispute.created':
       return revoke(obj.payment_intent as string | null, 'dispute')

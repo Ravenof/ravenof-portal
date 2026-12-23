@@ -1,6 +1,6 @@
 // ── Kliento platforma: kur sukasi žaidimas ───────────────────────────────────
 // 'android' | 'ios'  – Capacitor shell'as (Google Play / App Store)
-// 'steam'            – Electron (PC, Steam)
+// 'steam'            – Electron (PC programa: tiesioginis EXE arba Steam, žr. isDirectDesktop)
 // 'web'              – paprasta naršyklė (play.ravenof.lt, beta.play.ravenof.lt, Next /digital)
 // Nuo platformos priklauso parduotuvė (Play Billing / Steam Wallet / Stripe),
 // pilno ekrano elgsena ir diegimo gidas. Vienintelis šaltinis – ši funkcija.
@@ -19,6 +19,14 @@ export function getPlatform(): ClientPlatform {
     return 'android'
   }
   return 'web'
+}
+
+/** PC programa iš mūsų installerio (NE iš Steam). Steam build'ą pažymi preload.js (`store: 'steam'`, build-steam.bat);
+ *  seni EXE be šio lauko – visi tiesioginiai. Steam versijoje moka tik Steam Wallet. */
+export function isDirectDesktop(): boolean {
+  if (typeof window === 'undefined') return false
+  const d = (window as any).ravenofDesktop
+  return !!d && d.store !== 'steam'
 }
 
 /** Paprasta naršyklė (ne Capacitor, ne Electron). */

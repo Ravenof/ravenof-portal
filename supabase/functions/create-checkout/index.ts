@@ -1,6 +1,7 @@
 // ── create-checkout (Supabase Edge Function, Deno) ───────────────────────────
 // POST { productId, origin, lang, waiver } su vartotojo JWT → { url } (Stripe Checkout).
-// Tik web klientui (play.ravenof.lt). Svečias (anoniminė paskyra) pirkti negali → { error: 'guest' }.
+// Web klientui (play.ravenof.lt) ir PC programai (origin 'desktop' → po apmokėjimo rodomas /pay.html).
+// TEST raktas (sk_test_/rk_test_) → pirkti gali tik admin / tester: bandomoji kortelė duoda tikrus rubinus. Svečias (anoniminė paskyra) pirkti negali → { error: 'guest' }.
 // Rubinus suteikia NE ši funkcija, o stripe-webhook (po apmokėjimo).
 // ENV (Supabase secrets):
 //   STRIPE_SECRET_KEY            sk_test_… / sk_live_…
@@ -44,6 +45,12 @@ Deno.serve(async (req) => {
   const key = Deno.env.get('STRIPE_SECRET_KEY')
   if (!key) return json({ error: 'stripe not configured' }, 500)
 
+  if (!/^(sk|rk)_live_/.test(key)) {
+    const { data: me } = await admin.from('profiles').select('role').eq('id', user.id).maybeSingle()
+    if (me?.role !== 'admin' && me?.role !== 'tester') return json({ error: 'not available yet' }, 403)
+  }
+
+  const desktop = body.origin === 'desktop'
   const origin = allowedOrigins().includes(body.origin ?? '') ? body.origin! : 'https://play.ravenof.lt'
   const lang = body.lang === 'lt' ? 'lt' : 'en'
   const acceptedAt = new Date().toISOString()
@@ -52,8 +59,10 @@ Deno.serve(async (req) => {
   f.set('mode', 'payment')
   f.set('line_items[0][price]', prod.stripe_price_id)
   f.set('line_items[0][quantity]', '1')
-  f.set('success_url', `${origin}/digital?rvn_checkout=ok&session_id={CHECKOUT_SESSION_ID}`)
-  f.set('cancel_url', `${origin}/digital?rvn_checkout=cancel`)
+  f.set('success_url', desktop ? `${origin}/pay.html?s=ok&l=${lang}` : `${origin}/digital?rvn_checkout=ok&session_id={CHECKOUT_SESSION_ID}`)
+  f.set('cancel_url', desktop ? `${origin}/pay.html?s=cancel&l=${lang}` : `${origin}/digital?rvn_checkout=cancel`)
+  f.set('expires_at', String(Math.floor(Date.now() / 1000) + 31 * 60))   // Stripe minimumas – 30 min
+  f.set('metadata[client]', desktop ? 'desktop' : 'web')
   f.set('client_reference_id', user.id)
   if (user.email) f.set('customer_email', user.email)
   f.set('locale', lang)
