@@ -120,6 +120,7 @@ const SHOP_ITEMS = [
   { id: 1, slug: 'mistikos-pakuote', itemType: 'pack', name: 'Mistikos pakuotė', description: '5 kortos · bent 1 magiška', rarity: null, payload: [{ item_id: 'pack-1', type: 'pack', qty: 1 }], sortOrder: 1, prices: { silver: 500, rubies: null, real_money: null } },
   { id: 2, slug: 'mirties-pakuote', itemType: 'pack', name: 'Mirties pakuotė', description: '5 kortos · bent 1 magiška', rarity: null, payload: [{ item_id: 'pack-2', type: 'pack', qty: 1 }], sortOrder: 2, prices: { silver: 500, rubies: null, real_money: null } },
   { id: 3, slug: 'didzioji-pakuote', itemType: 'pack', name: 'Didžioji pakuotė', description: '5 kortos · bent 1 epiška+', rarity: null, payload: [{ item_id: 'pack-3', type: 'pack', qty: 1 }], sortOrder: 3, prices: { silver: null, rubies: 300, real_money: null } },
+  { id: 9, slug: 'varnu-pranase', itemType: 'player_avatar', name: 'Varnų pranašė', description: 'Akla Varnagrado pranašė: mato tai, ko kiti nemato.', rarity: null, payload: [{ item_id: 'av_varnu_pranase', type: 'cosmetic', qty: 1 }], sortOrder: 4, prices: { silver: null, rubies: 500, real_money: null } },
 ]
 const CARD_PACKS = [
   { id: 'pack-1', name: 'Mistikos pakuotė', description: null, price_gold: 500, sort_order: 1, image_url: '/cards/mistikos-melodija/Mistikos_Melodija_159.webp' },
@@ -263,8 +264,9 @@ const RPC = {
     }
   },
   rvn_leaderboard_v2: (params) => {
+    const BOTS = { ShadowRook: 'shadowrook', TopdeckTomas: 'topdecktomas', SilverTilt: 'silvertilt', PactEnjoyer: 'pactenjoyer', LaggyWizard: 'laggywizard', DeckGoblin: 'deckgoblin', HealMePls: 'healmepls' }
     const names = ['JuodasisKranklys', 'RaganaVirš', 'Šešėlis_LT', 'ShadowRook', 'Mantas K.', 'TopdeckTomas', 'Gabija', 'SilverTilt', 'PactEnjoyer', 'Rokas_88', 'LaggyWizard', 'Eglė', 'DeckGoblin', 'VėjoBrolis', 'HealMePls', 'Justas', 'AFK_Baron', 'Ieva', 'CritKestas', 'Paulius']
-    const rows = names.map((name, i) => ({ position: i + 1, id: 'p' + i, name, avatar: i % 4 === 3 ? '🪦' : null, rankStep: Math.max(3, 141 - i * 6 - (i > 5 ? 8 : 0)), wins: 80 - i * 3, losses: 20 + i, isMe: i === 13 }))
+    const rows = names.map((name, i) => ({ position: i + 1, id: BOTS[name] ?? 'p' + i, name, avatar: BOTS[name] ? '/cards/mistikos-melodija/Mistikos_Melodija_154.webp' : null, rankStep: Math.max(3, 141 - i * 6 - (i > 5 ? 8 : 0)), wins: 80 - i * 3, losses: 20 + i, isMe: i === 13 }))
     const r = params?.p_scope === 'friends' ? rows.filter((_, i) => [4, 6, 13].includes(i)).map((x, i) => ({ ...x, position: i + 1 })) : rows
     return { total: r.length, myPosition: r.find((x) => x.isMe).position, rows: r }
   },
@@ -360,6 +362,7 @@ http.createServer((req, res) => {
     }
     return send(CAMPAIGNS)
   }
+  if (p.startsWith('/rest/v1/avatar_vo_overrides')) return send(['victory', 'bigHit', 'emoteThreat', 'defeat'].flatMap((ev, i) => [1, 2].map((n) => ({ id: i * 10 + n, avatar_id: 'av_varnu_pranase', lang: 'lt', event: ev, variant: n, disabled: false, file_url: null, approved: true }))))
   if (p.startsWith('/rest/v1/pvp_matches')) return send([])
   if (p.startsWith('/rest/v1/ranked_matches')) return send(Array.from({ length: 12 }, (_, i) => { const w = i % 3 !== 1, a = 58 - i; return { id: 'g' + i, result: w ? 'win' : 'loss', opponent_name: ['ShadowRook', 'Mantas K.', 'TopdeckTomas', 'Gabija'][i % 4], rank_step_before: w ? a - (i % 4 === 0 ? 2 : 1) : a + (i % 2), rank_step_after: a, gold_gained: i % 3 === 0 ? 100 : 0, exp_gained: w ? 80 : 35, created_at: new Date(Date.now() - i * 9e6).toISOString() } }))
   if (p.startsWith('/rest/v1/ranked_season_history')) return send([{ season_id: 's0', final_rank_step: 40, best_rank_step: 47, leaderboard_position: 9, wins: 52, losses: 31, win_rate: 0.63, kd_ratio: 1.4, rewards_earned: [], created_at: '', ranked_seasons: { name: 'Pirmasis sezonas' } }])

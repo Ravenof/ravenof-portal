@@ -75,36 +75,8 @@
     "webCancelled": "Payment cancelled – you were not charged."
   },
   "avatarPack": {
-    "faces": "{{count}} facial expressions",
-    "emotes": "{{count}} emotes",
-    "voiceLines": "{{count}} voice lines",
-    "fx": "Signature effects",
-    "talkTitle": "Try it",
-    "talk": "Talk",
-    "reactionsTitle": "Battle reactions",
-    "emotesTitle": "Emote wheel",
-    "facesTitle": "Facial expressions",
-    "ev": {
-      "fightStart": "Battle start",
-      "attack": "Attacks",
-      "spellCast": "Casts a spell",
-      "hit": "Takes damage",
-      "bigHit": "Big hit",
-      "lowHp": "Low health",
-      "kill": "Destroys a unit",
-      "victory": "Victory",
-      "defeat": "Defeat",
-      "timer": "Turn timer"
-    },
-    "face": {
-      "neutral": "Calm",
-      "happy": "Happy",
-      "smug": "Smug",
-      "angry": "Angry",
-      "shock": "Shocked",
-      "sad": "Sad",
-      "wounded": "Wounded"
-    }
+    "about": "Speaks with their own voice in battle, and their face changes with every turn of the fight.",
+    "speak": "Hear a line"
   },
   "sections": {
     "frames": "Avatar frames",

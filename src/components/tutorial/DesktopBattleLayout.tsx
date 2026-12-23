@@ -63,8 +63,6 @@ export default function DesktopBattleLayout(props: DesktopBattleLayoutProps) {
   // Emocijų ratas: iš kairės juostos mygtuko arba bakstelėjus SAVO avatarą.
   const [emoteOpen, setEmoteOpen] = useState<null | 'rail' | 'avatar'>(null)
   const avTapRef = useRef(0)
-  const logRef = useRef<HTMLDivElement>(null)
-  useEffect(() => { const el = logRef.current; if (el) el.scrollTop = el.scrollHeight }, [game?.log?.length])
   const EMOTES = ['👋', '😎', '🔥', '😂', '😅', '🤝']
   const s = sizes
   const pad = 12
@@ -80,16 +78,13 @@ export default function DesktopBattleLayout(props: DesktopBattleLayoutProps) {
 
         {/* ── KAIRĖ: emote · priešo artefaktai/reakcijos · žurnalas (ribotas, skaitomas) · tavo reakcijos/artefaktai ── */}
         <aside className="flex flex-col gap-2 min-h-0 overflow-hidden">
-          <RailBox style={railPanel} className="shrink-0 flex items-center justify-between px-2 py-1.5">
-            <button onClick={() => setEmoteOpen((v) => (v ? null : 'rail'))} title="Emote" className="combat-round-icon text-[16px]" style={{ filter: emoteOpen === 'rail' ? 'brightness(1.25)' : undefined }}>😊</button>
-            <span className="rvn-desk-rail-title" style={{ margin: 0 }}>{t('battle.layout.log')}</span>
-          </RailBox>
           <RailBox style={railPanel} className="shrink-0 flex flex-col items-center gap-1 py-2">
             {railTitle(t('battle.opponentFallback'))}
             {renderArtifactRow('ai')}{renderReactionRow('ai')}
           </RailBox>
-          <div style={railPanel} className="rounded-xl flex-1 min-h-0 flex flex-col overflow-hidden">
-            <div ref={logRef} className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-1.5 px-2.5 py-2 rvn-desk-log">{renderLog()}</div>
+          {/* Žurnalas | Pokalbis · emocijų mygtukas skirtukų juostos gale */}
+          <div style={{ background: 'rgba(16,13,20,0.9)', border: '1px solid rgba(198,161,79,0.34)' }} className="flex-1 min-h-0 flex flex-col overflow-hidden">
+            {renderLog(<button type="button" onClick={() => setEmoteOpen((v) => (v ? null : 'rail'))} aria-label={t('battle.side.emotes')} className="combat-round-icon text-[16px]" style={{ filter: emoteOpen === 'rail' ? 'brightness(1.25)' : undefined }}>😊</button>)}
           </div>
           <RailBox style={railPanel} className="shrink-0 flex flex-col items-center gap-1 py-2">
             {railTitle(t('battle.player'))}
@@ -172,7 +167,7 @@ export default function DesktopBattleLayout(props: DesktopBattleLayoutProps) {
             <div className="absolute inset-0 z-40" onClick={() => setEmoteOpen(null)} />
             <div className="absolute z-50" style={emoteOpen === 'avatar'
               ? { right: s.railR + 40, bottom: 104, width: 150, height: 150 }
-              : { left: s.railL + 40, top: 30, width: 150, height: 150 }}>
+              : { left: s.railL + 40, top: 110, width: 150, height: 150 }}>
               <EmoteWheel emotes={props.emotes ?? EMOTES.map((e) => ({ k: e, icon: e, label: '' }))} cdUntil={props.emoteCdUntil} muted={props.emoteMuted} onToggleMute={props.onToggleEmoteMute} muteTitle={props.emoteMuteTitle} onPick={(k) => { onEmote?.(k); setEmoteOpen(null) }} />
             </div>
           </>

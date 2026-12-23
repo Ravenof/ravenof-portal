@@ -33,7 +33,7 @@ import { CardFinishLayer } from '@/components/ui/CardFinishLayer'
 import { isCardFinish, useCardFinishStore, type CardFinish } from '@/lib/cardFinish'
 import { DEFAULT_CARD_BACK_SRC } from '@/lib/digital/cosmeticsStore'
 import { RubyPacks } from './shop/RubyPacks'
-import { AvatarPackStage, AvatarPackControls, AVATAR_PREVIEW_IDLE, isAvatarPack, type AvatarPreviewState } from './shop/AvatarPackPreview'
+import { AvatarPackStage, AvatarPackControls, useAvatarVoicePreview, AVATAR_PREVIEW_IDLE, isAvatarPack, type AvatarPreviewState } from './shop/AvatarPackPreview'
 
 type Sel = { t: 'shop'; id: number } | { t: 'deal'; id: string } | { t: 'starter'; id: string }
 type Section = { key: string; labelKey: string }
@@ -209,6 +209,9 @@ export function ShopModal({ onClose, onPurchased }: { onClose: () => void; onPur
       <CardFinishLayer finish={f} mode={mode} seed={f} />
     </span>
   )
+  // Avataro balso peržiūra (tik atidarytam avatarui)
+  const avOpen = selShop?.itemType === 'player_avatar' ? cosIdOf(selShop) : null
+  const avVoice = useAvatarVoicePreview(avOpen && isAvatarPack(avOpen) ? avOpen : null, setAvPv)
   const visOf = (it: ShopItem) => { const id = cosIdOf(it); return id ? cosVis[id] ?? null : null }
   const packImgOf = (it: ShopItem): string | null => {
     if (it.itemType !== 'pack') return null
@@ -321,7 +324,7 @@ export function ShopModal({ onClose, onPurchased }: { onClose: () => void; onPur
       const avId = selShop.itemType === 'player_avatar' ? cosIdOf(selShop) : null
       const avPack = avId && isAvatarPack(avId) ? avId : null
       const avEmo = avPack ? cosStore.items.find((c) => c.id === avPack)?.emotions ?? null : null
-      if (avPack) heroNode = <AvatarPackStage id={avPack} base={heroSrc} emotions={avEmo} state={avPv} desktop={D} />
+      if (avPack) heroNode = <AvatarPackStage id={avPack} base={heroSrc} emotions={avEmo} state={avPv} onPoke={avVoice.ready ? avVoice.speak : undefined} />
       const stack = isStackable(selShop.itemType) && !ownedShopItem(selShop)
       details = (
         <>
@@ -466,9 +469,9 @@ export function ShopModal({ onClose, onPurchased }: { onClose: () => void; onPur
       || (selDeal && !selDeal.bought && bal.silver < selDeal.priceGold)
       || (selStarter && !selStarter.claimed && selStarter.priceGold > 0 && bal.silver < selStarter.priceGold))
 
+    // Avataras: vietoj sudėties sąrašo – portretas ir viena atsitiktinė frazė
     if (selShop && heroNode && selShop.itemType === 'player_avatar') {
-      const avId2 = cosIdOf(selShop) as string
-      details = <>{details}<AvatarPackControls id={avId2} base={heroSrc} emotions={cosStore.items.find((c) => c.id === avId2)?.emotions ?? null} onState={setAvPv} desktop={D} /></>
+      details = <AvatarPackControls state={avPv} ready={avVoice.ready} mute={avVoice.mute} onSpeak={avVoice.speak} desktop={D} />
     }
 
     if (D) {

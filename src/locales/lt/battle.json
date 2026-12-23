@@ -39,7 +39,6 @@
     "championPhase": "⚜ {{card}} — {{phase}} fazė",
     "chatEmpty": "Parašyk žinutę varžovui.",
     "chatPlaceholder": "Žinutė…",
-    "chatTitle": "💬 Pokalbis su varžovu",
     "close": "Uždaryti",
     "closeBtn": "Užverti",
     "closeTip": "Užverti (Esc)",
@@ -370,21 +369,6 @@
         "artifactsOnly": "Gali pulti tik artefaktus."
       }
     },
-    "botChat_greet_1": "labas",
-    "botChat_greet_2": "sveikas",
-    "botChat_greet_3": "hey",
-    "botChat_greet_4": "gl",
-    "botChat_reply_1": "gl hf",
-    "botChat_reply_2": "sėkmės",
-    "botChat_reply_3": "hf",
-    "botChat_reply_4": "ir tau gl",
-    "botChat_reply_5": "nice",
-    "botChat_winGg_1": "gg",
-    "botChat_winGg_2": "gg wp",
-    "botChat_winGg_3": "gerai sužaista",
-    "botChat_lossGg_1": "gg",
-    "botChat_lossGg_2": "gg wp",
-    "botChat_lossGg_3": "na gg",
     "classicBadge": "KLASIKA · BE ŽMK",
     "classicHint": "Klasikos formatas: žala lygi kortų vertėms, ŽMK netraukiamas"
   },
@@ -438,11 +422,29 @@
       "title": "Kovos laukas"
     }
   },
+  "botChat": {
+    "greet": "labas|sveiki|labas, sėkmės|o, labas",
+    "luck": "ačiū, tau irgi|sėkmės|ir tau|dėkui, geros kovos",
+    "gg": "gg|gg, gera kova|gerai sužaista|gg, buvo įdomu",
+    "praise": "ačiū|dėkui, tavo kaladė irgi nebloga|ačiū, ilgai laukiau šitos kortos|:)",
+    "thanks": "nėra už ką|prašom|:)",
+    "lucky": "šį kartą pasisekė|kitą kartą pasiseks tau|kortos šiandien keistos|man irgi ne visada taip krenta",
+    "slow": "tuoj, galvoju|sek, skaičiuoju|jau jau|sudėtingas ėjimas",
+    "rude": "ramiau, čia tik kova|na gerai, žaidžiam|pažiūrėsim pabaigoje|ok",
+    "question": "po kovos, dabar galvoju|hm, nežinau|pamatysi :)|sunku pasakyti",
+    "laugh": "haha|:D|na taip|juokinga, bet dar ne pabaiga",
+    "other": "aha|įdomu|matysim|na taip"
+  },
+  "side": {
+    "log": "Žurnalas",
+    "chat": "Pokalbis",
+    "send": "Siųsti",
+    "emotes": "Emocijos"
+  },
   "layout": {
     "close": "Uždaryti",
     "enemyTurn": "◆ Priešo ėjimas ◆",
     "log": "📜 Mūšio žurnalas",
-    "logHint": "Bakstelk šalia arba brauk kairėn — užsidaro",
     "yourTurn": "◆ Tavo ėjimas ◆"
   },
   "lobby": {

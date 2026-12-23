@@ -54,6 +54,14 @@ export async function installMediaShim(): Promise<void> {
   } catch { return }
   if (map.size === 0) return
   ;(window as unknown as { __RAVENOF_LOCAL_MEDIA__?: Set<string> }).__RAVENOF_LOCAL_MEDIA__ = new Set(map.keys())
+  // Atgalinis kelias: vietinis / R2 adresas → pirminis Supabase (src/lib/media/imageRetry.ts)
+  ;(window as unknown as { __RAVENOF_MEDIA_ORIGIN__?: (u: string) => string | null }).__RAVENOF_MEDIA_ORIGIN__ = (u) => {
+    const abs = new URL(base, location.href).href
+    if (!u.startsWith(abs)) return null
+    const rel = decodeURIComponent(u.slice(abs.length))
+    for (const [orig, local] of map) if (local === rel) return orig
+    return null
+  }
   patch()
 }
 

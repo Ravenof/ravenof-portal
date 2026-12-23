@@ -85,6 +85,8 @@ import { fetchVoState, applyVoOverrides } from '@/lib/game/avatarVoOverrides'
 import { AvatarFxStyles, AvBurst, AvEntranceFx, AvDefeatFx, AvVictoryFx, AvAura, AvEmoteFx, avEnterMs, avEnterAnimation } from './AvatarFx'
 import { SceneFxLayer, preloadSceneImages, type SceneFxHandle, type SceneBox, type SceneKeywordKind } from '@/components/tutorial/SceneFxLayer'
 import { BattleLogList, type LogFilter } from '@/components/tutorial/BattleLogList'
+import { botReply, type BotChatState } from '@/lib/game/botChat'
+import { BattleSidePanel, type SideTab } from '@/components/tutorial/BattleSidePanel'
 import { SummonBurst, SUMMON_SHAKE } from './SummonBurst'
 import { RavenofCinematicOverlay } from './RavenofCinematicOverlay'
 import { useCinematicQueue } from '@/lib/game/cinematicQueue'
@@ -1051,86 +1053,6 @@ function cardNeedsTarget(game: GameState, c: TutCard): boolean {
   // korta sužaidžiama kaip netaikoma, o taikinį įstato onHandCardClick (auto).
   if (sm) return spellTargetRefs(game, 'you', sm).length > 1
   return (c.type === 'spell' || (c.type === 'unit' && c.keywords.includes('battlecry'))) && !!c.effect?.targeted
-}
-
-// ── Messenger stiliaus „chat head" PvP kovai — tampomas burbulas + atsakymo langas ─
-type ChatMsg = { mine: boolean; text: string }
-function BattleChatHead({ chatLog, chatInput, setChatInput, sendBattleChat, open, setOpen }: {
-  chatLog: ChatMsg[]; chatInput: string; setChatInput: (v: string) => void; sendBattleChat: () => void
-  open: boolean; setOpen: (v: boolean) => void
-}) {
-  const t = useT()
-  const [pos, setPos] = useState<{ x: number; y: number }>({ x: 12, y: 320 })
-  const [seen, setSeen] = useState(0)
-  const dragging = useRef(false)
-  const moved = useRef(false)
-  const startRef = useRef({ px: 0, py: 0, ox: 0, oy: 0 })
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    setPos({ x: 12, y: window.innerHeight - 170 })
-  }, [])
-  useEffect(() => { if (open) setSeen(chatLog.length) }, [open, chatLog.length])
-
-  const unread = open ? 0 : Math.max(0, chatLog.length - seen)
-  const lastIncoming = [...chatLog].reverse().find((m) => !m.mine)
-
-  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
-  const onDown = (e: React.PointerEvent) => {
-    dragging.current = true; moved.current = false
-    startRef.current = { px: e.clientX, py: e.clientY, ox: pos.x, oy: pos.y }
-    try { (e.target as HTMLElement).setPointerCapture(e.pointerId) } catch { /* */ }
-  }
-  const onMove = (e: React.PointerEvent) => {
-    if (!dragging.current) return
-    const dx = e.clientX - startRef.current.px, dy = e.clientY - startRef.current.py
-    if (Math.abs(dx) + Math.abs(dy) > 6) moved.current = true
-    const w = typeof window !== 'undefined' ? window.innerWidth : 360
-    const h = typeof window !== 'undefined' ? window.innerHeight : 640
-    setPos({ x: clamp(startRef.current.ox + dx, 6, w - 58), y: clamp(startRef.current.oy + dy, 50, h - 64) })
-  }
-  const onUp = () => { if (!dragging.current) return; dragging.current = false; if (!moved.current) setOpen(!open) }
-
-  if (typeof document === 'undefined') return null
-
-  return createPortal(
-    <>
-      {open && (
-        <div className="fixed inset-0 z-[300] flex items-end justify-center" style={{ background: 'rgba(4,3,8,0.55)' }} onClick={() => setOpen(false)}>
-          <div className="w-full sm:w-[min(420px,94vw)] rounded-t-2xl sm:rounded-2xl flex flex-col overflow-hidden sm:mb-6" style={{ background: 'linear-gradient(160deg,#17111f,#0a0810)', border: '1px solid rgba(240,180,41,0.35)', boxShadow: '0 -8px 40px rgba(0,0,0,0.7)', height: 'min(60vh,440px)', paddingBottom: 'env(safe-area-inset-bottom, 0px)' }} onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-3 py-2.5 shrink-0" style={{ borderBottom: '1px solid rgba(240,180,41,0.18)' }}>
-              <span className="text-[12px] font-bold" style={{ color: 'var(--gold)', fontFamily: 'var(--rvn-font-display)', letterSpacing: '0.04em' }}>{t('battle.game.chatTitle')}</span>
-              <button onClick={() => setOpen(false)} className="combat-round-icon" style={{ width: 28, height: 28 }} aria-label="✕">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/ravenof-ui/combat/icons/icon-close.png" alt="" style={{ width: 13, height: 13 }} /></button>
-            </div>
-            <div className="flex-1 min-h-0 overflow-y-auto px-2.5 py-2 space-y-1.5 flex flex-col">
-              {chatLog.length === 0 && <span className="text-[11px] text-center my-auto" style={{ color: 'var(--text-muted)' }}>{t('battle.game.chatEmpty')}</span>}
-              {chatLog.map((m, i) => <div key={i} className={'max-w-[82%] px-2.5 py-1.5 text-[12px] leading-snug ' + (m.mine ? 'self-end' : 'self-start')} style={{ background: m.mine ? 'rgba(240,180,41,0.2)' : 'rgba(255,255,255,0.07)', color: '#f3ead3', borderRadius: m.mine ? '12px 12px 4px 12px' : '12px 12px 12px 4px' }}>{m.text}</div>)}
-            </div>
-            <div className="flex gap-1.5 p-2 shrink-0" style={{ borderTop: '1px solid rgba(240,180,41,0.18)' }}>
-              <input value={chatInput} onChange={(e) => setChatInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && sendBattleChat()} maxLength={200} placeholder={t('battle.game.chatPlaceholder')} className="flex-1 px-3 rounded-lg text-[13px] outline-none" style={{ minHeight: 42, background: 'rgba(10,8,16,0.9)', border: '1px solid rgba(240,180,41,0.25)', color: 'var(--text-primary)' }} />
-              <button onClick={sendBattleChat} className="combat-send" aria-label={t('battle.game.chatTitle')}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/ravenof-ui/combat/icons/icon-send.png" alt="" /></button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {!open && unread > 0 && lastIncoming && (
-        <div className="fixed z-[210] max-w-[200px] px-3 py-1.5 text-[11px] leading-snug" style={{ left: pos.x + 52, top: pos.y + 4, background: 'rgba(17,17,31,0.97)', border: '1px solid rgba(240,180,41,0.35)', color: '#f3ead3', borderRadius: '12px 12px 12px 4px', boxShadow: '0 6px 18px rgba(0,0,0,0.5)' }}>
-          {lastIncoming.text}
-        </div>
-      )}
-
-      {!open && (
-        <button onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
-          className="combat-chat-head fixed z-[211] flex items-center justify-center select-none"
-          style={{ left: pos.x, top: pos.y, width: 50, height: 50, touchAction: 'none', filter: 'drop-shadow(0 6px 16px rgba(0,0,0,0.55))' }}
-          title="Pokalbis (tempk — perkelk, bakstelk — atidaryk)">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/ravenof-ui/combat/icons/icon-chat.png" alt="" draggable={false} style={{ width: 21, height: 21, objectFit: 'contain', marginTop: -3, pointerEvents: 'none' }} />
-          {unread > 0 && <span className="absolute -top-1 -right-1 flex items-center justify-center text-[10px] font-bold rounded-full" style={{ minWidth: 18, height: 18, padding: '0 4px', background: '#ef4444', color: '#fff', border: '1px solid #0a0810' }}>{unread}</span>}
-        </button>
-      )}
-    </>, document.body)
 }
 
 export function TutorialGame({ deckId, deckName, onClose, practice = false, botChat, rewardMode, opponentAvatar = null, opponentDeckId = null, opponentStarterId = null, opponentFaction = null, opponentName, difficulty = 'normal', onPracticeResult, opponentDeck, net , ranked = false, onRankedResult, aiStrategy, onCampaignResult, onCampaignEvent, campaignPaused, onCampaignApi, tutorial, sandbox, format = 'zmk', turnSeconds, onMatchEnd, guided = false }: Props) {
@@ -3819,7 +3741,10 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
   const [chReady, setChReady] = useState(false)
   const [chatLog, setChatLog] = useState<{ mine: boolean; text: string }[]>([])
   const [chatInput, setChatInput] = useState('')
-  const [chatOpen, setChatOpen] = useState(false)
+  // Šoninio skydelio skirtukas. Telefone pokalbis „matomas“ tik atidarius stalčių.
+  const [sideTab, setSideTab] = useState<SideTab>('log')
+  const [sideOpen, setSideOpen] = useState(false)
+  const [chatSeen, setChatSeen] = useState(0)
   const [emoteBubble, setEmoteBubble] = useState<{ side: Side; text: string; id: number } | null>(null)
   const emoteCdRef = useRef(0)
   const [friendAdded, setFriendAdded] = useState<'idle' | 'sent' | 'exists'>('idle')
@@ -3886,7 +3811,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
       const b = (payload as { back?: SkinVisual | null }).back ?? null
       setOppBack(b, true); setSkinTick((t) => t + 1)
     })
-    ch.on('broadcast', { event: 'chat' }, ({ payload }) => { const txt = (payload as { text?: string }).text; if (txt) setChatLog((l) => [...l.slice(-40), { mine: false, text: txt }]) })
+    ch.on('broadcast', { event: 'chat' }, ({ payload }) => { const txt = (payload as { text?: string }).text; if (txt) setChatLog((l) => [...l, { mine: false, text: txt }]) })
     ch.on('broadcast', { event: 'emote' }, ({ payload }) => { onRemoteEmoteRef.current?.(payload) })
     ch.on('presence', { event: 'sync' }, () => {
       if (spectator) return
@@ -3927,47 +3852,28 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [net?.matchId])
 
-  // ── Boto „žmogiškas" pokalbis ────────────────────────────────────────────
-  //  Botas neturi realtime kanalo, tad žinutes generuojam vietoje: pasisveikina
-  //  kovos pradžioje, atsako į tavo žinutes (ne daugiau 4 kartus) ir pabaigoje
-  //  parašo „gg". Eilutės – iš i18n (battle.game.botChat_*).
-  const botChatRef = useRef({ greeted: false, gg: false, replies: 0 })
+  // ── Boto pokalbis ────────────────────────────────────────────────────────
+  //  Botas PATS nerašo niekada – tik atsako į žaidėjo žinutę pagal jos temą
+  //  (src/lib/game/botChat.ts, eilutės – battle.botChat.*).
+  const botChatRef = useRef<BotChatState>({ replies: 0, used: [] })
   const botTimersRef = useRef<number[]>([])
   useEffect(() => () => { botTimersRef.current.forEach((id) => window.clearTimeout(id)); botTimersRef.current = [] }, [])
-  const botSay = useCallback((grp: 'greet' | 'reply' | 'winGg' | 'lossGg', delayMs: number) => {
-    const counts: Record<string, number> = { greet: 4, reply: 5, winGg: 3, lossGg: 3 }
-    const i = 1 + Math.floor(Math.random() * (counts[grp] ?? 1))
-    const id = window.setTimeout(() => {
-      const txt = t(`battle.game.botChat_${grp}_${i}`)
-      if (txt) setChatLog((l) => [...l.slice(-40), { mine: false, text: txt }])
-    }, delayMs)
-    botTimersRef.current.push(id)
-  }, [t])
-
   const botChatOn = !!botChat && !vsRemote
-  // pasisveikinimas kovos pradžioje
-  useEffect(() => {
-    if (!botChatOn || !game || botChatRef.current.greeted) return
-    botChatRef.current.greeted = true
-    botSay('greet', 3000 + Math.random() * 3000)
-  }, [botChatOn, game, botSay])
-  // „gg" pabaigoje (jei botas pralaimėjo – kuklesnė eilutė)
-  useEffect(() => {
-    if (!botChatOn || !game?.winner || botChatRef.current.gg) return
-    botChatRef.current.gg = true
-    botSay(game.winner === 'you' ? 'lossGg' : 'winGg', 1200 + Math.random() * 1300)
-  }, [botChatOn, game?.winner, botSay])
+  // Pokalbis matomas (skirtukas atidarytas, telefone – ir stalčius) → viskas perskaityta
+  const chatVisible = sideTab === 'chat' && (desktopLayout || sideOpen)
+  useEffect(() => { if (chatVisible) setChatSeen(chatLog.length) }, [chatVisible, chatLog.length])
 
   const sendBattleChat = () => {
     const txt = chatInput.trim(); if (!txt || spectator) return
     if (botChatOn) {
-      setChatLog((l) => [...l.slice(-40), { mine: true, text: txt }]); setChatInput('')
-      if (botChatRef.current.replies < 4) { botChatRef.current.replies++; botSay('reply', 1500 + Math.random() * 2500) }
+      setChatLog((l) => [...l, { mine: true, text: txt }]); setChatInput('')
+      const reply = botReply(txt, botChatRef.current, t)
+      if (reply) botTimersRef.current.push(window.setTimeout(() => setChatLog((l) => [...l, { mine: false, text: reply.text }]), reply.delayMs))
       return
     }
     if (!channelRef.current) return
     channelRef.current.send({ type: 'broadcast', event: 'chat', payload: { text: txt } })
-    setChatLog((l) => [...l.slice(-40), { mine: true, text: txt }]); setChatInput('')
+    setChatLog((l) => [...l, { mine: true, text: txt }]); setChatInput('')
   }
 
   // ── Emocijos (823): 5 vardinės emocijos – avataras pats atlieka (veidas, jo frazė kaspine, efektas, balsas).
@@ -5494,17 +5400,22 @@ doAction({ t: 'endTurn', actor: 'you' })
     )
   }
   // ── Kovos žurnalas v2 (BattleLogList): 1 kortelė = 1 veiksmas ──
-  const logMini = (c: TutCard, w: number) => <MiniCard c={c} w={w} />
   const logInspect = (c: TutCard) => { playCardFlip(); setInspect(c) }
   const logHover = (c: TutCard | null, x: number, y: number) => { if (isTouch) return; setHoverCard(c ? { card: c, x, y } : null) }
   const logFindCard = (name?: string) => findCard(name)
-  const renderLogH = () => {
+  const logFace = (s: Side) => (s === 'you' ? youAvatar : enemyAvatar)?.imageUrl ?? null
+  const chatOn = vsRemote || botChatOn
+  const chatUnread = chatOn ? chatLog.slice(chatSeen).filter((m) => !m.mine).length : 0
+  const renderLogH = (extra?: React.ReactNode) => {
     if (!game) return null
-    return <BattleLogList log={visibleLog} mode={desktopLayout ? 'panel' : 'drawer'} t={t} findCard={logFindCard} renderMini={logMini} onInspect={logInspect} onHover={logHover} filter={logFilter} onFilter={setLogFilter} />
+    const mode = desktopLayout ? 'panel' : 'drawer'
+    return <BattleSidePanel mode={mode} tab={sideTab} onTab={(k) => { playUiClick(); setSideTab(k) }} extra={extra}
+      log={<BattleLogList log={visibleLog} mode={mode} t={t} findCard={logFindCard} onInspect={logInspect} onHover={logHover} faceOf={logFace} filter={logFilter} onFilter={setLogFilter} />}
+      chat={chatOn ? { messages: chatLog, input: chatInput, setInput: setChatInput, send: spectator ? null : sendBattleChat, unread: chatUnread, foe: botChat?.name || opponentName || null } : null} />
   }
   const renderLogStripH = () => {
     if (!game) return null
-    return <BattleLogList log={visibleLog} mode="strip" t={t} findCard={logFindCard} renderMini={logMini} onInspect={logInspect} filter={logFilter} />
+    return <BattleLogList log={visibleLog} mode="strip" t={t} findCard={logFindCard} onInspect={logInspect} faceOf={logFace} filter={logFilter} />
   }
   const renderEndTurnH = () => {
     if (!game) return null
@@ -5823,6 +5734,8 @@ doAction({ t: 'endTurn', actor: 'you' })
           renderHand={renderHandFanH}
           renderLog={renderLogH}
           renderLogStrip={renderLogStripH}
+          chatUnread={chatUnread}
+          onLogOpen={(o) => { setSideOpen(o); if (o && chatUnread > 0) setSideTab('chat') }}
           renderEndTurn={renderEndTurnH}
           renderDiscardGold={renderDiscardGoldH}
           renderEmoteBubble={renderEmoteBubbleH}
@@ -6009,7 +5922,7 @@ doAction({ t: 'endTurn', actor: 'you' })
               <div className="rounded-xl p-2 flex-1 min-h-0 flex flex-col" style={RAIL_PANEL}>
                 <span className="text-[10px] uppercase tracking-widest mb-1 shrink-0" style={{ color: 'var(--gold)' }}>{t('battle.game.actionLog')}</span>
                 <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-0.5 pr-1">
-                  <BattleLogList log={visibleLog} mode="panel" t={t} findCard={logFindCard} renderMini={logMini} onInspect={logInspect} onHover={logHover} filter={logFilter} onFilter={setLogFilter} />
+                  <BattleLogList log={visibleLog} mode="panel" t={t} findCard={logFindCard} onInspect={logInspect} onHover={logHover} filter={logFilter} onFilter={setLogFilter} />
                 </div>
               </div>
             </aside>
@@ -6312,7 +6225,7 @@ doAction({ t: 'endTurn', actor: 'you' })
               <button onClick={() => { playUiClick(); setShowLog(false) }} aria-label={t('battle.game.close')} className="combat-round-icon" style={{ width: 28, height: 28 }}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/ravenof-ui/combat/icons/icon-close.png" alt="" style={{ width: 14, height: 14 }} /></button>
             </div>
             <div className="space-y-1">
-              <BattleLogList log={visibleLog} mode="drawer" t={t} findCard={logFindCard} renderMini={logMini} onInspect={logInspect} onHover={logHover} filter={logFilter} onFilter={setLogFilter} />
+              <BattleLogList log={visibleLog} mode="drawer" t={t} findCard={logFindCard} onInspect={logInspect} onHover={logHover} filter={logFilter} onFilter={setLogFilter} />
             </div>
           </motion.div>
         )}
@@ -7383,9 +7296,6 @@ doAction({ t: 'endTurn', actor: 'you' })
 
       {/* ── pergalės / pralaimėjimo modalas ── */}
       <AnimatePresence>
-        {(vsRemote || botChatOn) && (
-          <BattleChatHead chatLog={chatLog} chatInput={chatInput} setChatInput={setChatInput} sendBattleChat={sendBattleChat} open={chatOpen} setOpen={setChatOpen} />
-        )}
         {game?.winner && endShown && (() => {
           const won = game.winner === 'you'
           const lvlBefore = matchReward ? getLevelForXp(matchReward.before) : 0

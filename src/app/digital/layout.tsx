@@ -39,6 +39,7 @@ import { getOnboardingState } from '@/lib/digital/onboarding'
 import { getNoviceState } from '@/lib/digital/novice'
 import { obGet, obUid } from '@/lib/digital/obFlags'
 import { heartbeat } from '@/lib/social'
+import { installImageRetry } from '@/lib/media/imageRetry'
 import { rankDisplay } from '@/lib/ranked/rank'
 import { RavenofResourcePill, RavenofIconBtn, RAVENOF_ASSET } from '@/components/digital/ui/RavenofKit'
 import { HubStyles } from '@/components/digital/ui/HubKit'
@@ -48,6 +49,8 @@ import { useT, I18nBoot, useLocale, setLocale } from '@/lib/i18n/react'
 import { isWebClient, canFullscreen, isFullscreen, enterFullscreen } from '@/lib/digital/platform'
 import { formatNumber } from '@/lib/i18n/core'
 import { LANGUAGE_OPTIONS } from '@/lib/i18n/config'
+
+installImageRetry()   // kortos paveikslas, neatsisiųstas iš pirmo karto, bandomas dar kartą
 
 type NavItem = { key: string; labelKey: string; icon: React.ComponentType<{ className?: string }>; href?: string; action?: 'store' }
 const NAV: NavItem[] = [

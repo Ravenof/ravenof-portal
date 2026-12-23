@@ -1,5 +1,5 @@
 // ── Ravenof Reitingo kova — botų katalogas (Source of Truth) ─────────────────
-// 20 botų, kurie atrodo kaip tikri online žaidėjai (Discord/MMO/card-game stilius).
+// Po 20 botų kiekvienam kovos formatui (922: ŽMK ir Klasika – skirtingi žaidėjai), kurie atrodo kaip tikri online žaidėjai (Discord/MMO/card-game stilius).
 // SVARBU: vardai NĖRA lore personažai. Boto tapatybė rodoma TIK admin/debug rėžime.
 // Šie duomenys atspindi DB lentelę ranked_bots (seed migracijoje turi sutapti).
 
@@ -24,6 +24,8 @@ export const FACTION_SLUG_TO_NAME: Record<string, string> = {
 }
 
 export type RankedBot = {
+  /** Kuriame formate žaidžia (ŽMK sąraše nenurodyta = 'zmk'). */
+  format?: 'zmk' | 'classic'
   /** Stabilus identifikatorius (taip pat seed'inamas botId pamatui). */
   slug: string
   name: string
@@ -110,6 +112,70 @@ export const RANKED_BOTS: RankedBot[] = [
     rankStep: R(5, 'gold'), difficultyModifier: 'hard', personality: 'Sweaty ranked grinder — stipriausias botas laiptuose.', deckName: 'Aukšto rango bosas' },
 ]
 
+/** Klasikos (be ŽMK) botai. DB veidrodis: supabase/migrations/20261223b_bot_avatars_v2.sql */
+export const CLASSIC_BOTS: RankedBot[] = [
+  { format: 'classic', slug: 'miglagg', name: 'MiglaGG', avatar: '', factionSlug: 'mistikos-melodija', faction: 'Mistikos melodija',
+    strategyType: 'control', aggression: 'medium', controlPreference: 'high', tradePreference: 'medium', riskTolerance: 'medium',
+    rankStep: R(16, 'silver'), difficultyModifier: 'hard', personality: 'Kantri burtininkė, laukia tavo klaidos.', deckName: 'Migla ir ledas' },
+  { format: 'classic', slug: 'vilkolakis88', name: 'Vilkolakis88', avatar: '', factionSlug: 'vryhioko-gauja', faction: 'Goblinų Gauja',
+    strategyType: 'aggro', aggression: 'very_high', controlPreference: 'low', tradePreference: 'low', riskTolerance: 'very_high',
+    rankStep: R(33, 'bronze'), difficultyModifier: 'easy', personality: 'Puola nuo pirmo ėjimo.', deckName: 'Gauja į priekį' },
+  { format: 'classic', slug: 'onemoreturn', name: 'OneMoreTurn', avatar: '', factionSlug: 'sviesos-pulkas', faction: 'Šviesos pulkas',
+    strategyType: 'defensive', aggression: 'low', controlPreference: 'high', tradePreference: 'high', riskTolerance: 'low',
+    rankStep: R(21, 'gold'), difficultyModifier: 'hard', personality: 'Ilgos kovos, viską ištveria.', deckName: 'Dar vienas ėjimas' },
+  { format: 'classic', slug: 'skersvejis', name: 'Skersvėjis', avatar: '', factionSlug: 'plesiku-naktis', faction: 'Plėšikų naktis',
+    strategyType: 'tempo', aggression: 'high', controlPreference: 'medium', tradePreference: 'medium', riskTolerance: 'medium',
+    rankStep: R(24, 'gold'), difficultyModifier: 'normal', personality: 'Greitas ir įžūlus.', deckName: 'Greitos rankos' },
+  { format: 'classic', slug: 'kavospuodelis', name: 'KavosPuodelis', avatar: '', factionSlug: 'inkvizicijos-legionas', faction: 'Inkvizicijos legionas',
+    strategyType: 'midrange', aggression: 'medium', controlPreference: 'medium', tradePreference: 'high', riskTolerance: 'low',
+    rankStep: R(34, 'gold'), difficultyModifier: 'easy', personality: 'Ramiai žaidžia prie kavos.', deckName: 'Rytinė kreivė' },
+  { format: 'classic', slug: 'norngpls', name: 'NoRngPls', avatar: '', factionSlug: 'demonu-orda', faction: 'Demonų orda',
+    strategyType: 'control', aggression: 'medium', controlPreference: 'high', tradePreference: 'medium', riskTolerance: 'low',
+    rankStep: R(14, 'bronze'), difficultyModifier: 'hard', personality: 'Skaičiuoja kiekvieną ėjimą.', deckName: 'Jokio atsitiktinumo' },
+  { format: 'classic', slug: 'senaskrankys', name: 'SenasKrankys', avatar: '', factionSlug: 'mirties-marsas', faction: 'Mirties maršas',
+    strategyType: 'control', aggression: 'low', controlPreference: 'high', tradePreference: 'high', riskTolerance: 'low',
+    rankStep: R(15, 'gold'), difficultyModifier: 'hard', personality: 'Lėtas, bet atkaklus.', deckName: 'Senos kapinės' },
+  { format: 'classic', slug: 'juodvarnis', name: 'Juodvarnis_', avatar: '', factionSlug: 'mirties-marsas', faction: 'Mirties maršas',
+    strategyType: 'midrange', aggression: 'medium', controlPreference: 'medium', tradePreference: 'medium', riskTolerance: 'medium',
+    rankStep: R(18, 'gold'), difficultyModifier: 'hard', personality: 'Mėgsta kapinyną.', deckName: 'Varnų laukas' },
+  { format: 'classic', slug: 'quietstorm', name: 'QuietStorm', avatar: '', factionSlug: 'sviesos-pulkas', faction: 'Šviesos pulkas',
+    strategyType: 'midrange', aggression: 'medium', controlPreference: 'medium', tradePreference: 'high', riskTolerance: 'low',
+    rankStep: R(12, 'silver'), difficultyModifier: 'hard', personality: 'Tvarkingi, aiškūs ėjimai.', deckName: 'Tyli audra' },
+  { format: 'classic', slug: 'pienex', name: 'Pienė_x', avatar: '', factionSlug: 'vryhioko-gauja', faction: 'Goblinų Gauja',
+    strategyType: 'tempo', aggression: 'high', controlPreference: 'medium', tradePreference: 'medium', riskTolerance: 'high',
+    rankStep: R(30, 'silver'), difficultyModifier: 'easy', personality: 'Mėgsta mažus padarus ir daug jų.', deckName: 'Pelkės tempas' },
+  { format: 'classic', slug: 'grybautojas', name: 'Grybautojas', avatar: '', factionSlug: null, faction: 'Universalus',
+    strategyType: 'midrange', aggression: 'medium', controlPreference: 'medium', tradePreference: 'medium', riskTolerance: 'medium',
+    rankStep: R(40, 'silver'), difficultyModifier: 'easy', personality: 'Žaidžia tuo, ką rado.', deckName: 'Kas rasta' },
+  { format: 'classic', slug: 'matasontop', name: 'MatasOnTop', avatar: '', factionSlug: 'inkvizicijos-legionas', faction: 'Inkvizicijos legionas',
+    strategyType: 'aggro', aggression: 'high', controlPreference: 'low', tradePreference: 'medium', riskTolerance: 'high',
+    rankStep: R(20, 'bronze'), difficultyModifier: 'hard', personality: 'Nori laimėti greitai.', deckName: 'Tiesus smūgis' },
+  { format: 'classic', slug: 'lastcardlina', name: 'LastCardLina', avatar: '', factionSlug: 'plesiku-naktis', faction: 'Plėšikų naktis',
+    strategyType: 'stealth', aggression: 'medium', controlPreference: 'medium', tradePreference: 'low', riskTolerance: 'low',
+    rankStep: R(19, 'silver'), difficultyModifier: 'hard', personality: 'Taupo kortas paskutiniam ėjimui.', deckName: 'Paskutinė korta' },
+  { format: 'classic', slug: 'perkunelis', name: 'Perkūnėlis', avatar: '', factionSlug: 'mistikos-melodija', faction: 'Mistikos melodija',
+    strategyType: 'tempo', aggression: 'high', controlPreference: 'medium', tradePreference: 'medium', riskTolerance: 'high',
+    rankStep: R(22, 'silver'), difficultyModifier: 'normal', personality: 'Burtai tiesiai į žaidėją.', deckName: 'Žaibų rinkinys' },
+  { format: 'classic', slug: 'tiksliranka', name: 'TiksliRanka', avatar: '', factionSlug: 'mirties-marsas', faction: 'Mirties maršas',
+    strategyType: 'stealth', aggression: 'medium', controlPreference: 'medium', tradePreference: 'low', riskTolerance: 'low',
+    rankStep: R(17, 'bronze'), difficultyModifier: 'hard', personality: 'Laukia progos pribaigti.', deckName: 'Vienas šūvis' },
+  { format: 'classic', slug: 'bebras2000', name: 'Bebras2000', avatar: '', factionSlug: 'sviesos-pulkas', faction: 'Šviesos pulkas',
+    strategyType: 'defensive', aggression: 'low', controlPreference: 'high', tradePreference: 'high', riskTolerance: 'low',
+    rankStep: R(26, 'silver'), difficultyModifier: 'normal', personality: 'Stato sieną ir laukia.', deckName: 'Užtvanka' },
+  { format: 'classic', slug: 'zeroluck', name: 'ZeroLuck', avatar: '', factionSlug: 'demonu-orda', faction: 'Demonų orda',
+    strategyType: 'curse', aggression: 'medium', controlPreference: 'high', tradePreference: 'medium', riskTolerance: 'medium',
+    rankStep: R(23, 'bronze'), difficultyModifier: 'normal', personality: 'Skundžiasi kortomis, bet laimi.', deckName: 'Juoda diena' },
+  { format: 'classic', slug: 'rytaslt', name: 'Rytas_LT', avatar: '', factionSlug: 'inkvizicijos-legionas', faction: 'Inkvizicijos legionas',
+    strategyType: 'defensive', aggression: 'low', controlPreference: 'medium', tradePreference: 'high', riskTolerance: 'low',
+    rankStep: R(28, 'gold'), difficultyModifier: 'easy', personality: 'Gydo ir stiprina savus.', deckName: 'Ryto malda' },
+  { format: 'classic', slug: 'dustydeck', name: 'DustyDeck', avatar: '', factionSlug: 'plesiku-naktis', faction: 'Plėšikų naktis',
+    strategyType: 'midrange', aggression: 'medium', controlPreference: 'medium', tradePreference: 'medium', riskTolerance: 'medium',
+    rankStep: R(27, 'bronze'), difficultyModifier: 'normal', personality: 'Sena kaladė, seni įpročiai.', deckName: 'Dulkėta kaladė' },
+  { format: 'classic', slug: 'siaurys', name: 'Šiaurys', avatar: '', factionSlug: null, faction: 'Universalus',
+    strategyType: 'control', aggression: 'medium', controlPreference: 'high', tradePreference: 'high', riskTolerance: 'low',
+    rankStep: R(6, 'gold'), difficultyModifier: 'hard', personality: 'Vienas stipriausių Klasikos žaidėjų.', deckName: 'Šiaurės vėjas' },
+]
+
 // ── Avatarai ir sunkumas pagal rangą (2026-09-20) ───────────────────────────
 //  Botai neturi atrodyti kaip botai: vietoj emoji – tie patys avatarų
 //  kosmetikos paveikslėliai, kuriuos nešioja žaidėjai. Tikrasis avataras ir
@@ -117,38 +183,68 @@ export const RANKED_BOTS: RankedBot[] = [
 //  offline / fallback atveju matytųsi tas pats.
 //  Taisyklė (20 botų): top 10 pagal rangą – hard, viduriniai 5 – normal,
 //  žemiausi 5 – easy.
-export const BOT_AVATARS = [   // 823: tik nauji avatarai (seni išimti) – kovoje atpažįstami pagal šį URL
-  '/avatars/v2/nekronautas/face-neutral.webp',
-  '/avatars/v2/zariju-kalvis/face-neutral.webp',
-  '/avatars/v2/sutarciu-ragana/face-neutral.webp',
-  '/avatars/v2/vyriausiasis-teisejas/face-neutral.webp',
-  '/avatars/v2/gelezine-sesuo/face-neutral.webp',
-  '/avatars/v2/kapu-giedotoja/face-neutral.webp',
-  '/avatars/v2/marso-bugnininkas/face-neutral.webp',
-  '/avatars/v2/stygu-mage/face-neutral.webp',
-  '/avatars/v2/tylos-mokinys/face-neutral.webp',
-  '/avatars/v2/kapitone/face-neutral.webp',
-  '/avatars/v2/seseliu-kisenvagis/face-neutral.webp',
-  '/avatars/v2/ausros-riteris/face-neutral.webp',
-  '/avatars/v2/varpu-gydytoja/face-neutral.webp',
-  '/avatars/v2/gaujos-vadas/face-neutral.webp',
-  '/avatars/v2/pelkiu-ziniuone/face-neutral.webp',
-  '/avatars/v2/arenos-cempionas/face-neutral.webp',
-  '/avatars/v2/varnu-pranase/face-neutral.webp',
-]
+/** Boto avataras (922): kiekvienam savas, tik nauji v2 – kovoje pagal šį URL parenkamas ir balsas.
+ *  Tas pats DB: supabase/migrations/20261223b_bot_avatars_v2.sql */
+const BOT_AVATAR_SLUG: Record<string, string> = {
+  'shadowrook': 'nekronautas',
+  'lootgoblin69': 'pelkiu-ziniuone',
+  'silvertilt': 'ausros-riteris',
+  'nomananocry': 'stygu-mage',
+  'cursedealer': 'zariju-kalvis',
+  'piratewifi': 'kapitone',
+  'sneak-exe': 'seseliu-kisenvagis',
+  'healmepls': 'varpu-gydytoja',
+  'topdecktomas': 'samdinys',
+  'graveyardenjoyer': 'kapu-giedotoja',
+  'tauntpolice': 'vyriausiasis-teisejas',
+  'laggywizard': 'tylos-mokinys',
+  'pactenjoyer': 'sutarciu-ragana',
+  'faceisplace': 'gaujos-vadas',
+  'critkestas': 'marso-bugnininkas',
+  'buffdaddylt': 'arenos-cempionas',
+  'deckgoblin': 'zvalge',
+  'whispermain': 'varnu-pranase',
+  'afk-baron': 'taktike',
+  'rankgremlin': 'gelezine-sesuo',
+  // Klasika
+  'miglagg': 'varnu-pranase',
+  'vilkolakis88': 'gaujos-vadas',
+  'onemoreturn': 'tylos-mokinys',
+  'skersvejis': 'seseliu-kisenvagis',
+  'kavospuodelis': 'taktike',
+  'norngpls': 'zariju-kalvis',
+  'senaskrankys': 'nekronautas',
+  'juodvarnis': 'kapu-giedotoja',
+  'quietstorm': 'ausros-riteris',
+  'pienex': 'pelkiu-ziniuone',
+  'grybautojas': 'samdinys',
+  'matasontop': 'arenos-cempionas',
+  'lastcardlina': 'zvalge',
+  'perkunelis': 'stygu-mage',
+  'tiksliranka': 'marso-bugnininkas',
+  'bebras2000': 'vyriausiasis-teisejas',
+  'zeroluck': 'sutarciu-ragana',
+  'rytaslt': 'varpu-gydytoja',
+  'dustydeck': 'kapitone',
+  'siaurys': 'gelezine-sesuo',
+}
 
-{
+for (const list of [RANKED_BOTS, CLASSIC_BOTS]) {
   // ta pati tvarka kaip SQL'e: rank_step desc, slug asc
-  const order = [...RANKED_BOTS].sort((a, b) => (b.rankStep - a.rankStep) || a.slug.localeCompare(b.slug))
+  const order = [...list].sort((a, b) => (b.rankStep - a.rankStep) || a.slug.localeCompare(b.slug))
   const n = order.length
   order.forEach((b, i) => {
     const r = i + 1
     b.difficultyModifier = r <= Math.ceil(n / 2) ? 'hard' : r <= Math.ceil((n * 3) / 4) ? 'normal' : 'easy'
-    b.avatar = BOT_AVATARS[i % BOT_AVATARS.length]
+    b.avatar = `/avatars/v2/${BOT_AVATAR_SLUG[b.slug]}/face-neutral.webp`
   })
 }
 
-export const RANKED_BOT_BY_SLUG = new Map(RANKED_BOTS.map((b) => [b.slug, b]))
+export const RANKED_BOT_BY_SLUG = new Map([...RANKED_BOTS, ...CLASSIC_BOTS].map((b) => [b.slug, b]))
+
+/** Boto portretas pagal slug; DB gali dar laikyti seną paveikslėlį, todėl kliento sąrašas pirmas. */
+export const botAvatar = (slug: string | null | undefined, fallback: string | null) =>
+  (slug && RANKED_BOT_BY_SLUG.get(slug)?.avatar) || fallback
 
 /** engine AI sunkumas pagal boto modifikatorių (iš rango eilės, žr. aukščiau). */
 export function botDifficulty(b: RankedBot): 'easy' | 'normal' | 'hard' {

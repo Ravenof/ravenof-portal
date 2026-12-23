@@ -39,7 +39,6 @@
     "championPhase": "⚜ {{card}} — phase {{phase}}",
     "chatEmpty": "Write a message to your opponent.",
     "chatPlaceholder": "Message…",
-    "chatTitle": "💬 Chat with your opponent",
     "close": "Close",
     "closeBtn": "Close",
     "closeTip": "Close (Esc)",
@@ -370,21 +369,6 @@
         "artifactsOnly": "Can only attack artifacts."
       }
     },
-    "botChat_greet_1": "hi",
-    "botChat_greet_2": "hey",
-    "botChat_greet_3": "yo",
-    "botChat_greet_4": "gl",
-    "botChat_reply_1": "gl hf",
-    "botChat_reply_2": "good luck",
-    "botChat_reply_3": "hf",
-    "botChat_reply_4": "u2 gl",
-    "botChat_reply_5": "nice",
-    "botChat_winGg_1": "gg",
-    "botChat_winGg_2": "gg wp",
-    "botChat_winGg_3": "well played",
-    "botChat_lossGg_1": "gg",
-    "botChat_lossGg_2": "gg wp",
-    "botChat_lossGg_3": "ok gg",
     "classicBadge": "CLASSIC · NO DMD",
     "classicHint": "Classic format: damage equals card values, no DMD draw"
   },
@@ -438,11 +422,29 @@
       "title": "The battlefield"
     }
   },
+  "botChat": {
+    "greet": "hey|hi there|hello, good luck|oh, hi",
+    "luck": "thanks, you too|good luck|same to you|thanks, have fun",
+    "gg": "gg|gg, good match|well played|gg, that was fun",
+    "praise": "thanks|thanks, your deck is nice too|been waiting for that card|:)",
+    "thanks": "no problem|sure|:)",
+    "lucky": "got lucky this time|you'll get it next time|weird draws today|doesn't always go like that for me either",
+    "slow": "one sec, thinking|sec, counting|almost there|tricky turn",
+    "rude": "easy, it's just a match|alright, let's play|we'll see at the end|ok",
+    "question": "after the match, thinking now|hm, not sure|you'll see :)|hard to say",
+    "laugh": "haha|:D|yeah|funny, but it's not over yet",
+    "other": "yeah|interesting|we'll see|true"
+  },
+  "side": {
+    "log": "Log",
+    "chat": "Chat",
+    "send": "Send",
+    "emotes": "Emotes"
+  },
   "layout": {
     "close": "Close",
     "enemyTurn": "◆ Enemy turn ◆",
     "log": "📜 Battle log",
-    "logHint": "Tap outside or swipe left — it closes",
     "yourTurn": "◆ Your turn ◆"
   },
   "lobby": {

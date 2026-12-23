@@ -47,8 +47,12 @@ const CSS = `
  --shards:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='turbulence' baseFrequency='0.035 0.05' numOctaves='1' seed='4'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='0 .25 .6 .1 .8 .35 1 .15'/%3E%3CfeFuncG type='discrete' tableValues='0 .25 .6 .1 .8 .35 1 .15'/%3E%3CfeFuncB type='discrete' tableValues='0 .25 .6 .1 .8 .35 1 .15'/%3E%3CfeFuncA type='linear' slope='0' intercept='1'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-/* rėmas: metalinis žiedas su besisukančiu atspindžiu */
-.rvn-fin .rf-ring{padding:var(--rw,3px);background:conic-gradient(from var(--fa),var(--r1),var(--r2) 12%,var(--r1) 25%,var(--r3) 38%,var(--r1) 50%,var(--r2) 62%,var(--r1) 75%,var(--r3) 88%,var(--r1));-webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+/* rėmas: metalinis žiedas su besisukančiu atspindžiu.
+   (922) Storis – pagal KORTOS plotį (cqw), ne pastovūs px: telefone 70 px korta su 5 px rėmu + 3 px nuožulna
+   prarasdavo ketvirtį paveikslo. Konteineris – tik rf-frame (šakniai jo dėti negalima: sukurtų stacking context). */
+.rvn-fin .rf-frame{container-type:inline-size}
+@supports not (width:1cqw){.rvn-fin.rvn-fin{--rw:2px}}
+.rvn-fin .rf-ring{padding:var(--rw,clamp(1.2px,1.6cqw,3px));background:conic-gradient(from var(--fa),var(--r1),var(--r2) 12%,var(--r1) 25%,var(--r3) 38%,var(--r1) 50%,var(--r2) 62%,var(--r1) 75%,var(--r3) 88%,var(--r1));-webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 .rvn-fin .rf-glow{box-shadow:0 0 14px 1px var(--gl),0 0 34px 2px var(--gl2);opacity:.9}
 /* aštrūs atspindžių ruožai – color-dodge: šviečia tik ten, kur pieš. šviesu (kaip tikra folija) */
 .rvn-fin .rf-bands{background:linear-gradient(112deg,transparent 20%,var(--b1) 29%,transparent 36%,transparent 40%,var(--b2) 50%,transparent 60%,transparent 64%,var(--b1) 71%,transparent 80%);background-size:240% 240%;background-position:var(--fx) var(--fy);mix-blend-mode:overlay}
@@ -67,14 +71,14 @@ const CSS = `
  background-size:260% 260%,100% 100%;background-position:var(--fx) var(--fy),0 0;background-blend-mode:multiply;mix-blend-mode:color-dodge;opacity:.3}
 .rvn-fin-silver .rf-mst,.rvn-fin-gold .rf-mst,.rvn-fin-silver .rf-bands,.rvn-fin-gold .rf-bands,.rvn-fin-silver .rf-core,.rvn-fin-gold .rf-core,.rvn-fin-silver .rf-spec,.rvn-fin-gold .rf-spec{-webkit-mask:linear-gradient(#000 57%,rgba(0,0,0,.18) 63%);mask:linear-gradient(#000 57%,rgba(0,0,0,.18) 63%)}
 /* dvigubas rėmas su nuožulna ir metalo atšvaitu į vidų */
-.rvn-fin .rf-bevel{inset:var(--rw,3px);border-radius:3.6% / 2.7%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.6),inset 0 0 0 2px var(--r3),inset 0 0 0 3px rgba(0,0,0,.45),inset 0 0 18px var(--gl2)}
+.rvn-fin .rf-bevel{inset:var(--rw,clamp(1.2px,1.6cqw,3px));border-radius:3.6% / 2.7%;box-shadow:inset 0 0 0 clamp(.3px,.35cqw,1px) rgba(0,0,0,.6),inset 0 0 0 clamp(.7px,.75cqw,2px) var(--r3),inset 0 0 0 clamp(1px,1.1cqw,3px) rgba(0,0,0,.45),inset 0 0 clamp(4px,6cqw,18px) var(--gl2)}
 /* ── SIDABRINĖ ── */
-.rvn-fin-silver{--rw:5px;--mc:#cfe0ff;--r1:#5d6878;--r2:#ffffff;--r3:#aab6c8;--gl:rgba(200,220,255,.55);--gl2:rgba(150,180,230,.22);--b1:rgba(200,220,255,.5);--b2:rgba(255,255,255,.75)}
+.rvn-fin-silver{--rw:clamp(1.2px,2.2cqw,5px);--mc:#cfe0ff;--r1:#5d6878;--r2:#ffffff;--r3:#aab6c8;--gl:rgba(200,220,255,.55);--gl2:rgba(150,180,230,.22);--b1:rgba(200,220,255,.5);--b2:rgba(255,255,255,.75)}
 .rvn-fin-silver .rf-tone{background:#7d8796;mix-blend-mode:saturation;opacity:.9;-webkit-mask:linear-gradient(transparent 56%,#000 62%);mask:linear-gradient(transparent 56%,#000 62%)}
 .rvn-fin-silver .rf-tone2{background:linear-gradient(180deg,#b9cdf0,#6f86b3);mix-blend-mode:color;opacity:.3;-webkit-mask:linear-gradient(transparent 56%,#000 62%);mask:linear-gradient(transparent 56%,#000 62%)}
 .rvn-fin-silver .rf-brush{opacity:.6;-webkit-mask:linear-gradient(transparent 56%,#000 62%);mask:linear-gradient(transparent 56%,#000 62%);background:repeating-linear-gradient(92deg,rgba(255,255,255,.16) 0 1px,transparent 1px 3px,rgba(0,0,0,.12) 3px 4px,transparent 4px 7px);mix-blend-mode:overlay}
 /* ── AUKSINĖ: lietas auksas ── */
-.rvn-fin-gold{--rw:5px;--mc:#ffbf3f;--r1:#7a4d06;--r2:#fff3b8;--r3:#f0b429;--gl:rgba(255,200,70,.65);--gl2:rgba(255,150,20,.28);--b1:rgba(255,200,90,.5);--b2:rgba(255,240,190,.75)}
+.rvn-fin-gold{--rw:clamp(1.2px,2.2cqw,5px);--mc:#ffbf3f;--r1:#7a4d06;--r2:#fff3b8;--r3:#f0b429;--gl:rgba(255,200,70,.65);--gl2:rgba(255,150,20,.28);--b1:rgba(255,200,90,.5);--b2:rgba(255,240,190,.75)}
 .rvn-fin-gold .rf-tone{background:linear-gradient(170deg,#ffd45a,#d08a10 55%,#ffcf4a);mix-blend-mode:color;opacity:.85;-webkit-mask:linear-gradient(transparent 56%,#000 62%);mask:linear-gradient(transparent 56%,#000 62%)}
 
 .rvn-fin-gold .rf-glit{background-image:var(--glit);filter:sepia(1) saturate(6) hue-rotate(-12deg) brightness(1.2)}
@@ -89,7 +93,7 @@ const CSS = `
 .rvn-fin-holo .rf-rbw,.rvn-fin-holo .rf-glit,.rvn-fin-holo .rf-bands{-webkit-mask:linear-gradient(#000 57%,transparent 63%);mask:linear-gradient(#000 57%,transparent 63%)}
 .rvn-fin-holo .rf-glit{background-image:var(--glitc);mix-blend-mode:color-dodge}
 /* ── REVERSE HOLO: žiba rėmas ir tekstas, rombų raštas ── */
-.rvn-fin-reverse{--r1:#1d5a78;--r2:#b8fff3;--r3:#ff9be8;--gl:rgba(120,240,255,.5);--gl2:rgba(255,120,220,.25);--b1:rgba(150,240,255,.4);--b2:rgba(255,255,255,.7);--rw:4px}
+.rvn-fin-reverse{--r1:#1d5a78;--r2:#b8fff3;--r3:#ff9be8;--gl:rgba(120,240,255,.5);--gl2:rgba(255,120,220,.25);--b1:rgba(150,240,255,.4);--b2:rgba(255,255,255,.7);--rw:clamp(1.2px,1.9cqw,4px)}
 .rvn-fin-reverse .rf-rbw{background:
  linear-gradient(112deg,#000 8%,#fff 24%,#1a1a1a 38%,#1a1a1a 46%,#fff 58%,#000 72%,#000 84%,#cfcfcf 92%,#000 100%),
  repeating-linear-gradient(45deg,#000 0 1px,#c4c4c4 1px 5px),
@@ -99,7 +103,7 @@ const CSS = `
 .rvn-fin-reverse .rf-rbw,.rvn-fin-reverse .rf-glit,.rvn-fin-reverse .rf-bands{-webkit-mask:linear-gradient(transparent 55%,#000 62%),linear-gradient(90deg,#000 0 7%,transparent 7% 93%,#000 93%);mask:linear-gradient(transparent 55%,#000 62%),linear-gradient(90deg,#000 0 7%,transparent 7% 93%,#000 93%)}
 .rvn-fin-reverse .rf-glit{background-image:var(--glitc)}
 /* ── PRIZMINĖ: skilusio krištolo skeveldros per visą kortą + aura ── */
-.rvn-fin-prism{--r1:#ffffff;--r2:#7af0ff;--r3:#ff7ae6;--gl:rgba(255,255,255,.7);--gl2:rgba(170,130,255,.45);--b1:rgba(255,255,255,.45);--b2:rgba(255,255,255,.85);--rw:4px}
+.rvn-fin-prism{--r1:#ffffff;--r2:#7af0ff;--r3:#ff7ae6;--gl:rgba(255,255,255,.7);--gl2:rgba(170,130,255,.45);--b1:rgba(255,255,255,.45);--b2:rgba(255,255,255,.85);--rw:clamp(1.2px,1.9cqw,4px)}
 .rvn-fin-prism .rf-ring{background:conic-gradient(from var(--fa),#ff2a6d,#ff9a2a,#f7ff3c,#39ff9c,#2ad4ff,#6a5cff,#ff3cf0,#ff2a6d)}
 .rvn-fin-prism .rf-rbw{background:
  linear-gradient(112deg,#000 4%,#fff 18%,#2a2a2a 30%,#fff 44%,#1a1a1a 56%,#fff 70%,#2a2a2a 82%,#fff 94%,#000 100%),
@@ -211,8 +215,7 @@ export function CardFinishLayer({ finish, mode = 'lite', seed, battle = false }:
         {!lite && <i className="rf-spec" />}
         {lite && <i className="rf-sweep" />}
       </i>
-      <i className="rf-bevel" />
-      <i className="rf-ring" />
+      <i className="rf-frame"><i className="rf-bevel" /><i className="rf-ring" /></i>
       {!lite && TWINKLES.map(([l, t, d, w], i) => (
         <i key={i} className="rf-tw" style={{ left: `${l}%`, top: `${t}%`, width: `${w}%`, animationDelay: `${d}s` }} />
       ))}

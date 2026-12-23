@@ -1,16 +1,16 @@
 {
-  "turn": "{{n}} ėj.",
-  "you": "TU",
-  "foe": "PRIEŠAS",
+  "turn": "{{n}} ėjimas",
+  "you": "Tu",
+  "foe": "Priešas",
   "youShort": "Tu",
   "foeShort": "Priešas",
-  "draws": "{{n}} k.",
+  "draws": "kortos: {{n}}",
   "kw": {
-    "battlecry": "KOVOS ŠŪKSNIS",
-    "lastwish": "PASKUTINIS NORAS",
-    "trigger": "TRIGERIS",
-    "reaction": "REAKCIJA",
-    "curse": "PRAKEIKSMAS"
+    "battlecry": "Kovos šūksnis",
+    "lastwish": "Paskutinis noras",
+    "trigger": "Suveikė",
+    "reaction": "Reakcija",
+    "curse": "Prakeiksmas"
   },
   "verb": {
     "attack": "puola",
@@ -34,7 +34,7 @@
     "all": "Viskas",
     "important": "Svarbu"
   },
-  "newItems": "↓ {{n}} nauji",
+  "newItems": "Nauji įrašai: {{n}}",
   "showOlder": "Rodyti senesnius ({{n}})",
   "empty": "Kova dar neprasidėjo",
   "detailsHint": "Bakstelėk – detalės"

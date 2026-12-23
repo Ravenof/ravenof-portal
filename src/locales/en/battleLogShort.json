@@ -1,16 +1,16 @@
 {
   "turn": "Turn {{n}}",
-  "you": "YOU",
-  "foe": "ENEMY",
+  "you": "You",
+  "foe": "Enemy",
   "youShort": "You",
   "foeShort": "Enemy",
-  "draws": "{{n}} c.",
+  "draws": "cards: {{n}}",
   "kw": {
-    "battlecry": "BATTLECRY",
-    "lastwish": "LAST WISH",
-    "trigger": "TRIGGER",
-    "reaction": "REACTION",
-    "curse": "CURSE"
+    "battlecry": "Battlecry",
+    "lastwish": "Last wish",
+    "trigger": "Trigger",
+    "reaction": "Reaction",
+    "curse": "Curse"
   },
   "verb": {
     "attack": "attacks",
@@ -34,7 +34,7 @@
     "all": "All",
     "important": "Key"
   },
-  "newItems": "↓ {{n}} new",
+  "newItems": "New entries: {{n}}",
   "showOlder": "Show older ({{n}})",
   "empty": "Battle not started yet",
   "detailsHint": "Tap for details"

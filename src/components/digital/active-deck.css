@@ -1,0 +1,74 @@
+/* ── Kaladės pasirinkimas prieš kovą (922) – pagal „Mano kaladės“ ───────────── */
+.rvn-ad-backdrop { position: fixed; inset: 0; z-index: 340; display: grid; place-items: center; padding: 8px; background: rgba(4,3,7,.86); backdrop-filter: blur(4px); }
+.rvn-ad { width: min(1120px, calc(100vw - 48px)); height: min(700px, calc(100dvh - 48px)); display: flex; flex-direction: column; outline: none; color: var(--ravenof-text-primary); background: linear-gradient(180deg, #171021, #0b0911 70%); border: 1px solid rgba(212,163,59,.45); box-shadow: 0 24px 80px rgba(0,0,0,.8); font: 500 16px/1.35 var(--ravenof-font-body); }
+.rvn-ad button { font: inherit; color: inherit; cursor: pointer; border-radius: 0; }
+.rvn-ad button:focus-visible { outline: 2px solid var(--ravenof-gold-bright); outline-offset: 2px; }
+.rvn-ad-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 14px 24px; border-bottom: 1px solid rgba(212,163,59,.22); }
+.rvn-ad-head h2 { margin: 0; font: 700 24px/1.2 var(--ravenof-font-display); letter-spacing: .02em; }
+.rvn-ad-close { width: 42px; height: 42px; display: grid; place-items: center; background: none; border: 1px solid var(--ravenof-border-strong); }
+.rvn-ad-body { flex: 1 1 0; min-height: 0; display: flex; }
+.rvn-ad-empty { flex: 1; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; color: var(--ravenof-text-secondary); }
+
+.rvn-ad-grid { flex: 1 1 0; min-width: 0; overflow-y: auto; padding: 26px 24px; display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 26px 18px; align-content: start; }
+.rvn-ad-box { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 0; background: none; border: 0; text-align: center; }
+.rvn-ad-art { position: relative; display: block; width: 100%; aspect-ratio: 1 / 1.36; margin-bottom: 10px; transition: transform .25s cubic-bezier(.2,.8,.2,1); }
+.rvn-ad-art::before { content: ''; position: absolute; left: -4%; right: -4%; bottom: -5%; height: 26%; border-radius: 50%; background: radial-gradient(ellipse, var(--c), transparent 68%); opacity: 0; transition: opacity .25s; }
+.rvn-ad-cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; filter: brightness(.62) saturate(.85) drop-shadow(0 12px 14px rgba(0,0,0,.7)); transition: filter .25s; }
+.rvn-ad-nocover { position: absolute; inset: 4% 12% 0; display: grid; place-items: center; border: 1px solid color-mix(in srgb, var(--c) 60%, transparent); background: linear-gradient(170deg, color-mix(in srgb, var(--c) 26%, #0d0a14), #0d0a14 75%); filter: brightness(.7); }
+.rvn-ad-nocover img { width: 56%; height: auto; }
+.rvn-ad-box:hover .rvn-ad-cover, .rvn-ad-box:hover .rvn-ad-nocover { filter: brightness(.85) drop-shadow(0 12px 14px rgba(0,0,0,.7)); }
+.rvn-ad-box[aria-checked="true"] .rvn-ad-art { transform: translateY(-6px) scale(1.05); }
+.rvn-ad-box[aria-checked="true"] .rvn-ad-art::before { opacity: .75; }
+.rvn-ad-box[aria-checked="true"] .rvn-ad-cover, .rvn-ad-box[aria-checked="true"] .rvn-ad-nocover { filter: drop-shadow(0 16px 18px rgba(0,0,0,.8)); }
+.rvn-ad-box[data-bad] .rvn-ad-cover { filter: saturate(.3) brightness(.5); }
+.rvn-ad-box[data-bad][aria-checked="true"] .rvn-ad-cover { filter: saturate(.7) brightness(.85) drop-shadow(0 16px 18px rgba(0,0,0,.8)); }
+.rvn-ad-ribbon { position: absolute; top: -4px; left: 50%; transform: translateX(-50%); z-index: 2; padding: 4px 13px; font: 700 13px/1.1 var(--ravenof-font-body); color: #1a0f04; background: linear-gradient(180deg, #ffe08a, #d4a33b); clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+.rvn-ad-name { max-width: 100%; font: 700 15.5px/1.2 var(--ravenof-font-display); color: #cfc4b1; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rvn-ad-box[aria-checked="true"] .rvn-ad-name { color: var(--ravenof-gold-bright); }
+.rvn-ad-meta { margin-top: 3px; font-size: 14px; color: var(--ravenof-text-secondary); }
+.rvn-ad-box[data-bad] .rvn-ad-meta { color: #e59a92; }
+
+.rvn-ad-panel { flex: 0 0 340px; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid rgba(212,163,59,.22); background: rgba(0,0,0,.28); }
+.rvn-ad-info { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 24px; }
+.rvn-ad-info h3 { margin: 0 0 8px; font: 700 26px/1.15 var(--ravenof-font-display); overflow-wrap: anywhere; }
+.rvn-ad-info p { margin: 0 0 3px; color: var(--ravenof-text-secondary); }
+.rvn-ad-info .rvn-ad-valid { margin-top: 12px; font-weight: 700; color: #e59a92; }
+.rvn-ad-info .rvn-ad-valid[data-ok] { color: #8fcf9f; }
+.rvn-ad-av { display: flex; align-items: center; gap: 12px; margin-top: 22px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.08); }
+.rvn-ad-face { flex: none; width: 48px; height: 48px; border: 1px solid rgba(212,163,59,.5); background: #17131c; overflow: hidden; }
+.rvn-ad-face:empty { display: none; }
+.rvn-ad-face img, .rvn-ad-faces img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; display: block; }
+.rvn-ad-avname { flex: 1; min-width: 0; font-weight: 600; line-height: 1.25; }
+.rvn-ad-avname small { display: block; font: 500 13.5px/1.3 var(--ravenof-font-body); color: var(--ravenof-text-secondary); }
+.rvn-ad-av button { flex: none; padding: 8px 0; background: none; border: 0; color: var(--ravenof-gold-bright); text-decoration: underline; text-underline-offset: 4px; }
+.rvn-ad-faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 8px; margin-top: 14px; }
+.rvn-ad-faces p, .rvn-ad-faces .rvn-ad-global { grid-column: 1 / -1; }
+.rvn-ad-faces button { aspect-ratio: 1; padding: 0; overflow: hidden; background: #17131c; border: 1px solid rgba(255,255,255,.16); }
+.rvn-ad-faces button[aria-pressed="true"] { border: 2px solid var(--ravenof-gold-bright); }
+.rvn-ad-faces .rvn-ad-global { aspect-ratio: auto; min-height: 42px; background: none; }
+.rvn-ad-acts { flex: none; padding: 16px 24px 20px; display: flex; flex-direction: column; gap: 10px; }
+.rvn-ad .rvn-ad-cta { min-height: 54px; padding: 0 24px; border: 0; background: var(--ravenof-grad-gold); color: var(--ravenof-on-gold); font: 700 17px/1.1 var(--ravenof-font-display); }
+.rvn-ad .rvn-ad-cta:disabled { filter: grayscale(.8) brightness(.55); cursor: default; }
+.rvn-ad .rvn-ad-edit { min-height: 44px; background: none; border: 1px solid var(--ravenof-border-strong); }
+
+/* telefonas (gulsčias) */
+@media (max-height: 520px), (max-width: 900px) {
+  .rvn-ad { width: calc(100vw - 16px); height: calc(100dvh - 16px); font-size: 13.5px; }
+  .rvn-ad-head { padding: 6px 8px 6px 16px; }
+  .rvn-ad-head h2 { font-size: 17px; }
+  .rvn-ad-close { width: 38px; height: 38px; }
+  .rvn-ad-grid { grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 16px 10px; padding: 16px 12px; }
+  .rvn-ad-name { font-size: 12.5px; }
+  .rvn-ad-meta, .rvn-ad-avname small { font-size: 12px; }
+  .rvn-ad-ribbon { font-size: 11px; padding: 3px 10px; }
+  .rvn-ad-panel { flex-basis: min(272px, 38vw); }
+  .rvn-ad-info { padding: 12px 14px; }
+  .rvn-ad-info h3 { font-size: 18px; margin-bottom: 4px; }
+  .rvn-ad-info .rvn-ad-valid { margin-top: 6px; }
+  .rvn-ad-av { margin-top: 10px; padding-top: 10px; gap: 8px; }
+  .rvn-ad-face { width: 38px; height: 38px; }
+  .rvn-ad-acts { padding: 8px 14px 10px; flex-direction: row; gap: 8px; }
+  .rvn-ad .rvn-ad-cta { flex: 1 1 auto; min-height: 44px; padding: 0 10px; font-size: 14px; }
+  .rvn-ad .rvn-ad-edit { flex: none; padding: 0 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .rvn-ad-art, .rvn-ad-cover { transition: none; } }

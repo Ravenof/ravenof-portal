@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client'
 import { t } from '@/lib/i18n/core'
 import { getBattleFormat } from '@/lib/game/format'
 import { DECKS_VISIBLE_OR } from '@/lib/game/hiddenFactions'
+import { botAvatar } from './bots'
 import type { GrantedReward, PendingRewardChoice, RewardDefinition } from '@/lib/progression'
 import type {
   RankedSeason, RankedProfile, RankedMatchRow, LeaderboardRow,
@@ -48,9 +49,12 @@ export type BotOpponent = {
 /** Botas DRAUGIŠKAI kovai (be reitingo profilio; atsitiktinis iš aktyvių). */
 export async function pickFriendlyBot(): Promise<BotOpponent | null> {
   const supabase = createClient()
-  const { data, error } = await supabase.rpc('rvn_pick_friendly_bot')
+  let { data, error } = await supabase.rpc('rvn_pick_friendly_bot', { p_format: getBattleFormat() })
+  // DB dar be 20261223b (funkcija be formato)
+  if (error) ({ data, error } = await supabase.rpc('rvn_pick_friendly_bot'))
   if (error) { console.warn('[pvp] pick_friendly_bot:', error.message); return null }
-  return (data as BotOpponent) ?? null
+  const bot = (data as BotOpponent) ?? null
+  return bot && { ...bot, avatar: botAvatar(bot.slug, bot.avatar) ?? bot.avatar }
 }
 
 /** Parenka botą po matchmaking timeout'o (gerbia anti-repeat per last_opponent_ids). */
@@ -115,7 +119,8 @@ export type RankedTopData = { myPosition: number | null; rows: TopRow[] }
 export async function getRankedTop(scope: 'all' | 'friends'): Promise<RankedTopData | null> {
   const { data, error } = await createClient().rpc('rvn_leaderboard_v2', { p_format: getBattleFormat(), p_scope: scope })
   if (error || !data) { console.warn('[ranked] top:', error?.message); return null }
-  return data as RankedTopData
+  const top = data as RankedTopData
+  return { ...top, rows: top.rows.map((r) => ({ ...r, avatar: botAvatar(r.id, r.avatar) })) }
 }
 
 export async function getRecentMatches(limit = 10): Promise<RankedMatchRow[]> {

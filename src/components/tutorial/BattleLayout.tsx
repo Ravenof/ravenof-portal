@@ -26,8 +26,11 @@ export interface BattleLayoutProps {
   dFieldRow: () => React.ReactNode
   renderOppHand: (big?: boolean) => React.ReactNode
   renderHand: () => React.ReactNode
-  renderLog: () => React.ReactNode
+  /** Skydelis Žurnalas / Pokalbis; `extra` – mygtukas skirtukų juostos gale. */
+  renderLog: (extra?: React.ReactNode) => React.ReactNode
   renderLogStrip?: () => React.ReactNode
+  chatUnread?: number
+  onLogOpen?: (open: boolean) => void
   renderEndTurn: () => React.ReactNode
   renderDiscardGold: () => React.ReactNode
   turnDeadline?: number | null
@@ -81,15 +84,9 @@ export default function BattleLayout(props: BattleLayoutProps) {
   // SAVO avatarą (intuityvu) — nuo to priklauso, kurioje vietoje ratas išnyra.
   const [emoteOpen, setEmoteOpen] = useState<null | 'rail' | 'avatar'>(null)
   const avTapRef = useRef(0)
-  const [logExpanded, setLogExpanded] = useState(false)
+  const [logExpanded, setLogExpandedState] = useState(false)
+  const setLogExpanded = (v: boolean) => { setLogExpandedState(v); props.onLogOpen?.(v) }
   const logTouchX = useRef<number | null>(null)
-  const logScrollRef = useRef<HTMLDivElement>(null)
-  // išskleidus (ir augant įrašams) — visada rodyti naujausius (apačioje)
-  useEffect(() => {
-    if (!logExpanded) return
-    const el = logScrollRef.current
-    if (el) el.scrollTop = el.scrollHeight
-  }, [logExpanded, game?.log?.length])
   const EMOTES = ['👋', '😎', '🔥', '😂', '😅', '🤝']
   const k = props.k ?? 1
   const kk = Math.min(k, 1.5)            // šoninių juostų turinys: saikingiau, kad tilptų į juostos plotį
@@ -117,7 +114,7 @@ export default function BattleLayout(props: BattleLayoutProps) {
         <aside className="flex flex-col gap-1 min-h-0 overflow-hidden">
           <RailCard style={railPanel} className="shrink-0 flex items-center justify-between p-1">
             <button onClick={() => setEmoteOpen((v) => (v ? null : 'rail'))} title="Emote" className="combat-round-icon text-[15px]" style={{ filter: emoteOpen === 'rail' ? 'brightness(1.25)' : undefined }}>😊</button>
-            <button onClick={() => setLogExpanded((v) => !v)} title={t('battle.layout.log')} className="combat-round-icon" style={{ filter: logExpanded ? 'brightness(1.25)' : undefined }}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/ravenof-ui/combat/icons/icon-log.png" alt="" /></button>
+            <button onClick={() => setLogExpanded(!logExpanded)} aria-label={t('battle.side.log')} className="combat-round-icon relative" style={{ filter: logExpanded ? 'brightness(1.25)' : undefined }}>{!!props.chatUnread && <span className="rvn-side-count absolute -top-1 -right-1">{props.chatUnread}</span>}{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/ravenof-ui/combat/icons/icon-log.png" alt="" /></button>
           </RailCard>
           {/* Priešo artefaktai + reakcijos */}
           <div className="shrink-0 flex flex-col items-center gap-0.5">{renderArtifactRow('ai')}{renderReactionRow('ai')}</div>
@@ -134,18 +131,13 @@ export default function BattleLayout(props: BattleLayoutProps) {
         {/* ── Mūšio žurnalo DRAWER (platus; tap bet kur šalia — susitraukia) ── */}
         {logExpanded && (
           <>
-            <div className="absolute inset-0 z-[24]" style={{ background: 'rgba(4,3,8,0.35)' }} onClick={() => setLogExpanded(false)} />
-            <div className="absolute left-0 top-0 bottom-0 z-[25] flex flex-col rounded-2xl overflow-hidden"
-              style={{ width: 'min(340px, 44vw)', background: 'linear-gradient(160deg, rgba(17,13,26,0.98), rgba(8,6,12,0.99))', border: '1px solid rgba(240,180,41,0.4)', boxShadow: '10px 0 34px rgba(0,0,0,0.65)' }}
+            <div className="absolute inset-0 z-[34]" style={{ background: 'rgba(4,3,8,0.35)' }} onClick={() => setLogExpanded(false)} />
+            <div className="absolute left-0 top-0 bottom-0 z-[35] flex flex-col overflow-hidden"
+              style={{ width: 'min(340px, 44vw)', background: '#100d14', border: '1px solid rgba(198,161,79,0.5)', boxShadow: '10px 0 34px rgba(0,0,0,0.65)' }}
               onClick={(e) => e.stopPropagation()}
               onTouchStart={(e) => { logTouchX.current = e.touches[0].clientX }}
               onTouchEnd={(e) => { if (logTouchX.current == null) return; const dx = e.changedTouches[0].clientX - logTouchX.current; logTouchX.current = null; if (dx < -30) setLogExpanded(false) }}>
-              <div className="shrink-0 flex items-center justify-between px-3 pt-2 pb-1.5" style={{ borderBottom: '1px solid rgba(240,180,41,0.2)' }}>
-                <span className="text-[10px] uppercase tracking-widest font-bold" style={{ color: 'var(--gold)', fontFamily: 'var(--rvn-font-display)' }}>{t('battle.layout.log')}</span>
-                <button onClick={() => setLogExpanded(false)} aria-label={t('battle.layout.close')} className="combat-round-icon" style={{ width: 28, height: 28 }}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/ravenof-ui/combat/icons/icon-close.png" alt="" style={{ width: 13, height: 13 }} /></button>
-              </div>
-              <div ref={logScrollRef} className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-1 px-2.5 py-2">{renderLog()}</div>
-              <div className="shrink-0 px-3 pb-1.5 text-center" style={{ fontSize: 8.5, color: 'rgba(150,160,185,0.5)' }}>{t('battle.layout.logHint')}</div>
+              {renderLog(<button type="button" onClick={() => setLogExpanded(false)} aria-label={t('battle.layout.close')} className="combat-round-icon">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/ravenof-ui/combat/icons/icon-close.png" alt="" style={{ width: 13, height: 13 }} /></button>)}
             </div>
           </>
         )}

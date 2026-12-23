@@ -1,0 +1,92 @@
+/* ── Kovos šoninis skydelis (922): skirtukai Žurnalas / Pokalbis ──────────────
+   Ta pati kalba kaip lentos rėmai: plokštuma, plonos aukso linijos, Cinzel
+   antraštėms. Jokių piliulių, spalvotų brūkšnių ar sistemos šrifto. */
+.rvn-side {
+  --ls-gold: #c6a14f; --ls-foe: #b9747c; --ls-text: #e2d8c4; --ls-dim: #988d7c; --ls-line: rgba(198,161,79,.2);
+  --ls-fs: 14px;
+  display: flex; flex-direction: column; height: 100%; min-height: 0; min-width: 0;
+  color: var(--ls-text); font: 500 var(--ls-fs)/1.25 var(--ravenof-font-body); font-variant-numeric: lining-nums tabular-nums;
+}
+.rvn-side[data-mode="drawer"] { --ls-fs: 13px; }
+.rvn-side button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.rvn-side button:focus-visible, .rvn-side input:focus-visible { outline: 1px solid var(--ls-gold); outline-offset: -1px; }
+
+/* skirtukai */
+.rvn-side-tabs { flex: none; display: flex; align-items: stretch; height: 42px; border-bottom: 1px solid var(--ls-line); }
+.rvn-side[data-mode="drawer"] .rvn-side-tabs { height: 38px; }
+.rvn-side .rvn-side-tab {
+  flex: 1 1 0; min-width: 0; position: relative; display: flex; align-items: center; justify-content: center; gap: 6px;
+  font: 700 12px/1 var(--ravenof-font-display); letter-spacing: .06em; color: var(--ls-dim);
+}
+.rvn-side .rvn-side-tab:hover { color: var(--ls-text); }
+.rvn-side .rvn-side-tab[aria-selected="true"] { color: var(--ls-gold); background: linear-gradient(0deg, rgba(198,161,79,.13), transparent); }
+.rvn-side .rvn-side-tab[aria-selected="true"]::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--ls-gold); }
+.rvn-side .rvn-side-tab[data-single] { cursor: default; background: none; }
+.rvn-side .rvn-side-tab[data-single]::after { display: none; }
+.rvn-side-count { min-width: 17px; height: 17px; padding: 0 4px; display: inline-grid; place-items: center; background: #a8323a; color: #fff; font: 700 11px/1 var(--ravenof-font-body); }
+.rvn-side-extra { flex: none; display: flex; align-items: center; padding: 0 4px; }
+.rvn-side-body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+
+/* žurnalas */
+.rvn-log-filter { flex: none; display: flex; justify-content: flex-end; gap: 14px; padding: 6px 10px 5px; font-size: 12.5px; }
+.rvn-side .rvn-log-filter button { color: var(--ls-dim); padding: 3px 0; border-bottom: 1px solid transparent; }
+.rvn-side .rvn-log-filter button[aria-pressed="true"] { color: var(--ls-text); border-bottom-color: var(--ls-gold); }
+.rvn-log-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(198,161,79,.35) transparent; }
+.rvn-log-turn {
+  position: sticky; top: 0; z-index: 2; display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  padding: 7px 10px 6px; background: linear-gradient(90deg, #211a16, #100d14); border-block: 1px solid var(--ls-line);
+  font: 700 12px/1.1 var(--ravenof-font-display); color: var(--ls-gold);
+}
+.rvn-log-turn[data-side="ai"] { color: var(--ls-foe); background: linear-gradient(90deg, #24141a, #100d14); border-color: rgba(185,116,124,.25); }
+.rvn-log-turn small { font: 500 12.5px/1.1 var(--ravenof-font-body); color: var(--ls-dim); white-space: nowrap; }
+.rvn-log-act { display: flex; gap: 9px; padding: 7px 10px; cursor: pointer; border-top: 1px solid rgba(255,255,255,.045); }
+.rvn-log-turn + .rvn-log-act { border-top: 0; }
+.rvn-log-act:hover { background: rgba(198,161,79,.06); }
+.rvn-log-main { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; justify-content: center; }
+.rvn-log-kw { font-size: 12px; line-height: 1; }
+.rvn-log-row { display: flex; flex-wrap: wrap; align-items: center; column-gap: 7px; row-gap: 2px; min-width: 0; }
+.rvn-log-name { flex: 1 1 44px; min-width: 0; overflow-wrap: anywhere; }
+.rvn-log-row[data-src] .rvn-log-name { font-weight: 700; }
+.rvn-log-row[data-target] { color: #c9bea9; }
+.rvn-log-hits { display: inline-flex; flex-wrap: wrap; align-items: center; column-gap: 8px; margin-left: auto; }
+.rvn-log-thumb { position: relative; flex: none; overflow: hidden; background: #17131c; border: 1px solid rgba(198,161,79,.55); }
+.rvn-log-thumb[data-side="ai"] { border-color: rgba(185,116,124,.7); }
+.rvn-log-thumb[data-dead] > * { filter: grayscale(1) brightness(.5); }
+.rvn-log-thumb > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rvn-log-thumb > .rvn-log-art { position: absolute; width: 180%; max-width: none; height: auto; left: -42%; top: -10%; }
+.rvn-hit { font-weight: 700; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+.rvn-hit small { font-size: .86em; font-weight: 500; color: var(--ls-dim); }
+.rvn-hit[data-k="dmg"] { color: #ec8a78; }
+.rvn-hit[data-k="heal"], .rvn-hit[data-k="buff"] { color: #8fcf9f; }
+.rvn-hit[data-k="debuff"], .rvn-hit[data-k="death"] { color: #cf7a76; }
+.rvn-hit[data-k="zero"], .rvn-hit[data-k="note"] { color: var(--ls-dim); font-weight: 500; }
+.rvn-hit[data-k="gold"] { color: #e3bd62; }
+.rvn-hit[data-k="status"] { color: #c3b6dc; font-weight: 500; }
+.rvn-hit[data-off] { opacity: .55; text-decoration: line-through; }
+.rvn-log-more { padding: 6px 8px; background: rgba(0,0,0,.38); font-size: .93em; line-height: 1.4; color: #bdb29f; }
+.rvn-log-more p { margin: 0 0 3px; }
+.rvn-side .rvn-log-older, .rvn-side .rvn-log-new { flex: none; width: 100%; padding: 8px; color: var(--ls-gold); font-size: 12.5px; }
+.rvn-side .rvn-log-new { border-top: 1px solid var(--ls-line); background: rgba(198,161,79,.1); font-weight: 700; }
+.rvn-log-empty { margin: auto; padding: 16px; text-align: center; color: var(--ls-dim); }
+
+/* siaura telefono juosta */
+.rvn-log-strip { width: 100%; margin-top: auto; display: flex; flex-direction: column; gap: 4px; color: #e2d8c4; font: 600 12px/1.1 var(--ravenof-font-body); font-variant-numeric: lining-nums tabular-nums; --ls-dim: #988d7c; }
+.rvn-log-strip-row { display: flex; align-items: center; gap: 4px; min-width: 0; opacity: .7; }
+.rvn-log-strip-row:last-child { opacity: 1; }
+.rvn-log-strip-row .rvn-log-hits { column-gap: 5px; margin-left: 2px; }
+
+/* pokalbis */
+.rvn-chat-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px; display: flex; flex-direction: column; gap: 9px; scrollbar-width: thin; scrollbar-color: rgba(198,161,79,.35) transparent; }
+.rvn-chat-msg { margin: 0; line-height: 1.35; overflow-wrap: anywhere; user-select: text; }
+.rvn-chat-msg b { display: block; font: 700 12px/1.3 var(--ravenof-font-display); color: var(--ls-foe); }
+.rvn-chat-msg[data-mine] b { color: var(--ls-gold); }
+.rvn-chat-form { flex: none; display: flex; align-items: center; gap: 4px; border-top: 1px solid var(--ls-line); padding: 6px 6px 6px 0; }
+.rvn-side .rvn-chat-form input {
+  flex: 1 1 0; min-width: 0; height: 42px; padding: 0 10px; border: 0; border-radius: 0; background: transparent; color: var(--ls-text);
+  font: 500 16px/1 var(--ravenof-font-body); /* 16px – iOS nepriartina */
+}
+.rvn-side .rvn-chat-form input::placeholder { color: var(--ls-dim); opacity: 1; }
+.rvn-side .rvn-chat-form .combat-send { flex: none; background: transparent url('/ravenof-ui/combat/buttons/btn-send.png') center / contain no-repeat; }
+.rvn-side .rvn-chat-form .combat-send:disabled { opacity: .45; cursor: default; }
+.rvn-side .rvn-chat-peek { flex: none; display: block; width: 100%; text-align: left; padding: 8px 10px; border-top: 1px solid var(--ls-line); background: rgba(185,116,124,.1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rvn-chat-peek b { color: var(--ls-foe); font-weight: 700; }
