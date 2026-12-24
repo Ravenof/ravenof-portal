@@ -47,7 +47,7 @@ const DEFS: Record<string, Def> = {
   avatar_frame:  { asset: '/ravenof-ui/combat/avatars/frames/af-varnagrado-gelezis.webp', name: 'rewards.item.avatar_frame.name', desc: 'rewards.item.avatar_frame.desc', opticalScale: 1.05 },
   card_finish_kit: { asset: '/card-backs/v2/cb-default.webp', name: 'rewards.item.card_finish_kit.name', desc: 'rewards.item.card_finish_kit.desc', opticalScale: 0.95 },
   card:          { asset: I + 'nav-collection.png', name: 'rewards.item.card.name',         desc: 'rewards.item.card.desc' },
-  badge:         { asset: I + 'fi-ranked.png',   name: 'rewards.item.badge.name',  desc: 'rewards.item.badge.desc' },
+  badge:         { asset: I + 'fi-ranked.png?v=2',   name: 'rewards.item.badge.name',  desc: 'rewards.item.badge.desc' },
   missing:       { asset: REWARD_MISSING_ASSET,  name: 'rewards.item.missing.name',         desc: 'rewards.item.missing.desc', opticalScale: 0.95 },
 }
 
