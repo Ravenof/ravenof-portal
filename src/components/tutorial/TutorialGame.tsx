@@ -94,6 +94,7 @@ import { collectDeckCinematicPosters, preloadCinematicPosters, collectDeckCinema
 import { comicTimes } from '@/lib/game/comicStage'
 import { markCineBusy } from '@/lib/game/cineBusy'
 import { ArenaBackground, randomArena, type ArenaKey } from './ArenaBackground'
+import { fieldArenaUrl } from './fieldArenaUrl'
 import { BattleFxLayer, type BattleFxHandle, type AoeVariant } from './BattleFxLayer'
 import BattleLayout from './BattleLayout'
 import { factionPalette, PROJECTILE_COLOR, factionDirectionalKind } from '@/lib/game/effectAnimations'
@@ -5512,8 +5513,8 @@ doAction({ t: 'endTurn', actor: 'you' })
 
   // ── LAUKO kortos FX: žemės drebėjimas + arenos fono keitimas ──
   // Sužaidus lauko kortą (bet kurio žaidėjo, veikia ir PvP sync'ui, nes stebim state):
-  // 3 s viskas dreba, arena fade'ina į lauko kortos backgroundUrl (admin upload).
-  const fieldBgUrl = game?.field?.card.gameplay?.fieldEffectConfig?.backgroundUrl ?? null
+  // 3 s viskas dreba, arena fade'ina į lauko kortos foną (žr. fieldArenaUrl).
+  const fieldBgUrl = fieldArenaUrl(game?.field?.card.id, game?.field?.card.gameplay?.fieldEffectConfig?.backgroundUrl)
   const [fieldQuake, setFieldQuake] = useState(false)
   const prevFieldUid = useRef<string | null | undefined>(undefined)
   useEffect(() => {
