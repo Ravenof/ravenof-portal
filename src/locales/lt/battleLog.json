@@ -28,6 +28,7 @@
   },
   "attackUnit": "⚔ „{{card}}\" ({{atk}} ATK) atakuoja „{{target}}\" – abu traukia po ŽMK!",
   "auraDoublePlayerDmg": "☠×2 Aura padvigubina žalą žaidėjui: {{dmg}}.",
+  "auraAbsorbDmg": "🛡 „{{card}}\" sugeria {{dmg}} žalos.",
   "auraReduceDmg": "🛡 Aura sumažina žalą −{{pct}}%: „{{card}}\" {{before}} → {{dmg}}.",
   "battlecry": "📣 „{{card}}\" Kovos šūksnis!",
   "battlecryAwaitTarget": "📣 „{{card}}\" Kovos šūksnis laukia taikinio — paspausk švytinčią kortą ir pasirink taikinį!",

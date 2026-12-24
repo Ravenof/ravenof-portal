@@ -9,6 +9,7 @@
 // ══════════════════════════════════════════════════════════════════════════════
 import { create } from 'zustand'
 import { createClient } from '@/lib/supabase/client'
+import { TOURNAMENTS_ENABLED } from '@/lib/tournament/enabled'
 
 export type UnlockFeature =
   | 'daily' | 'deckBuilder' | 'pveNormal' | 'friends' | 'ranked' | 'season'
@@ -39,7 +40,9 @@ export const useUnlocks = create<UnlockState>((set) => ({
         const { data, error } = await createClient().rpc('rvn_get_unlocks')
         const d = data as { level?: number; allOpen?: boolean; features?: Record<string, number> } | null
         if (error || !d || typeof d.level !== 'number') return // lieka „viskas atvira"
-        set({ loaded: true, level: d.level, allOpen: !!d.allOpen, features: (d.features ?? {}) as UnlockState['features'] })
+        const feats = { ...(d.features ?? {}) }
+        if (!TOURNAMENTS_ENABLED) delete feats.tournaments   // paslėpto režimo nežadam ir lygių kelyje
+        set({ loaded: true, level: d.level, allOpen: !!d.allOpen, features: feats as UnlockState['features'] })
         lastFetch = Date.now()
       } catch { /* fail-open */ } finally { inflight = null }
     })()

@@ -28,6 +28,7 @@
   },
   "attackUnit": "⚔ \"{{card}}\" ({{atk}} ATK) attacks \"{{target}}\" – both draw a DMD!",
   "auraDoublePlayerDmg": "☠×2 An aura doubles the damage to the player: {{dmg}}.",
+  "auraAbsorbDmg": "🛡 \"{{card}}\" absorbs {{dmg}} damage.",
   "auraReduceDmg": "🛡 An aura reduces damage by −{{pct}}%: \"{{card}}\" {{before}} → {{dmg}}.",
   "battlecry": "📣 \"{{card}}\" Battlecry!",
   "battlecryAwaitTarget": "📣 \"{{card}}\" Battlecry is waiting for a target — tap the glowing card and pick a target!",

@@ -768,6 +768,11 @@ export function GameplayConfigEditor({ initial, isField, isChampion = false, isC
                 <label style={labelStyle}>Žala −% (0–90)</label>
                 <input type="number" min={0} max={90} value={pa?.auraDamageReductionPct ?? 0}
                   onChange={(e) => setPa({ auraDamageReductionPct: Math.min(90, Math.max(0, Number(e.target.value))) || undefined })} style={inputStyle} />
+                <label className="flex items-center gap-1.5 text-[10px] mt-1" style={{ color: 'var(--text-secondary)' }}>
+                  <input type="checkbox" checked={!!pa?.auraReducedDamageToSelf} className="w-3.5 h-3.5 accent-yellow-400"
+                    onChange={(e) => setPa({ auraReducedDamageToSelf: e.target.checked || undefined })} />
+                  Sugertą žalą gauna pats artefaktas
+                </label>
               </div>
             </div>
           )

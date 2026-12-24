@@ -528,6 +528,7 @@ export type PassiveAuraConfig = {
   auraHeroDamageDouble?: boolean       // kol korta lauke – abiejų žaidėjų gaunama žala dviguba
   // ── Žalos mažinimas procentais (aura): paveiktiems padarams žala −X% ──
   auraDamageReductionPct?: number      // 0–100; paveiktų padarų gaunama žala sumažinama X%
+  auraReducedDamageToSelf?: boolean    // artefaktas: sumažintą (sugertą) žalą gauna pati korta (Amžių skydas)
   // ── Nemirtingumas (aura): paveikti padarai negali žūti – lieka su 1 HP ──
   auraImmortal?: boolean               // paveikti padarai nežūsta (HP nukrenta iki min. 1)
   // ── Burtų žalos priedas (aura): paveiktos pusės burtai daro +X žalos ──

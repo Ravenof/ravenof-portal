@@ -93,7 +93,7 @@ export function collectMatchStats(g: GameState, me: Side = 'you'): MatchStatsPay
         break
       case 'damage': {
         // `side` = kas GAVO žalos → mūsų padaryta žala = priešo pusės įrašai
-        if (e.side === foe) {
+        if (e.side === foe && k !== 'battleLog.auraReduceDmg') {   // „aura sumažina“ – tik pranešimas, tikra žala ateina kitu įrašu
           const v = e.value ?? 0
           damageDealt += v
           if (!e.cardName) faceDamage += v          // be kortos vardo = žala priešininkui (herojui)

@@ -161,16 +161,24 @@ export function getProgressionConfig(): Promise<ProgressionResult<ProgressionCon
 //  Kviečiama PO to, kai kova jau užregistruota per rvn_report_match_v2.
 //  Idempotentiška per matches eilutę.
 // ════════════════════════════════════════════════════════════════════════════
-export function reportMatchStats(
+export async function reportMatchStats(
   clientMatchId: string,
   // Priimam visą MatchStatsPayload (įskaitant game-feel telemetriją) — serveris
   // p_stats jsonb'e ima tik tuos raktus, kurių jam reikia questams.
   stats: Record<string, number>,
   deckFactionId?: number | null,
 ) {
-  return call<{ ok: true; duplicate: boolean }>('rvn_report_match_stats', {
+  const send = () => call<{ ok: true; duplicate: boolean }>('rvn_report_match_stats', {
     p_client_match_id: clientMatchId,
     p_stats: stats,
     p_deck_faction_id: deckFactionId ?? null,
   })
+  let r = await send()
+  // Kova serveryje dar neįrašyta arba trūktelėjo ryšys – kartojam (serveris dublikatų neskaičiuoja).
+  for (const wait of [1500, 4000]) {
+    if (r && !('error' in r && r.error)) break
+    await new Promise((res) => setTimeout(res, wait))
+    r = await send()
+  }
+  return r
 }

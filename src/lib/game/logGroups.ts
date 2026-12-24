@@ -204,6 +204,8 @@ export function groupLog(log: GameEvent[]): LogAction[] {
         if (e.statusEvt === 'destroy' && e.statusId === 'shield') { targetFor(cur, refOf(e)).hits.push({ t: 'block', statusId: 'shield' }); pendingZmk = undefined; continue }
         if (key === 'battleLog.auraReduceDmg' || key === 'battleLog.auraDoublePlayerDmg' || key.startsWith('battleLog.overkill')) continue
         const tg = targetFor(cur, refOf(e))
+        // Artefakto sugerta žala – atskiras taikinys; ŽMK priklauso pagrindiniam smūgiui, kuris eina iškart po jos
+        if (key === 'battleLog.auraAbsorbDmg') { tg.hits.push({ t: 'dmg', value: val, zmk: undefined, hpAfter: undefined, left: undefined }); continue }
         const hp = e.params?.hp, maxHp = e.params?.maxHp
         tg.hits.push({ t: 'dmg', value: val, zmk: pendingZmk, hpAfter: hp != null && maxHp != null ? `${hp}/${maxHp}` : undefined, left: e.params?.left != null ? Number(e.params.left) : undefined })
         pendingZmk = undefined

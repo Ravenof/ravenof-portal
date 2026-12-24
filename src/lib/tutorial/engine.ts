@@ -939,7 +939,11 @@ function unitHasKw(u: BoardUnit, kw: 'taunt' | 'shield' | 'stealth' | 'sprint'):
 }
 /** Visos pasyvios auros (padarų/artefaktų), veikiančios konkretų padarą (uid, savininkas). */
 function aurasAffecting(g: GameState, ownerSide: Side, uid: string): PassiveAura[] {
-  const out: PassiveAura[] = []
+  return auraSourcesAffecting(g, ownerSide, uid).map((x) => x.cfg)
+}
+/** Tas pats, bet kartu su auros šaltiniu (928: Amžių skydas sugertą žalą gauna pats). */
+function auraSourcesAffecting(g: GameState, ownerSide: Side, uid: string): { cfg: PassiveAura; side: Side; src: BoardUnit | BoardArtifact }[] {
+  const out: { cfg: PassiveAura; side: Side; src: BoardUnit | BoardArtifact }[] = []
   const ownerUnit = P(g, ownerSide).units.find((u) => u?.uid === uid)
   const unitSubtype = (ownerUnit?.card.subtype ?? '').trim().toLowerCase()
   for (const sd of allSeats(g)) {
@@ -960,7 +964,7 @@ function aurasAffecting(g: GameState, ownerSide: Side, uid: string): PassiveAura
       if (cfg.auraFaction && ownerUnit?.card.factionId !== cfg.auraFaction) continue
       if (cfg.auraFromGraveyardOnly && ownerUnit?.summonedFrom !== 'graveyard') continue
       if (cfg.auraRequiresKeyword && (!ownerUnit || !unitHasKw(ownerUnit, cfg.auraRequiresKeyword))) continue
-      out.push(cfg)
+      out.push({ cfg, side: sd, src: c })
     }
   }
   return out
@@ -970,6 +974,49 @@ function auraDamageReductionPctFor(g: GameState, ownerSide: Side, uid: string): 
   let pct = 0
   for (const cfg of aurasAffecting(g, ownerSide, uid)) pct += cfg?.auraDamageReductionPct ?? 0
   return Math.min(90, Math.max(0, pct))
+}
+/** Senas apytikslis „žala sau“ mapping'as prie žalos mažinimo auros (onAnyDamage → damage → selfUnit): artefaktui jis
+ *  niekada neveikė (selfUnit ieško padaro), todėl laikomas ženklu, kad korta SUGERIA žalą, ir pats nevykdomas. */
+function isSelfDamageAbsorbMapping(card: TutCard, m: EffectMapping): boolean {
+  return card.type === 'artifact' && (card.gameplay?.passiveAura?.auraDamageReductionPct ?? 0) > 0
+    && m.trigger === 'onAnyDamage' && m.effect === 'damage' && m.target === 'selfUnit'
+}
+/** Ar žalos mažinimo aura sumažintą žalą perkelia pačiai kortai (Amžių skydas). */
+function absorbsReducedDamage(card: TutCard): boolean {
+  return card.type === 'artifact' && (card.gameplay?.passiveAura?.auraReducedDamageToSelf ?? (card.mappings ?? []).some((m) => isSelfDamageAbsorbMapping(card, m)))
+}
+/** Žalos mažinimo aura padarui. Grąžina likusią žalą; sugertą dalį iškart gauna ją sugėręs artefaktas
+ *  (be ŽMK ir burtų priedų – jie jau įskaičiuoti į pradinę žalą). */
+function reduceDamageByAura(g: GameState, owner: Side, target: BoardUnit, dmg0: number): number {
+  const redPct = auraDamageReductionPctFor(g, owner, target.uid)
+  if (redPct <= 0 || dmg0 <= 0) return dmg0
+  const dmg = Math.max(0, Math.round(dmg0 * (1 - redPct / 100)))
+  if (dmg >= dmg0) return dmg0
+  log(g, { t: 'damage', side: owner, cardName: target.card.name, value: dmg, key: 'battleLog.auraReduceDmg', params: { pct: redPct, card: target.card.name, before: dmg0, dmg } })
+  const srcs = auraSourcesAffecting(g, owner, target.uid).filter((x) => (x.cfg?.auraDamageReductionPct ?? 0) > 0)
+  const total = srcs.reduce((n, x) => n + (x.cfg?.auraDamageReductionPct ?? 0), 0)
+  // Keli šaltiniai dalinasi sumažintą žalą proporcingai; paskutinis gauna likutį, kad suma sutaptų.
+  let left = dmg0 - dmg
+  srcs.forEach((x, i) => {
+    const part = i === srcs.length - 1 ? left : Math.min(left, Math.round((dmg0 - dmg) * (x.cfg?.auraDamageReductionPct ?? 0) / total))
+    left -= part
+    if (part > 0 && absorbsReducedDamage(x.src.card)) hurtAbsorbingArtifact(g, x.side, x.src as BoardArtifact, part)
+  })
+  return dmg
+}
+function hurtAbsorbingArtifact(g: GameState, owner: Side, a: BoardArtifact, dmg: number) {
+  a.hp -= dmg
+  log(g, { t: 'damage', side: owner, cardName: a.card.name, value: dmg, severity: resolveSeverity(dmg, a.maxHp, a.hp <= 0), tgt: { kind: 'artifact', side: owner, uid: a.uid }, key: 'battleLog.auraAbsorbDmg', params: { card: a.card.name, dmg } })
+  if (a.hp <= 0) breakArtifact(g, owner, a)
+}
+/** Artefaktas be gyvybių: nuo lauko į kapinyną + mirties efektai. */
+function breakArtifact(g: GameState, owner: Side, target: BoardArtifact) {
+  const p = P(g, owner)
+  p.artifacts = p.artifacts.map((a) => (a?.uid === target.uid ? null : a))
+  p.discard.push(target.card)
+  log(g, { t: 'death', side: owner, cardName: target.card.name, key: 'battleLog.artifactDestroyed', params: { card: target.card.name }, src: { side: owner, uid: target.uid } })
+  recomputeAuras(g)
+  fireArtifactDeath(g, owner, target.card)
 }
 /** Ar padaras nemirtingas dėl auros (lieka 1 HP, nežūsta). */
 function unitIsImmortal(g: GameState, ownerSide: Side, uid: string): boolean {
@@ -1108,12 +1155,7 @@ function dealToUnit(g: GameState, target: BoardUnit, owner: Side, base: number, 
   if (useZmk) zmkGate(g, actor, { kind: 'unit', side: owner, uid: target.uid }, dmg)
   const fr = fieldEngine.applyFirstDamageReduction(g, owner, dmg)
   if (fr.reduced) { dmg = fr.dmg; log(g, { t: 'field', side: owner, key: 'battleLog.fieldReduceFirst', params: { dmg } }) }
-  const redPct = auraDamageReductionPctFor(g, owner, target.uid)
-  if (redPct > 0 && dmg > 0) {
-    const before = dmg
-    dmg = Math.max(0, Math.round(dmg * (1 - redPct / 100)))
-    if (dmg < before) log(g, { t: 'damage', side: owner, cardName: target.card.name, value: dmg, key: 'battleLog.auraReduceDmg', params: { pct: redPct, card: target.card.name, before, dmg } })
-  }
+  dmg = reduceDamageByAura(g, owner, target, dmg)
   if (dmg <= 0) {
     log(g, { t: 'damage', side: owner, cardName: target.card.name, value: 0, key: 'battleLog.noDamage', params: { card: target.card.name } })
     return
@@ -1153,12 +1195,7 @@ function mitigateCombatDamage(g: GameState, owner: Side, target: BoardUnit, dmg0
   let dmg = dmg0
   const fr = fieldEngine.applyFirstDamageReduction(g, owner, dmg)
   if (fr.reduced) { dmg = fr.dmg; log(g, { t: 'field', side: owner, key: 'battleLog.fieldReduceFirst', params: { dmg } }) }
-  const redPct = auraDamageReductionPctFor(g, owner, target.uid)
-  if (redPct > 0 && dmg > 0) {
-    const before = dmg
-    dmg = Math.max(0, Math.round(dmg * (1 - redPct / 100)))
-    if (dmg < before) log(g, { t: 'damage', side: owner, cardName: target.card.name, value: dmg, key: 'battleLog.auraReduceDmg', params: { pct: redPct, card: target.card.name, before, dmg } })
-  }
+  dmg = reduceDamageByAura(g, owner, target, dmg)
   return dmg
 }
 
@@ -1356,14 +1393,7 @@ function dealToArtifact(g: GameState, target: BoardArtifact, owner: Side, base: 
   target.hp -= dmg
   log(g, { t: 'damage', side: owner, cardName: target.card.name, value: dmg, severity: resolveSeverity(dmg, target.maxHp, target.hp - dmg <= 0), viaScene: vs(), tgt: { kind: 'artifact', side: owner, uid: target.uid }, key: 'battleLog.artifactDamage', params: { card: target.card.name, dmg } })
   fireGlobalListeners(g, 'onAnyDamage', { side: owner, srcRef: { kind: 'artifact', side: owner, uid: target.uid }, srcName: target.card.name })
-  if (target.hp <= 0) {
-    const p = P(g, owner)
-    p.artifacts = p.artifacts.map((a) => (a?.uid === target.uid ? null : a))
-    p.discard.push(target.card)
-    log(g, { t: 'death', side: owner, cardName: target.card.name, key: 'battleLog.artifactDestroyed', params: { card: target.card.name }, src: { side: owner, uid: target.uid } })
-    recomputeAuras(g)
-    fireArtifactDeath(g, owner, target.card)
-  }
+  if (target.hp <= 0) breakArtifact(g, owner, target)
 }
 
 // ── onDestroy („Sunaikinus taikinį") ─────────────────────────────────────────
@@ -2669,6 +2699,7 @@ function fireGlobalListeners(g: GameState, trigger: 'onAnyDeath' | 'onAnyAttack'
         const ms = (c.card.mappings ?? []).filter((m) => m.trigger === trigger)
         for (const m of ms) {
           if (!passes(m, sd, c.uid)) continue
+          if (isSelfDamageAbsorbMapping(c.card, m)) continue   // 928: žalą jau gavo sugerdamas (reduceDamageByAura)
           // „Galioja kartą per ėjimą" (755): žyma ant lentos kortos, raktas = trigeris + mapping'o indeksas.
           if (m.oncePerTurn) {
             const fired = ((c as { onceFired?: Record<string, number> }).onceFired ??= {})

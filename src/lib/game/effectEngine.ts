@@ -375,7 +375,7 @@ function applyMappingInner(api: GameApi, g: GameState, caster: Side, m: EffectMa
       // reakciją – jei ji priklauso šio mapping'o taikinių aibei po filtrų
       // (tipas, pusė, targetTypes, subtype/faction/status). Netinka (žuvo,
       // kita pusė, kitas tipas) – įprastas auto-pick. AoE, hitCount>1,
-      // targetSelect ir allowRandomTarget elgesio nekeičia. ctx.triggerSource
+      // targetSelect elgesio nekeičia. ctx.triggerSource
       // užpildomas TIK reakcijų kelyje (fireGlobalListeners), tad padarų
       // globalūs onAny* mapping'ai lieka kaip buvę.
       const trigSrc = ctx.triggerSource
@@ -386,7 +386,9 @@ function applyMappingInner(api: GameApi, g: GameState, caster: Side, m: EffectMa
       // Galioja ir tada, kai mapping'e užsilikęs allowRandomTarget / targetSelect.
       const combatStatus = COMBAT_STATUS_EFFECTS.includes(m.effect) && (m.target === 'enemyUnit' || m.target === 'anyUnit') && !(m.targetTypes && m.targetTypes.length > 0)
       const combatBound = !!combat && n === 1 && (!!m.useAttackTarget || combatStatus)
-      if (trigSrc && n === 1 && !m.targetSelect && !m.allowRandomTarget && triggerSourceStillValid(g, trigSrc) && inAll(trigSrc)) {
+      // 928: galioja ir su užsilikusiu allowRandomTarget (kaip kovos taikiniui, 836) – „Uždaryti vartai“ į ranką
+      // grąžindavo atsitiktinį priešo padarą, o ne tą, kurį priešas ką tik iškvietė.
+      if (trigSrc && n === 1 && !m.targetSelect && triggerSourceStillValid(g, trigSrc) && inAll(trigSrc)) {
         targets = [trigSrc]
       } else if (combat && n === 1 && (combatBound || (!m.targetSelect && !m.allowRandomTarget)) && (combat.kind === 'player' || triggerSourceStillValid(g, combat)) && inAll(combat)) {
         // 836: useAttackTarget („atakuodamas padaro …") VISADA pirmiausia taiko atakuotam taikiniui – net jei

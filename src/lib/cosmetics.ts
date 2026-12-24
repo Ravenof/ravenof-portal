@@ -170,6 +170,21 @@ export const BOT_CARD_BACKS: string[] = [
   '/card-backs/v2/cb-nuodu-erskeciai.webp',
 ].filter((u) => !HIDDEN_FACTION_SLUGS.some((sl) => u.includes('cb-' + sl + '.')))
 
+/** Botų avatarų rėmeliai (928). `null` = numatytasis – kaip ir dalis tikrų žaidėjų. */
+const BOT_AVATAR_FRAMES: (string | null)[] = [
+  null, null,
+  ...['varnagrado-gelezis', 'salcio-karuna', 'zariju-kalve', 'audros-smaigalys', 'nuodu-erskeciai', 'tustumos-ragai', 'paauksuota-priesaika', 'arkanos-antspaudas']
+    .map((s) => `/ravenof-ui/combat/avatars/frames/af-${s}.webp`),
+]
+/** Boto rėmelis. Su vardu (reitingo botai) – visada tas pats, lyg tikro žaidėjo; be vardo – atsitiktinis kiekvienai kovai. */
+export function botAvatarFrame(name?: string | null): string | null {
+  if (!name) return BOT_AVATAR_FRAMES[Math.floor(Math.random() * BOT_AVATAR_FRAMES.length)]
+  let h = 2166136261
+  for (let i = 0; i < name.length; i++) h = Math.imul(h ^ name.charCodeAt(i), 16777619)
+  h ^= h >>> 15
+  return BOT_AVATAR_FRAMES[(h >>> 0) % BOT_AVATAR_FRAMES.length]
+}
+
 /** Atsitiktinė boto nugarėlė (nauja kiekvienai kovai). */
 export function randomBotCardBack(): SkinVisual {
   return { url: BOT_CARD_BACKS[Math.floor(Math.random() * BOT_CARD_BACKS.length)], css: null }

@@ -137,4 +137,18 @@ export function planStrategicDeck(poolIn: Card[], size = 32): DeckPlan {
   return { archetype, tribe, champion, cards: picked.map((c, i) => ({ ...c, uid: `${c.id}-ai-${i}` }) as TutCard) }
 }
 
+/**
+ * Boto prakeiksmų šoninė kaladė (928): jei frakcija turi prakeiksmų (Demonų orda), sudedama iki `size` kortų pagal kopijų limitą.
+ * Anksčiau iš frakcijos kortų surinktas botas jos negaudavo, tad prakeiksmus įmaišančios kortos nieko nedarydavo.
+ */
+export function buildBotCurseDeck(pool: Card[], factionId: number, size = 20): TutCard[] {
+  const curses = pool.filter((c) => c.type === 'curse' && c.factionId === factionId)
+  const out: Card[] = []
+  for (let copy = 0; copy < 2; copy++) {
+    const round = curses.filter((c) => copy < copyLimit(c)).map((c) => ({ c, r: rng() })).sort((a, b) => a.r - b.r)
+    for (const { c } of round) if (out.length < size) out.push(c)
+  }
+  return out.map((c, i) => ({ ...c, uid: `${c.id}-aicu-${i}` }) as TutCard)
+}
+
 export function buildStrategicDeck(pool: Card[], size = 32): TutCard[] { return planStrategicDeck(pool, size).cards }

@@ -31,6 +31,7 @@ import { DT } from '@/components/digital/ui/deskTokens'
 import { TournamentBrowser } from '@/components/digital/tournament/TournamentBrowser'
 import { TournamentScreen } from '@/components/digital/tournament/TournamentScreen'
 import { myActiveTournament } from '@/lib/tournament/client'
+import { TOURNAMENTS_ENABLED } from '@/lib/tournament/enabled'
 import { DECKS_VISIBLE_OR } from '@/lib/game/hiddenFactions'
 
 const TutorialGame = dynamic(() => import('@/components/tutorial/TutorialGame').then((m) => m.TutorialGame), { ssr: false })
@@ -143,7 +144,7 @@ export function DigitalPvP() {
     if (autoRef.current || !userId || !deck || typeof window === 'undefined') return
     const sp = new URLSearchParams(window.location.search)
     const j = sp.get('join'); const h = sp.get('host')
-    const tq = sp.get('tournament')
+    const tq = TOURNAMENTS_ENABLED ? sp.get('tournament') : null
     if (tq) { autoRef.current = true; setMode('tournament'); setTourneyId(tq); return }
     if (j) { autoRef.current = true; setMode('code'); setJoinCode(j.toUpperCase()); void joinByCode(j) }
     else if (h) { autoRef.current = true; setMode('create'); void createPrivate(false, h.toUpperCase()).then((m) => { if (m) { setRoom(m); setStatus(t('battle.pvp.status.waitingFriendShare')); waitForGuest(m.id) } }) }
@@ -153,7 +154,7 @@ export function DigitalPvP() {
   // Aktyvus turnyras (lobby / vyksta) → grąžinam į jo ekraną (pvz. po puslapio perkrovimo)
   const tourneyCheckedRef = useRef(false)
   useEffect(() => {
-    if (!userId || tourneyCheckedRef.current) return
+    if (!TOURNAMENTS_ENABLED || !userId || tourneyCheckedRef.current) return
     tourneyCheckedRef.current = true
     if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tournament')) return
     void myActiveTournament(userId).then((tid) => { if (tid) { setMode('tournament'); setTourneyId((cur) => cur ?? tid) } })
@@ -371,7 +372,7 @@ export function DigitalPvP() {
 
           {/* Segmented režimai */}
           <div className="flex shrink-0" style={{ border: '1px solid var(--ravenof-border-strong)' }}>
-            {([['random', t('battle.pvp.modeQuick')], ['create', t('battle.pvp.modeCreate')], ['code', t('battle.pvp.modeJoin')], ['tournament', t('battle.tournament.mode')]] as [Mode, string][]).map(([m, lbl]) => {
+            {([['random', t('battle.pvp.modeQuick')], ['create', t('battle.pvp.modeCreate')], ['code', t('battle.pvp.modeJoin')], ['tournament', t('battle.tournament.mode')]] as [Mode, string][]).filter(([m]) => m !== 'tournament' || TOURNAMENTS_ENABLED).map(([m, lbl]) => {
               const s = mode === m
               return (
                 <button key={m} onClick={() => { playUiClick(); setMode(m); setStatus('') }} aria-pressed={s} data-testid={`pvp-mode-${m}`}
