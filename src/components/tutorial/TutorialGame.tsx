@@ -1147,6 +1147,11 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
   const chainRef = useRef<ReactionChainHandle>(null)
   const sceneRef = useRef<SceneFxHandle>(null)   // ŽMK skrydis + raktažodžių scenos (vartai kaip reakcijų)
   const chainGateActiveRef = useRef(false)
+  /** 930: mokymų įvykiai, sukaupti kol groja scena (atiduodami direktoriui jai pasibaigus). */
+  const tutEventBufRef = useRef<GameEvent[]>([])
+  /** 930: direktoriaus / kampanijos `mutate`, iškviestos scenos metu – pritaikomos po jos, kad galutinė būsena jų neperrašytų. */
+  const pendingMutationsRef = useRef<((g: GameState) => void)[]>([])
+  const mutateRef = useRef<((fn: (g: GameState) => void) => void) | null>(null)
   const arenaRef = useRef<ArenaKey>(randomArena())
   /** Boto nugarėlė – atsitiktinė kiekvienai kovai, nepriklausoma nuo tavosios. */
   const botBackRef = useRef<SkinVisual>(randomBotCardBack())
@@ -1937,8 +1942,11 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
     resetFeelTelemetry({ summonCinematics: isSummonCinematicsEnabled(), skillCinematics: isChampionSkillCinematicsEnabled() })
     resetReactionPacing()   // pirma kovos reakcija visada pilna, vėlesnės — kompaktiškos
     // Scenų FX vartai (ŽMK skrydis + Kovos šūksnis/Paskutinis noras/Trigeris): variklis
-    // daro snapshot'us tik įjungus. Mokymuose (scripted žingsniai) — išjungta.
-    setSceneGatesEnabled(isSceneFxEnabled() && !tutorial?.active)
+    // daro snapshot'us tik įjungus. 930: mokymuose tas pats kelias kaip įprastoje kovoje
+    // (anksčiau išjungta – žala atsirasdavo iškart, o efektas suvaidindavo jau po smūgio).
+    setSceneGatesEnabled(isSceneFxEnabled())
+    tutEventBufRef.current = []
+    pendingMutationsRef.current = []
     preloadSceneImages([zmkBackUrl('you'), ...Object.values(ZMK_IMG)])
     landedAtRef.current.clear()   // nauja kova — visi padarai vėl „nusileidžia" iš naujo
     clientMatchIdRef.current = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`
@@ -1968,7 +1976,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
     if (tossEnabled) setCoinToss({ first, phase: 'spin', spun: false })
     else setCoinToss(null)
     if (!g.pendingMulligan) beginTurn(g)
-    if (tutorial?.active && tutorial.applySetup) { try { tutorial.applySetup(g) } catch (e) { console.error('[tutorial] applySetup', e) } }
+    if (tutorial?.active && tutorial.applySetup) { try { tutorial.applySetup(g) } catch (e) { console.error('[tutorial] applySetup', e) }; g.reactionGates = null }
     if (sandbox?.applySetup) { try { sandbox.applySetup(g) } catch (e) { console.error('[sandbox] applySetup', e) } }
     seenRef.current = g.log.length
     setGame(g)
@@ -2158,7 +2166,16 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
     // (publikuojama PO ciklo žemiau: statusai, kuriems paleistas skrydis iš šaltinio,
     //  savo „apply" animaciją gauna tik skrydžiui nusileidus – žr. deferredStatus)
     const deferredStatus = new Set<number>()
-    if (tutorial?.active && tutorial.onEvents && fresh.length) { try { tutorial.onEvents(fresh, game) } catch (e) { console.error('[tutorial] onEvents', e) } }
+    // 930: kol groja scena (vartai atviri), būsena rodoma dalimis – direktorius įvykius gauna
+    // VIENU paketu tik atskleidus galutinę būseną, kitaip mokytojas prabiltų vidury efekto.
+    if (tutorial?.active && tutorial.onEvents) {
+      if (fresh.length) tutEventBufRef.current.push(...fresh)
+      if (tutEventBufRef.current.length && !chainGateActiveRef.current) {
+        const evs = tutEventBufRef.current
+        tutEventBufRef.current = []
+        try { tutorial.onEvents(evs, game) } catch (e) { console.error('[tutorial] onEvents', e) }
+      }
+    }
     // ── Kampanijos scenarijaus fanout (misijos trigeriai; prop nepaduotas ⇒ no-op) ──
     if (onCampaignEvent && fresh.length) { try { emitCampaignEvents(fresh, game, findCard, onCampaignEvent) } catch (e) { console.error('[campaign] onEvent', e) } }
     let zmkN = 0
@@ -3365,6 +3382,9 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
     gateRunRef.current = null
     chainGateActiveRef.current = false
     setGateActive(false)
+    const queued = pendingMutationsRef.current
+    pendingMutationsRef.current = []
+    for (const fn of queued) mutateRef.current?.(fn)
   }, [])
 
   /** Reakcijų seka: snapshot → grandinės animacija → kita būsena. Griežtai po vieną. */
@@ -3520,13 +3540,19 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
   // demonstracijos, ŽMK įjungimas, prakeiksmų sėjimas) NEapeinant gateCommit.
   useEffect(() => { gameLiveRef.current = game ?? null }, [game])
 
-  const tutApi = useMemo<TutorialGameApi>(() => ({
-    mutate: (fn) => setGame((prev) => {
+  const mutate = useCallback((fn: (g: GameState) => void) => {
+    if (chainGateActiveRef.current) { pendingMutationsRef.current.push(fn); return }
+    setGame((prev) => {
       if (!prev) return prev
       const g = cloneState(prev)
       try { fn(g) } catch (e) { console.error('[tutorial] mutate', e) }
       return gateCommit(g, prev)
-    }),
+    })
+  }, [gateCommit])
+  useEffect(() => { mutateRef.current = mutate }, [mutate])
+
+  const tutApi = useMemo<TutorialGameApi>(() => ({
+    mutate,
     inspectCard: (cardName) => {
       if (!cardName) { inspectHeldRef.current = false; setInspectDocked(false); setInspect(null); return }
       const g = gameLiveRef.current
@@ -3541,7 +3567,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
       setInspect(card)
     },
     collapseHand: () => setHandExpanded(false),
-  }), [gateCommit])
+  }), [mutate])
   useEffect(() => { if (tutorial?.active) tutorial.onApi?.(tutApi) }, [tutorial, tutApi])
   useEffect(() => { try { tutorialRef.current?.onHand?.(handExpanded) } catch { /* mokymai niekada nelaužia kovos */ } }, [handExpanded])
   // Kampanijos scenarijui — tas pats saugus mutate kelias (clone → fn → gateCommit)
