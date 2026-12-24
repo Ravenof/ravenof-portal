@@ -31,14 +31,14 @@ export type RewardVisual = {
 }
 
 const I = '/digital/icons/'
-export const REWARD_MISSING_ASSET = I + 'fi-gifts.png'
+export const REWARD_MISSING_ASSET = I + 'fi-gifts.png?v=3'
 
 type Def = { asset: string; name: string; desc: string; opticalScale?: number }
 const DEFS: Record<string, Def> = {
   silver:        { asset: I + 'cur-silver.png?v=2',  name: 'rewards.item.silver.name',        desc: 'rewards.item.silver.desc' },
   rubies:        { asset: I + 'cur-rubies.png?v=2',  name: 'rewards.item.rubies.name',         desc: 'rewards.item.rubies.desc' },
   essence:       { asset: I + 'cur-essence.png?v=2', name: 'rewards.item.essence.name',        desc: 'rewards.item.essence.desc', opticalScale: 1.08 },
-  account_xp:    { asset: I + 'fi-academy.png',  name: 'rewards.item.account_xp.name',   desc: 'rewards.item.account_xp.desc' },
+  account_xp:    { asset: I + 'fi-academy.png?v=3',  name: 'rewards.item.account_xp.name',   desc: 'rewards.item.account_xp.desc' },
   season_xp:     { asset: I + 'seg-season.png',  name: 'rewards.item.season_xp.name',       desc: 'rewards.item.season_xp.desc' },
   pack:          { asset: I + 'pack.png',        name: 'rewards.item.pack.name',     desc: 'rewards.item.pack.desc', opticalScale: 0.92 },
   // Tikra nugarėlės miniatiūra (nebe deck nav ikona) — audit Part 4 reward preview
@@ -47,7 +47,7 @@ const DEFS: Record<string, Def> = {
   avatar_frame:  { asset: '/ravenof-ui/combat/avatars/frames/af-varnagrado-gelezis.webp', name: 'rewards.item.avatar_frame.name', desc: 'rewards.item.avatar_frame.desc', opticalScale: 1.05 },
   card_finish_kit: { asset: '/card-backs/v2/cb-default.webp', name: 'rewards.item.card_finish_kit.name', desc: 'rewards.item.card_finish_kit.desc', opticalScale: 0.95 },
   card:          { asset: I + 'nav-collection.png', name: 'rewards.item.card.name',         desc: 'rewards.item.card.desc' },
-  badge:         { asset: I + 'fi-ranked.png?v=2',   name: 'rewards.item.badge.name',  desc: 'rewards.item.badge.desc' },
+  badge:         { asset: I + 'fi-ranked.png?v=3',   name: 'rewards.item.badge.name',  desc: 'rewards.item.badge.desc' },
   missing:       { asset: REWARD_MISSING_ASSET,  name: 'rewards.item.missing.name',         desc: 'rewards.item.missing.desc', opticalScale: 0.95 },
 }
 
