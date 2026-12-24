@@ -12,7 +12,7 @@ import { useRouter } from 'next/navigation'
 import { Check } from 'lucide-react'
 import { useContent, useT } from '@/lib/i18n/react'
 import { playUiClick } from '@/lib/ui-sound'
-import type { RewardDefinition } from '@/lib/progression'
+import { normalizeRewards } from '@/lib/profile/achievementRewards'
 import { getAchievements, setFeaturedAchievements, type AchievementRow } from '@/lib/profile/client'
 import { ACHIEVEMENT_CATEGORIES, type AchievementCategory } from '@/lib/profile/achievements'
 import { AchievementBadge } from './AchievementBadge'
@@ -28,24 +28,6 @@ type StateFilter = 'all' | 'completed' | 'locked'
 
 /** Paieška be diakritikų ir registro („zingsnis" randa „žingsnis"). */
 const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-
-/** Serverio RewardSpec (kind) → UI RewardDefinition (type). Nežinomi – praleidžiami. */
-function normalizeRewards(raw: Record<string, unknown>[] | null | undefined): RewardDefinition[] {
-  const out: RewardDefinition[] = []
-  for (const r of raw ?? []) {
-    if (!r || typeof r !== 'object') continue
-    if (typeof (r as { type?: unknown }).type === 'string') { out.push(r as unknown as RewardDefinition); continue }
-    const kind = String((r as { kind?: unknown }).kind ?? '')
-    const amount = Number((r as { amount?: unknown }).amount ?? 0)
-    if (kind === 'coins') out.push({ type: 'silver', amount })
-    else if (kind === 'gems') out.push({ type: 'rubies', amount })
-    else if (kind === 'xp') out.push({ type: 'season_xp', amount })
-    else if (kind === 'booster') out.push({ type: 'faction_booster_choice', quantity: Number((r as { count?: unknown }).count ?? 1) })
-    else if (kind === 'card_choice') out.push({ type: 'card_choice', rarity: (r as { rarity?: 'rare' | 'epic' | 'legendary' }).rarity ?? 'rare' })
-    else if (kind === 'card_back') out.push({ type: 'card_back', cosmeticId: String((r as { back_id?: unknown }).back_id ?? '') })
-  }
-  return out
-}
 
 /** Prisegimo mygtuko rombas (Ravenof ženklas, ne pin ikona). */
 function PinDiamond({ active }: { active: boolean }) {

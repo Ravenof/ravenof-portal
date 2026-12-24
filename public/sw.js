@@ -9,7 +9,7 @@
 //   - Navigation (HTML pages) → Network-first, offline fallback /offline
 //   - Pre-cache: critical shell blocks install; sounds cached in background (non-blocking)
 
-const CACHE_NAME = 'ravenof-pwa-v5'
+const CACHE_NAME = 'ravenof-pwa-v6'
 const MEDIA_CACHE = 'rvn-media-v1'
 // Media hostai (Supabase Storage dabar; R2/CDN ateičiai — pridėti čia)
 const MEDIA_HOSTS = ['supabase.co', 'supabase.in']
@@ -146,7 +146,9 @@ async function cacheFirst(request) {
   if (cached) return cached
   try {
     const response = await fetch(request)
-    if (response.ok) {
+    // 929: dingusio senos versijos .js vietoje serveris galejo grazinti index.html - tokio atsakymo nekesuojam
+    const htmlForAsset = (request.destination === 'script' || request.destination === 'style') && (response.headers.get('content-type') || '').includes('text/html')
+    if (response.ok && !htmlForAsset) {
       const cache = await caches.open(CACHE_NAME)
       cache.put(request, response.clone())
     }

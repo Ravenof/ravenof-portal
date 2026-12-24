@@ -63,6 +63,14 @@
   "loading": "Loading…",
   "no": "No",
   "notif": {
+    "achievement": "Achievement",
+    "allRead": "All caught up",
+    "badge": "Badge",
+    "emptyBody": "Completed achievements and other news will appear here.",
+    "error": "Could not load notifications.",
+    "newCount": "New: {{count}}",
+    "today": "Today",
+    "yesterday": "Yesterday",
     "daysAgo": "{{count}} d ago",
     "empty": "No notifications yet.",
     "filter": {
@@ -73,9 +81,9 @@
     },
     "hoursAgo": "{{count}} h ago",
     "justNow": "just now",
-    "markAllRead": "Mark all as read",
+    "markAllRead": "Mark all read",
     "minAgo": "{{count}} min ago",
-    "title": "NOTIFICATIONS"
+    "title": "Notifications"
   },
   "or": "or",
   "picker": {

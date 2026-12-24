@@ -41,6 +41,7 @@ function lockHintKey(c: Cosmetic): { key: string; params?: Record<string, string
   // (849) lygių kelio kosmetika; seni *_card_back ID nuo 816 yra parduotuvės prekės
   const lvl: Record<string, number> = { cb_prestizas: 50, av_taktike: 10 }
   if (lvl[c.id]) return { key: 'profile.cosmetics.lockLevel', params: { level: lvl[c.id] } }
+  if (c.id === 'av_korvas') return { key: 'profile.cosmetics.lockTutorial' }   // 929: mokymų atlygis
   if (c.priceGold > 0) return { key: 'profile.cosmetics.lockShopRubies' }
   return { key: 'profile.cosmetics.lockRewards' }
 }

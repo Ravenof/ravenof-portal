@@ -58,7 +58,8 @@ function webFiles() {
   }
   const noCache = [{ key: 'Cache-Control', value: 'no-cache' }]
   const vercel = {
-    rewrites: [{ source: '/(.*)', destination: '/index.html' }],
+    // /assets/ neperrašom: dingęs senos versijos failas turi grąžinti 404, o ne index.html (929)
+    rewrites: [{ source: '/((?!assets/).*)', destination: '/index.html' }],
     headers: [
       { source: '/assets/(.*)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
       { source: '/sw.js', headers: noCache },

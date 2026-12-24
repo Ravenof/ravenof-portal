@@ -318,6 +318,9 @@ export function PackOpen({ packId, packName, packImage, onClose, onOpened }: {
   const SRef = useRef(S)
   SRef.current = S
   const stageScale: React.CSSProperties = S > 1 ? { transform: `scale(${S})`, transformOrigin: 'center center' } : {}
+  // 929: atverčiama korta išdėstoma GALUTINIO dydžio (zoom), o animacija ją tik sumažina. Kitaip, kol sukasi,
+  // naršyklė piešia mažą 150 px sluoksnį ir jį ištempia – sekundę korta atrodydavo pikseliuota.
+  const K = Math.round(1.25 * Math.max(1, S) * 100) / 100
   // Užsidėta nugarėlė: iškart iš sessionStorage kešo, po to patikslinama RPC.
   const [, setBackTick] = useState(0)
   useEffect(() => {
@@ -607,7 +610,7 @@ export function PackOpen({ packId, packName, packImage, onClose, onOpened }: {
       {revealing && current && cards && (
         <div className="flex flex-col items-center gap-4 relative" onClick={advance} style={{ cursor: 'pointer', ...stageScale }}>
           <p className="text-xs font-bold" style={{ color: 'var(--ravenof-text-secondary)', fontFamily: 'var(--ravenof-font-display)', letterSpacing: '0.1em' }}>{revealIdx + 1} / {cards.length}</p>
-          <div ref={cardsRef} className="relative" style={{ width: CARD_W * 1.25, height: CARD_H * 1.25, perspective: 900 }}>
+          <div ref={cardsRef} className="relative" style={{ width: CARD_W * 1.25, height: CARD_H * 1.25, perspective: 900 * K }}>
             {/* spinduliai + švytėjimas pagal retumą */}
             {L >= 2 && <motion.div key={'rays' + revealIdx} initial={{ opacity: 0 }} animate={{ opacity: L >= 4 ? 0.55 : 0.32 }} transition={{ duration: 0.5 }}
               className="absolute pointer-events-none" style={{ left: '50%', top: '50%', width: 460, height: 460, marginLeft: -230, marginTop: -230, animation: 'rvnPackSpin 16s linear infinite', willChange: 'transform',
@@ -622,21 +625,21 @@ export function PackOpen({ packId, packName, packImage, onClose, onOpened }: {
             ))}
             {/* atverstos – krūvelė kairėje */}
             {cards.slice(0, revealIdx).slice(-3).map((c, j) => (
-              <motion.div key={'pv' + c.id + j} initial={{ x: 0, y: 0, scale: 1.25, opacity: 1 }} animate={{ x: -260 - j * 8, y: 0, scale: 0.55, opacity: 0.55 }} transition={{ duration: 0.45 }}
-                className="absolute rounded-lg overflow-hidden" style={{ left: '50%', top: '50%', width: CARD_W, height: CARD_H, marginLeft: -CARD_W / 2, marginTop: -CARD_H / 2, border: `2px solid ${rarityColor(c.rarity)}`, zIndex: 0 }}>
+              <motion.div key={'pv' + c.id + j} initial={{ x: 0, y: 0, scale: 1.25 / K, opacity: 1 }} animate={{ x: (-260 - j * 8) / K, y: 0, scale: 0.55 / K, opacity: 0.55 }} transition={{ duration: 0.45 }}
+                className="absolute rounded-lg overflow-hidden" style={{ zoom: K, left: '50%', top: '50%', width: CARD_W, height: CARD_H, marginLeft: -CARD_W / 2, marginTop: -CARD_H / 2, border: `2px solid ${rarityColor(c.rarity)}`, zIndex: 0 }}>
                 <CardArt card={c} />
               </motion.div>
             ))}
 
             {/* dabartinė korta – verčiasi ir padidėja; legendarai dreba */}
-            <motion.div key={'card' + revealIdx} initial={{ rotateY: 180, scale: 1 }}
+            <motion.div key={'card' + revealIdx} initial={{ rotateY: 180, scale: 1 / K }}
               animate={L >= 4
-                ? { rotateY: 0, scale: 1.25, rotate: [0, -0.9, 0.9, -0.5, 0], x: [0, 1.5, -1.5, 1, 0] }
-                : { rotateY: 0, scale: 1.25 }}
+                ? { rotateY: 0, scale: 1.25 / K, rotate: [0, -0.9, 0.9, -0.5, 0], x: [0, 1.5 / K, -1.5 / K, 1 / K, 0] }
+                : { rotateY: 0, scale: 1.25 / K }}
               transition={L >= 4
                 ? { rotateY: { duration: 0.7, ease: [0.2, 0.8, 0.2, 1] }, scale: { duration: 0.7 }, rotate: { duration: 0.5, repeat: 4, delay: 0.7 }, x: { duration: 0.5, repeat: 4, delay: 0.7 } }
                 : { duration: 0.7, ease: [0.2, 0.8, 0.2, 1] }}
-              className="absolute" style={{ left: '50%', top: '50%', width: CARD_W, height: CARD_H, marginLeft: -CARD_W / 2, marginTop: -CARD_H / 2, transformStyle: 'preserve-3d', zIndex: 2 }}>
+              className="absolute" style={{ zoom: K, left: '50%', top: '50%', width: CARD_W, height: CARD_H, marginLeft: -CARD_W / 2, marginTop: -CARD_H / 2, transformStyle: 'preserve-3d', zIndex: 2 }}>
               {/* nugarėlė */}
               <div className="absolute inset-0" style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}><CardBack /></div>
               {/* veidas */}

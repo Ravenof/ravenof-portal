@@ -25,14 +25,17 @@ import { getStarterDeckCards, getFactions, type StarterCard, type FactionInfo } 
 import { getCosmetics, equipCosmetic, type Cosmetic, type CosmeticsState } from '@/lib/cosmetics'
 import { starterMetaFor, complexityLabel, starterFactionName } from '@/lib/digital/starterMeta'
 import { useT } from '@/lib/i18n/react'
-import { useLocale, setLocale, useContent } from '@/lib/i18n/react'
+import { useLocale, setLocale, useContent, useCardI18n, useGameContent } from '@/lib/i18n/react'
 import { LANGUAGE_OPTIONS } from '@/lib/i18n/config'
 import { playUiClick, playSuccess, playError, playCardPick, playImpact, playDiscovery } from '@/lib/ui-sound'
 import { SmartImg } from '@/components/ui/SmartImg'
 import { RavenofBannerButton, RAVENOF_ASSET, ravenofFactionIcon } from '@/components/digital/ui/RavenofKit'
+import { useDialogFocus } from '@/components/digital/ui/DeskKit'
+import { useDesktopUi, useScreenUi } from '@/components/digital/ui/useDesktopUi'
 
 const TYPE_ORDER = ['čempion', 'padar', 'būtyb', 'burt', 'kerai', 'reakcij', 'artefakt', 'lauk']
 const GOLD = '#D4A33B'
+const CARD_AR = '1044 / 1416'
 const BOX_GAP = 30
 const AVATAR_FRAME = `${RAVENOF_ASSET}/combat/avatars/frame-avatar-player.png`
 const MAX_PICKABLE_AVATARS = 2
@@ -110,30 +113,121 @@ function useSparks(disabled: boolean) {
   return { cv, burst }
 }
 
-// ── Kortos preview modalas ────────────────────────────────────────────────────
+// ── Kortos peržiūra: korta kuo didesnė, šalia – efekto tekstas ─────────────────
 function CardPreview({ card, onClose }: { card: StarterCard; onClose: () => void }) {
   useEffect(() => {
     const h = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }
-    window.addEventListener('keydown', h)
-    return () => window.removeEventListener('keydown', h)
+    window.addEventListener('keydown', h, true)
+    return () => window.removeEventListener('keydown', h, true)
   }, [onClose])
   const t = useT()
+  const cx = useCardI18n()
+  const gc = useGameContent()
+  const { desktop: D } = useDesktopUi()
+  const img = cx.image(card.cardId, card.imageUrl)
+  const effect = cx.effect(card.cardId, card.effect)
   return createPortal(
-    <div className="ravenof-body fixed inset-0 z-[430] flex items-center justify-center p-4" style={{ background: 'rgba(4,3,8,0.9)', backdropFilter: 'blur(3px)' }} onClick={onClose} role="dialog" aria-label={card.name}>
-      <div onClick={(e) => e.stopPropagation()} className="relative flex items-center gap-4" style={{ maxWidth: '92vw' }}>
-        {card.imageUrl
-          ? <SmartImg src={card.imageUrl} width={480} alt={card.name} style={{ width: 'min(300px, 40vw, 66vh)', boxShadow: '0 16px 60px rgba(0,0,0,0.8)' }} />
-          : <div className="flex items-center justify-center" style={{ width: 'min(300px, 40vw)', aspectRatio: '3/4', background: 'var(--ravenof-bg-surface)', border: '1px solid var(--ravenof-border-strong)' }}><span className="text-5xl">🎴</span></div>}
-        <div style={{ maxWidth: 240 }}>
-          <p style={{ font: '700 16px var(--ravenof-font-display)', color: card.rarityColor ?? 'var(--ravenof-gold)' }}>{card.name}</p>
-          <p style={{ font: '400 11px var(--ravenof-font-body)', color: 'var(--ravenof-text-secondary)' }}>{[card.type, card.rarity].filter(Boolean).join(' · ')}</p>
-          <p className="mt-1 tabular-nums" style={{ font: '400 12px var(--ravenof-font-body)', color: 'var(--ravenof-text-primary)' }}>
-            🪙{card.gold}{card.attack != null && <> · ⚔{card.attack}</>}{card.health != null && <> · ❤{card.health}</>} · ×{card.quantity}
-          </p>
-          {card.effect && <p className="mt-2" style={{ font: '400 11.5px var(--ravenof-font-body)', color: 'var(--ravenof-text-secondary)', lineHeight: 1.45 }}>{card.effect}</p>}
+    <div className="ravenof-body fixed inset-0 z-[430] flex items-center justify-center p-4" style={{ background: 'rgba(4,3,8,0.92)' }} onClick={onClose} role="dialog" aria-modal="true" aria-label={cx.name(card.cardId, card.name)}>
+      <div className="flex items-center" style={{ gap: D ? 32 : 18, maxWidth: '94vw' }}>
+        {img
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <img src={img} alt="" draggable={false} style={{ height: 'min(88vh, 760px)', width: 'auto', maxWidth: '56vw', objectFit: 'contain', flex: 'none' }} />
+          : <div style={{ height: 'min(88vh, 760px)', aspectRatio: CARD_AR, background: 'var(--ravenof-bg-surface)', border: '1px solid var(--ravenof-border-strong)' }} />}
+        <div style={{ width: D ? 320 : 240, minWidth: 0 }}>
+          <p style={{ margin: 0, font: `700 ${D ? 24 : 17}px/1.2 var(--ravenof-font-display)`, color: 'var(--ravenof-text-primary)' }}>{cx.name(card.cardId, card.name)}</p>
+          <p style={{ margin: '4px 0 0', font: `400 ${D ? 16 : 13}px var(--ravenof-font-body)`, color: card.rarityColor ?? 'var(--ravenof-text-secondary)' }}>{[gc.cardType(card.type), gc.rarity(card.rarity)].filter(Boolean).join(' · ')}</p>
+          {effect && <p style={{ margin: '12px 0 0', font: `400 ${D ? 17 : 13.5}px/1.45 var(--ravenof-font-body)`, color: 'var(--ravenof-text-primary)' }}>{effect}</p>}
+          <button type="button" onClick={onClose} className="ravenof-btn ravenof-btn-secondary" style={{ marginTop: D ? 22 : 14 }}>{t('common.close')}</button>
         </div>
-        <button onClick={onClose} aria-label={t('common.close')} className="absolute -top-3 -right-3 flex items-center justify-center rounded-full"
-          style={{ width: 32, height: 32, background: 'rgba(10,8,16,0.95)', border: '1px solid var(--ravenof-border-gold)', color: 'var(--ravenof-gold)', cursor: 'pointer' }}><X className="w-4 h-4" /></button>
+      </div>
+    </div>, document.body)
+}
+
+// ── Kaladės apžiūra ───────────────────────────────────────────────────────────
+type CardGroup = { title: string; cards: StarterCard[] }
+function DeckInspect({ title, factionName, factionIcon, accent, meta, count, cards, groups, paused, onRetry, onCard, onClose, onPick, pickDisabled, pickLabel }: {
+  title: string; factionName: string; factionIcon: string | null; accent: string
+  meta: ReturnType<typeof starterMetaFor>; count: number
+  cards: StarterCard[] | 'loading' | 'error' | undefined; groups: CardGroup[]
+  /** virš lango atidaryta kortos peržiūra – klaviatūra priklauso jai */
+  paused: boolean
+  onRetry: () => void; onCard: (c: StarterCard) => void; onClose: () => void; onPick: () => void; pickDisabled: boolean; pickLabel: string
+}) {
+  const t = useT()
+  const cx = useCardI18n()
+  const gc = useGameContent()
+  const { desktop: D, z } = useScreenUi()
+  const ref = useDialogFocus<HTMLDivElement>(onClose, !paused)
+  const body = (px: number, color = 'var(--ravenof-text-primary)'): React.CSSProperties => ({ margin: 0, font: `400 ${px}px/1.4 var(--ravenof-font-body)`, color })
+  const head = (color: string): React.CSSProperties => ({ margin: 0, font: `700 ${D ? 15 : 12}px var(--ravenof-font-display)`, color })
+  const list = (items: string[], color: string) => (
+    <ul style={{ listStyle: 'none', margin: `${D ? 6 : 3}px 0 0`, padding: 0, display: 'grid', gap: D ? 5 : 2 }}>
+      {items.map((x) => (
+        <li key={x} style={{ ...body(D ? 15 : 12), display: 'flex', gap: 8 }}>
+          <span aria-hidden style={{ flex: 'none', width: 6, height: 6, marginTop: D ? 7 : 5, background: color, transform: 'rotate(45deg)' }} />{x}
+        </li>
+      ))}
+    </ul>
+  )
+  return createPortal(
+    <div className="ravenof-body" style={{ position: 'fixed', inset: 0, zIndex: 420 }}>
+      <div className="rvn-dlg-backdrop" onClick={onClose} />
+      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} className="rvn-dlg" data-testid="deck-inspect"
+        style={{ zoom: z, width: D ? `min(1360px, ${Math.round(94 / z)}vw)` : 'calc(100vw - 2 * max(12px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)))', maxWidth: 'none',
+          height: `calc(${Math.round(100 / z)}vh - ${D ? 56 : 12}px)`, maxHeight: 'none', borderColor: `${accent}88` }}>
+        <div className="rvn-dlg-head" style={D ? undefined : { padding: '6px 8px 6px 12px', gap: 10 }}>
+          {factionIcon && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={factionIcon} alt="" style={{ width: D ? 44 : 28, height: D ? 44 : 28, objectFit: 'contain', flex: 'none' }} />
+          )}
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <h2 className="rvn-dlg-title truncate" style={{ fontSize: D ? 22 : 15 }}>{factionName || title}</h2>
+            <div className="flex items-center" style={{ gap: 6, ...body(D ? 15 : 12, 'var(--ravenof-text-secondary)') }} aria-label={t('onboarding.complexityAria', { label: complexityLabel(meta.complexity) })}>
+              {[1, 2, 3].map((n) => <i key={n} aria-hidden style={{ width: D ? 9 : 7, height: D ? 9 : 7, borderRadius: '50%', background: n <= meta.complexity ? accent : 'rgba(255,255,255,0.18)' }} />)}
+              <span>{complexityLabel(meta.complexity)} · {t('onboarding.cardsShort', { count })}</span>
+            </div>
+          </div>
+          <RavenofBannerButton snug onClick={onPick} disabled={pickDisabled} style={{ whiteSpace: 'nowrap', letterSpacing: 1.5, fontSize: D ? 14 : 11.5, padding: D ? '15px 48px' : '11px 38px' }}>{pickLabel}</RavenofBannerButton>
+          <button type="button" data-dlg-close="1" className="rvn-dlg-close" onClick={() => { playUiClick(); onClose() }} aria-label={t('common.close')}><X size={20} /></button>
+        </div>
+        <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
+          <aside className="ravenof-scroll" style={{ flex: 'none', width: D ? 300 : 212, overflowY: 'auto', padding: D ? 20 : '10px 12px', borderRight: '1px solid var(--ravenof-border-hairline)', display: 'flex', flexDirection: 'column', gap: D ? 18 : 9 }}>
+            <p style={body(D ? 17 : 13)}>{meta.intro}</p>
+            <p style={body(D ? 15 : 12, 'var(--ravenof-text-secondary)')}>{meta.playstyle}</p>
+            <div><h3 style={head('var(--ravenof-success-bright)')}>{t('onboarding.strengths')}</h3>{list(meta.strengths, 'var(--ravenof-success-bright)')}</div>
+            <div><h3 style={head('#d9707b')}>{t('onboarding.weaknesses')}</h3>{list(meta.weaknesses, '#d9707b')}</div>
+            <p style={{ ...body(D ? 15 : 12, 'var(--ravenof-text-secondary)'), borderTop: '1px solid var(--ravenof-border-hairline)', paddingTop: D ? 14 : 8 }}>{meta.recommendedFor}</p>
+          </aside>
+          <div className="ravenof-scroll" style={{ flex: 1, minWidth: 0, overflowY: 'auto', padding: D ? '16px 20px 24px' : '8px 12px 14px' }}>
+            {cards === 'loading' || cards === undefined ? (
+              <p style={{ ...body(D ? 16 : 13, 'var(--ravenof-text-secondary)'), padding: '48px 0', textAlign: 'center' }}>{t('onboarding.loadingCards')}</p>
+            ) : cards === 'error' ? (
+              <div style={{ padding: '48px 0', textAlign: 'center' }}>
+                <p style={body(D ? 16 : 13, 'var(--ravenof-text-secondary)')}>{t('onboarding.cardsLoadFailed')}</p>
+                <button type="button" onClick={onRetry} className="ravenof-btn ravenof-btn-secondary" style={{ marginTop: 12 }}>{t('onboarding.retryShort')}</button>
+              </div>
+            ) : groups.map((gr, gi) => (
+              <section key={gr.title} style={{ marginTop: gi ? (D ? 26 : 14) : 0 }}>
+                <h3 style={{ margin: `0 0 ${D ? 12 : 6}px`, display: 'flex', alignItems: 'baseline', gap: 8, font: `700 ${D ? 18 : 13.5}px var(--ravenof-font-display)`, color: 'var(--ravenof-text-primary)' }}>
+                  {gc.cardType(gr.title) || gr.title}<span style={{ color: accent }}>{gr.cards.reduce((n, c) => n + c.quantity, 0)}</span>
+                </h3>
+                <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${D ? 172 : 104}px, 1fr))`, gap: D ? 16 : 8 }}>
+                  {gr.cards.map((c) => {
+                    const name = cx.name(c.cardId, c.name), img = cx.image(c.cardId, c.imageUrl)
+                    return (
+                      <button key={c.cardId} type="button" onClick={() => onCard(c)} aria-label={`${name}, ×${c.quantity}`} className="ravenof-press rvn-ob-card" style={{ position: 'relative', padding: 0, border: 0, background: 'none', cursor: 'pointer', aspectRatio: CARD_AR }}>
+                        {img
+                          ? <SmartImg src={img} width={480} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
+                          : <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', padding: 8, textAlign: 'center', background: 'var(--ravenof-bg-surface-2)', border: '1px solid var(--ravenof-border-strong)', ...body(13) }}>{name}</span>}
+                        {c.quantity > 1 && <span aria-hidden style={{ position: 'absolute', right: '4%', bottom: '3%', minWidth: D ? 34 : 24, padding: D ? '4px 7px' : '2px 5px', textAlign: 'center', font: `800 ${D ? 16 : 12}px/1.1 var(--ravenof-font-display)`, color: 'var(--ravenof-on-gold)', background: 'var(--ravenof-grad-gold)', boxShadow: '0 2px 8px rgba(0,0,0,.7)' }}>×{c.quantity}</span>}
+                      </button>
+                    )
+                  })}
+                </div>
+              </section>
+            ))}
+          </div>
+        </div>
       </div>
     </div>, document.body)
 }
@@ -185,6 +279,7 @@ const CSS = `
 .rvn-ob .ob-vs:before{top:-70px}.rvn-ob .ob-vs:after{bottom:-70px}
 .rvn-ob .ob-avfly{position:absolute;border-radius:50%;overflow:hidden;z-index:9;border:3px solid #d4a33b;box-shadow:0 0 30px rgba(212,163,59,.7);transition:all .8s cubic-bezier(.3,.9,.3,1);pointer-events:none}
 .rvn-ob .ob-avfly img{width:100%;height:100%;object-fit:cover}
+@media (hover:hover){.rvn-ob-card:hover{filter:brightness(1.12)}}
 @media (prefers-reduced-motion: reduce){.rvn-ob .ob-box.foc,.rvn-ob .ob-box.shake,.rvn-ob .ob-av.sel .ob-halo{animation:none}}
 `
 
@@ -199,6 +294,7 @@ export function StarterDeckOnboarding({ embedded }: { embedded?: { onClaimed: ()
   const rm = useReducedMotion()
   const locale = useLocale()
   const tc = useContent()
+  const cx = useCardI18n()
   const toggleLang = () => { playUiClick(); const other = LANGUAGE_OPTIONS.find((o) => o.locale !== locale) ?? LANGUAGE_OPTIONS[0]; void setLocale(other.locale) }
   // Tvarka (881+): 1) avataras → mokymai; 2) kaladė – tik atplėšus skrynią prieš finalą (?step=deck)
   //   arba praleidus mokymus (?step=deck&skip=1 / mygtukas avataro žingsnyje).
@@ -246,6 +342,8 @@ export function StarterDeckOnboarding({ embedded }: { embedded?: { onClaimed: ()
   // Dėžutės plotis iš REALAUS karuselės konteinerio aukščio: fokusuota dėžutė
   // (×1.14 + pakilimas) turi tilpti tarp antraštės ir info bloko, kad nenusikirptų viršus.
   const areaRef = useRef<HTMLDivElement | null>(null)
+  const ready = Array.isArray(starters)   // 929: karuselės DOM atsiranda tik užkrovus kalades – iki tol nėra ko matuoti
+  const [ui, setUi] = useState(1)         // didelio ekrano mastelis antraštei ir info skydeliui
   const [portrait, setPortrait] = useState(false)   // siauras ekranas (portrait): karuselė ir info – vienas po kito
   const [shortVp, setShortVp] = useState(false)   // žemas landscape ekranas (telefonas): kompaktiška antraštė/info
   useEffect(() => {
@@ -256,6 +354,7 @@ export function StarterDeckOnboarding({ embedded }: { embedded?: { onClaimed: ()
       const sw = stage?.clientWidth ?? window.innerWidth, sh = stage?.clientHeight ?? window.innerHeight
       const port = sw < 640
       setPortrait(port); setShortVp(sh < 480)
+      setUi(port || sh < 640 ? 1 : Math.round(Math.max(1, Math.min(1.6, sw / 1180, sh / 660)) * 100) / 100)
       const w = el.clientWidth
       // portrete karuselės aukštį skiriam ~48 proc. ekrano; landscape – visą kairės zonos aukštį
       const h = port ? Math.max(160, sh * 0.48) : el.clientHeight
@@ -266,7 +365,7 @@ export function StarterDeckOnboarding({ embedded }: { embedded?: { onClaimed: ()
     f()
     const ro = new ResizeObserver(f); ro.observe(el); if (stage) ro.observe(stage)
     return () => ro.disconnect()
-  }, [step])
+  }, [step, ready])
 
   const list = useMemo(() => (Array.isArray(starters) ? starters : []), [starters])
   const avatarOwned = useCallback((c: Cosmetic) => (cos?.owned ?? []).includes(c.id) || !!c.ownedByDefault, [cos])
@@ -504,7 +603,7 @@ export function StarterDeckOnboarding({ embedded }: { embedded?: { onClaimed: ()
       <div ref={flyRef} aria-hidden className="absolute inset-0 pointer-events-none" style={{ zIndex: 7 }} />
 
       {/* ── Viršutinė juosta: wordmark · pavadinimas · kalba + žingsnis (viena eilutė, kad tilptų žemuose ekranuose) ── */}
-      <div className="relative shrink-0 grid items-center" style={{ gridTemplateColumns: '1fr auto 1fr', gap: 8, padding: `calc(env(safe-area-inset-top, 0px) + ${shortVp ? 6 : 10}px) max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px))`, zIndex: 5 }}>
+      <div className="relative shrink-0 grid items-center" style={{ zoom: Math.min(ui, 1.35), gridTemplateColumns: '1fr auto 1fr', gap: 8, padding: `calc(env(safe-area-inset-top, 0px) + ${shortVp ? 6 : 10}px) max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px))`, zIndex: 5 }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={`${RAVENOF_ASSET}/logos/ravenof-wordmark.png`} alt="Ravenof" style={{ width: shortVp ? 66 : 84, height: 'auto', filter: 'drop-shadow(0 2px 8px rgba(0,0,0,.6))', justifySelf: 'start' }} />
         <div className="text-center min-w-0">
@@ -567,7 +666,7 @@ export function StarterDeckOnboarding({ embedded }: { embedded?: { onClaimed: ()
           </div>
 
           {/* info skydelis */}
-          <div className="relative flex flex-col justify-center min-w-0" style={{ flex: portrait ? '1 1 auto' : '0 0 38%', padding: portrait ? '4px 16px 6px' : '8px max(16px, env(safe-area-inset-right, 0px)) 8px 8px', textAlign: portrait ? 'center' : 'left', gap: shortVp ? 4 : 6 }}>
+          <div className="relative flex flex-col justify-center min-w-0" style={{ zoom: ui, flex: portrait ? '1 1 auto' : '0 0 38%', padding: portrait ? '4px 16px 6px' : '8px max(16px, env(safe-area-inset-right, 0px)) 8px 8px', textAlign: portrait ? 'center' : 'left', gap: shortVp ? 4 : 6 }}>
             {cur && curMeta && (
               <>
                 <div style={{ font: '700 10.5px var(--ravenof-font-body)', letterSpacing: 3, textTransform: 'uppercase', color: accent }}>{curFactionName}</div>
@@ -588,14 +687,14 @@ export function StarterDeckOnboarding({ embedded }: { embedded?: { onClaimed: ()
                     {[keyCards[1], keyCards[0], keyCards[2]].map((c, j) => (
                       <button key={c.cardId} onClick={() => { playUiClick(); setPreview(c) }} className="ravenof-press" aria-label={c.name}
                         style={{ width: j === 1 ? 62 : 52, aspectRatio: '1044 / 1416', padding: 0, border: `1px solid ${j === 1 ? 'rgba(255,226,140,0.9)' : 'rgba(212,163,59,0.5)'}`, borderRadius: 4, overflow: 'hidden', background: '#0d0a14', cursor: 'pointer', boxShadow: '0 8px 20px #000' }}>
-                        {c.imageUrl && <SmartImg src={c.imageUrl} width={120} alt="" className="w-full h-full" style={{ objectFit: 'contain' }} />}
+                        {c.imageUrl && <SmartImg src={cx.image(c.cardId, c.imageUrl) ?? c.imageUrl} width={240} alt="" className="w-full h-full" style={{ objectFit: 'contain' }} />}
                       </button>
                     ))}
                     <span style={{ font: '700 9px var(--ravenof-font-body)', letterSpacing: '0.18em', color: 'var(--ravenof-text-secondary)', alignSelf: 'center', marginLeft: 4 }}>{t('onboarding.ob.keyCards')}</span>
                   </div>
                 )}
                 <div className="flex items-center flex-wrap" style={{ gap: 10, justifyContent: portrait ? 'center' : 'flex-start', marginTop: shortVp ? 2 : 4 }}>
-                  <RavenofBannerButton onClick={nextFromDeck} disabled={!cur || busy || opening} style={{ width: 'auto', minWidth: portrait ? 'min(260px, 80vw)' : 'clamp(170px, 20vw, 240px)', maxWidth: '100%', whiteSpace: 'nowrap', padding: shortVp ? '9px 28px' : '11px 30px' }}>
+                  <RavenofBannerButton snug onClick={nextFromDeck} disabled={!cur || busy || opening} style={{ width: 'auto', maxWidth: '100%', whiteSpace: 'nowrap', letterSpacing: 1.5, fontSize: shortVp ? 12 : 13, padding: shortVp ? '12px 42px' : '15px 46px' }}>
                     {busy ? t('onboarding.saving') : opening ? '…' : t('onboarding.ob.pickDeck')}
                   </RavenofBannerButton>
                   <button onClick={() => { playUiClick(); setDetailOpen(true) }} className="ravenof-press" style={{ font: '600 11.5px var(--ravenof-font-body)', color: 'var(--ravenof-gold)', background: 'none', border: 'none', padding: 0, cursor: 'pointer', textDecoration: 'underline' }}>{t('onboarding.inspectDeck')}</button>
@@ -647,7 +746,7 @@ export function StarterDeckOnboarding({ embedded }: { embedded?: { onClaimed: ()
       )}
 
       {/* ── Apačia: ATGAL · taškai · CTA ── */}
-      <div className="relative shrink-0 flex items-center justify-between" style={{ padding: `${shortVp ? 2 : 6}px max(20px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + ${shortVp ? 4 : 10}px) max(20px, env(safe-area-inset-left, 0px))`, zIndex: 6 }}>
+      <div className="relative shrink-0 flex items-center justify-between" style={{ zoom: Math.min(ui, 1.35), padding: `${shortVp ? 2 : 6}px max(20px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + ${shortVp ? 4 : 10}px) max(20px, env(safe-area-inset-left, 0px))`, zIndex: 6 }}>
         <button onClick={() => { playUiClick(); if (viaSkipBtn) { setSkipTut(false); setViaSkipBtn(false); setStep('avatar') } else router.replace('/digital/tutorial') }} disabled={!onDeck || busy || opening || !!embedded}
           className="ravenof-press" style={{ font: '700 13px var(--ravenof-font-display)', letterSpacing: 2, textTransform: 'uppercase', color: 'var(--ravenof-text-secondary)', background: 'none', border: 'none', cursor: !onDeck ? 'default' : 'pointer', opacity: !onDeck ? 0.3 : 1, visibility: embedded ? 'hidden' : undefined }}>
           ‹ {t('onboarding.ob.back')}
@@ -665,75 +764,21 @@ export function StarterDeckOnboarding({ embedded }: { embedded?: { onClaimed: ()
               className="ravenof-press" style={{ font: '600 11px var(--ravenof-font-display)', letterSpacing: 1.5, textTransform: 'uppercase', color: 'var(--ravenof-text-secondary)', background: 'none', border: 'none', cursor: 'pointer', whiteSpace: 'nowrap', textDecoration: 'underline', textUnderlineOffset: 4 }}>
               {t('onboarding.ob.skipTutorial')}
             </button>
-            <RavenofBannerButton onClick={() => { void finish(false) }} disabled={busy || (pickable.length > 0 && !chosenAv)} style={{ minWidth: 'clamp(180px, 24vw, 268px)', padding: '12px 32px', whiteSpace: 'nowrap', letterSpacing: 2 }}>
+            <RavenofBannerButton snug onClick={() => { void finish(false) }} disabled={busy || (pickable.length > 0 && !chosenAv)} style={{ padding: shortVp ? '12px 44px' : '15px 48px', whiteSpace: 'nowrap', letterSpacing: 1.5 }}>
               {busy ? t('onboarding.saving') : t('onboarding.ob.toTutorial')}
             </RavenofBannerButton>
           </span>
         )}
       </div>
 
-      {/* ── Kaladės detalės modalas (lore + kortų sąrašas) ── */}
-      {detailOpen && cur && curMeta && createPortal(
-        <div className="ravenof-body fixed inset-0 z-[420] flex items-center justify-center p-4" style={{ background: 'rgba(4,3,8,0.88)', backdropFilter: 'blur(3px)' }}
-          onClick={() => setDetailOpen(false)} role="dialog" aria-modal="true" aria-label={curDeckName}>
-          <div onClick={(e) => e.stopPropagation()} className="w-[min(620px,96vw)] flex flex-col overflow-hidden" style={{ maxHeight: 'calc(100dvh - 40px)', background: 'var(--ravenof-bg-surface)', border: `1px solid ${accent}`, boxShadow: '0 20px 60px rgba(0,0,0,0.8)' }}>
-            <div className="shrink-0 px-4 pt-3 pb-2.5" style={{ borderBottom: `1px solid ${accent}44` }}>
-              <div className="flex items-center gap-2">
-                {curFac?.iconUrl && <SmartImg src={curFac.iconUrl} width={40} alt="" style={{ width: 22, height: 22, objectFit: 'contain' }} />}
-                <p style={{ font: '700 15px var(--ravenof-font-display)', color: accent, letterSpacing: 1, margin: 0 }}>{curFactionName || curDeckName}</p>
-                <span className="ml-auto flex items-center gap-1" aria-label={t('onboarding.complexityAria', { label: complexityLabel(curMeta.complexity) })}>
-                  {[1, 2, 3].map((n) => <span key={n} className="rounded-full" style={{ width: 6, height: 6, background: n <= curMeta.complexity ? accent : 'rgba(255,255,255,0.18)' }} />)}
-                  <span style={{ font: '400 9px var(--ravenof-font-body)', color: 'var(--ravenof-text-secondary)', marginLeft: 3 }}>{complexityLabel(curMeta.complexity)}</span>
-                </span>
-                <button onClick={() => setDetailOpen(false)} aria-label={t('common.close')} className="ravenof-iconbtn" style={{ width: 28, height: 28 }}><X className="w-4 h-4" /></button>
-              </div>
-              <p className="mt-1" style={{ font: '400 11.5px var(--ravenof-font-body)', color: 'var(--ravenof-text-primary)', lineHeight: 1.45, margin: '4px 0 0' }}>{curMeta.intro}</p>
-              <p style={{ font: '400 11px var(--ravenof-font-body)', color: 'var(--ravenof-text-secondary)', lineHeight: 1.4, margin: '2px 0 0' }}>{curMeta.playstyle}</p>
-            </div>
-            <div className="shrink-0 grid grid-cols-2 gap-x-3 px-4 py-2" style={{ borderBottom: `1px solid ${accent}22` }}>
-              <div>
-                <p className="font-bold" style={{ font: '700 9.5px var(--ravenof-font-body)', color: 'var(--ravenof-success)', textTransform: 'uppercase', letterSpacing: '0.06em', margin: 0 }}>{t('onboarding.strengths')}</p>
-                {curMeta.strengths.map((s) => <p key={s} style={{ font: '400 10px var(--ravenof-font-body)', color: 'var(--ravenof-text-secondary)', lineHeight: 1.5, margin: 0 }}>✓ {s}</p>)}
-              </div>
-              <div>
-                <p className="font-bold" style={{ font: '700 9.5px var(--ravenof-font-body)', color: '#c65563', textTransform: 'uppercase', letterSpacing: '0.06em', margin: 0 }}>{t('onboarding.weaknesses')}</p>
-                {curMeta.weaknesses.map((s) => <p key={s} style={{ font: '400 10px var(--ravenof-font-body)', color: 'var(--ravenof-text-secondary)', lineHeight: 1.5, margin: 0 }}>✗ {s}</p>)}
-                <p style={{ font: '400 9.5px var(--ravenof-font-body)', color: 'var(--ravenof-text-secondary)', lineHeight: 1.4, margin: '2px 0 0' }}>💡 {curMeta.recommendedFor}</p>
-              </div>
-            </div>
-            <div className="flex-1 min-h-0 overflow-y-auto ravenof-scroll px-3 py-1.5" style={{ minHeight: 80 }}>
-              {curCards === 'loading' || curCards === undefined ? (
-                <p className="text-center py-6" style={{ font: '400 11px var(--ravenof-font-body)', color: 'var(--ravenof-text-secondary)' }}>{t('onboarding.loadingCards')}</p>
-              ) : curCards === 'error' ? (
-                <div className="text-center py-5">
-                  <p style={{ font: '400 11px var(--ravenof-font-body)', color: 'var(--ravenof-text-secondary)' }}>{t('onboarding.cardsLoadFailed')}</p>
-                  <button onClick={() => { playUiClick(); setCardsCache((c) => { const n = { ...c }; delete n[cur.id]; return n }); ensureCards(cur.id) }}
-                    className="ravenof-btn ravenof-btn-secondary mt-1.5" style={{ fontSize: 11, padding: '6px 12px', minHeight: 30 }}>{t('onboarding.retryShort')}</button>
-                </div>
-              ) : (
-                groups.map((gr) => (
-                  <div key={gr.title} className="mb-1.5">
-                    <p className="px-1 font-bold" style={{ font: '700 9px var(--ravenof-font-body)', color: accent, textTransform: 'uppercase', letterSpacing: '0.08em', margin: 0 }}>{gr.title} · {gr.cards.reduce((s, c) => s + c.quantity, 0)}</p>
-                    {gr.cards.map((c) => (
-                      <button key={c.cardId} onClick={() => { playUiClick(); setPreview(c) }}
-                        className="w-full flex items-center gap-2 px-1.5 py-1 text-left transition-colors hover:bg-white/5" style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
-                        <span className="shrink-0 overflow-hidden" style={{ width: 26, height: 35, background: 'var(--ravenof-bg-surface-2)', border: '1px solid var(--ravenof-border-hairline)' }}>
-                          {c.imageUrl && <SmartImg src={c.imageUrl} width={64} alt="" className="w-full h-full object-cover" />}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-bold" style={{ font: '700 11px var(--ravenof-font-body)', color: c.rarityColor ?? 'var(--ravenof-text-primary)' }}>{c.name}</span>
-                          <span className="block truncate" style={{ font: '400 8.5px var(--ravenof-font-body)', color: 'var(--ravenof-text-secondary)' }}>{[c.type, c.rarity].filter(Boolean).join(' · ')}</span>
-                        </span>
-                        <span className="shrink-0 tabular-nums" style={{ font: '400 10.5px var(--ravenof-font-body)', color: 'var(--ravenof-gold)' }}>🪙{c.gold}</span>
-                        <span className="shrink-0 tabular-nums font-bold" style={{ font: '700 10.5px var(--ravenof-font-body)', color: 'var(--ravenof-text-secondary)' }}>×{c.quantity}</span>
-                      </button>
-                    ))}
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>, document.body)}
+      {/* ── Kaladės apžiūra: apie kaladę + visos kortos dideliu tinkleliu (929) ── */}
+      {detailOpen && cur && curMeta && (
+        <DeckInspect title={curDeckName} factionName={curFactionName} factionIcon={curFac?.slug ? ravenofFactionIcon(curFac.slug) : null} accent={accent}
+          meta={curMeta} count={cur.cardCount} cards={curCards} groups={groups} paused={!!preview}
+          onRetry={() => { playUiClick(); setCardsCache((c) => { const n = { ...c }; delete n[cur.id]; return n }); ensureCards(cur.id) }}
+          onCard={(c) => { playUiClick(); setPreview(c) }} onClose={() => setDetailOpen(false)}
+          onPick={() => { setDetailOpen(false); void nextFromDeck() }} pickDisabled={busy || opening} pickLabel={t('onboarding.ob.pickDeck')} />
+      )}
       {preview && <CardPreview card={preview} onClose={() => setPreview(null)} />}
     </div>
   )

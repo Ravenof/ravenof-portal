@@ -63,6 +63,7 @@
     "lockRewards": "Obtained from rewards or the shop",
     "lockShopRubies": "In the shop for rubies",
     "lockShopSilver": "In the shop for {{price}} silver",
+    "lockTutorial": "Complete the tutorial",
     "lockedToast": "This cosmetic is still locked.",
     "selectCta": "Select",
     "selectedBadge": "Selected",

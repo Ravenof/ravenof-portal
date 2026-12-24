@@ -40,7 +40,8 @@ import { tr } from '@/data/tutorialLessons/v4/lines'
 import { cineBusyLeft } from '@/lib/game/cineBusy'
 import { flyCardToDeck } from '@/lib/tutorial2/flyCard'
 import { useT, useLocale } from '@/lib/i18n/react'
-import { V4_RETRY, V4_LEAVE } from '@/data/tutorialLessons/v4'
+import { V4_RETRY, V4_LEAVE, V4_FINALE_KEY } from '@/data/tutorialLessons/v4'
+import { useCosmetics } from '@/lib/digital/cosmeticsStore'
 import { tutorialLessonSeeds } from '@/data/tutorialLessons/lessonSeeds'
 import type { StarterDeck } from '@/lib/starterDecks'
 import { StarterDeckOnboarding } from '@/components/digital/onboarding/StarterDeckOnboarding'
@@ -196,8 +197,12 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
     const res = await completeLesson(lesson.id, Date.now() - startedAt.current)
     invalidateNovice()
     // Kartojant pamoką atlygis nebeduodamas – nerodom jo plytelių (rodomas „atlygis jau gautas")
-    setReward(res.ok && !res.firstTime ? {} : (res.reward ?? lesson.reward_payload ?? {}))
-  }, [phase, lesson.id, lesson.reward_payload])
+    const base = res.ok && !res.firstTime ? {} : (res.reward ?? lesson.reward_payload ?? {})
+    // 929: įveikus visus mokymus atrakinamas Korvo avataras (skiria DB trigeris trg_korvas_after_tutorial)
+    const korvas = res.ok && res.firstTime && lesson.seed_key === V4_FINALE_KEY
+    setReward(korvas ? { ...base, cosmetics: [...(base.cosmetics ?? []), 'av_korvas'] } : base)
+    if (korvas) void useCosmetics.getState().refresh({ force: true })
+  }, [phase, lesson.id, lesson.seed_key, lesson.reward_payload])
 
   const advanceStep = useCallback(() => {
     if (advancing.current) return
@@ -929,6 +934,7 @@ function RewardScreen({ title, subtitle, reward, onDone }: { title: string; subt
   if (reward.exp) items.push({ kind: 'reward', reward: { type: 'account_xp', amount: reward.exp } as unknown as GrantedReward })
   if (reward.boosters) items.push({ kind: 'booster', count: reward.boosters, label: t('onboarding.tutorial.rewardBooster') })
   if (reward.cardMin) items.push({ kind: 'reward', reward: { type: 'card', rarity: reward.cardMin } as unknown as GrantedReward })
+  for (const id of reward.cosmetics ?? []) items.push({ kind: 'reward', reward: { type: 'player_avatar', cosmeticId: id } as unknown as GrantedReward })
   if (reward.badge) items.push({ kind: 'reward', reward: { type: 'badge' } as unknown as GrantedReward })
   const cta = celebrationCtaDelay(items.length)
   const short = typeof window !== 'undefined' && window.innerHeight < 640

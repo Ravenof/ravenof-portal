@@ -1,199 +1,213 @@
 'use client'
 
-// ── Ravenof Digital — pranešimų modalas ───────────────────────────────────────
-// Elgsena (audit #16): VIENA aiški taisyklė — skaitytu pranešimas tampa tik jį
-// PASPAUDUS arba per „Žymėti visus skaitytais"; varpelio badge'as visada rodo
-// DB unread tiesą. Tipo filtrai + stabilūs route'ai (pasiekimai →
-// /digital/profile/achievements?achievementId=<code>).
-import { useEffect, useMemo, useState } from 'react'
+// ── Ravenof Digital — pranešimai (perdaryta 929) ──────────────────────────────
+// Ta pati kalba kaip pasiekimų ir sezono ekranuose: tamsios plytelės, tikri pasiekimų ženklai, atlygiai.
+//  • Pasiekimo pranešimas rodo PATĮ pasiekimą (ženklas, vardas, sąlyga, atlygis), o ne vienodą
+//    „Pasiekimas įvykdytas!" – vardai imami pagal code, todėl veikia abiem kalbom.
+//  • Grupuojama pagal dieną. Filtrai rodomi tik tada, kai yra ką filtruoti (bent dvi rūšys).
+//  • Skaitytas tampa tik jį paspaudus arba per „Pažymėti skaitytais"; varpelio skaičius – visada iš DB.
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
-import { X, BellOff, CheckCheck } from 'lucide-react'
+import { Check, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { playUiClick } from '@/lib/ui-sound'
-import { RvnIcon } from './ui/RvnIcon'
 import { useEscClose } from '@/lib/useEscClose'
-import { useT } from '@/lib/i18n/react'
-import { t as tGlobal } from '@/lib/i18n/core'
-import { useDesktopUi } from '@/components/digital/ui/useDesktopUi'
-import { DT } from '@/components/digital/ui/deskTokens'
-import { DeskDialog } from '@/components/digital/ui/DeskKit'
+import { useContent, useT } from '@/lib/i18n/react'
+import { formatDate } from '@/lib/i18n/core'
+import { achievementDef } from '@/lib/profile/achievements'
+import { normalizeRewards } from '@/lib/profile/achievementRewards'
+import type { AchievementsSnapshot } from '@/lib/profile/client'
+import type { RewardDefinition } from '@/lib/progression'
+import { RvnIcon } from './ui/RvnIcon'
+import { useDialogFocus } from './ui/DeskKit'
+import { useScreenUi } from './ui/useDesktopUi'
+import { AchievementBadge } from './profile/AchievementBadge'
+import { BODY, C, DISPLAY, RewardIcon, rewardLabel } from './progression/kit'
+import { boxBtn, DIM, goldBtn, NOTE, TILE_BG, TILE_LINE } from './progression/screenStyle'
 
 type Notif = { id: string; type: string; title: string; message: string | null; link: string | null; read: boolean; created_at: string }
 
-const ICON: Record<string, string> = { message: '💬', friend: '👥', challenge: '⚔️', trade: '🔄', sale: '🪙', badge: '🎖️', badge_earned: '🎖️', achievement: '🏆', system: '📜' }
-
-/** Tipo filtrų grupės (raktas → notifications.type sąrašas). */
-const FILTERS: { key: string; types: string[] | null }[] = [
-  { key: 'all', types: null },
-  { key: 'achievements', types: ['achievement', 'badge', 'badge_earned'] },
-  { key: 'social', types: ['message', 'friend', 'challenge', 'trade'] },
-  { key: 'other', types: ['sale', 'system'] },
-]
-
-function timeAgo(ts: string): string {
-  const s = Math.max(0, (Date.now() - new Date(ts).getTime()) / 1000)
-  if (s < 60) return tGlobal('common.notif.justNow')
-  if (s < 3600) return tGlobal('common.notif.minAgo', { count: Math.floor(s / 60) })
-  if (s < 86400) return tGlobal('common.notif.hoursAgo', { count: Math.floor(s / 3600) })
-  return tGlobal('common.notif.daysAgo', { count: Math.floor(s / 86400) })
+type Group = 'achievements' | 'social' | 'other'
+const GROUP_OF: Record<string, Group> = {
+  achievement: 'achievements', badge: 'achievements', badge_earned: 'achievements',
+  message: 'social', friend: 'social', challenge: 'social', trade: 'social',
 }
+const groupOf = (n: Notif): Group => GROUP_OF[n.type] ?? 'other'
+/** Žaidimo ikonos vietoj emoji (public/digital/icons). */
+const ICON: Record<string, string> = { badge: 'emblem-season', badge_earned: 'emblem-season', message: 'fi-pvp', friend: 'fi-pvp', challenge: 'fi-pvp', trade: 'fi-collection', sale: 'fi-coins' }
+
+/** DB tekstai prasideda emoji („🏆 Pasiekimas įvykdytas!") – žaidime jų nerodom. */
+const noEmoji = (s: string) => s.replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').trim()
+
+const achCode = (n: Notif): string | null => (n.type === 'achievement' ? /[?&]achievementId=([\w-]+)/.exec(n.link ?? '')?.[1] ?? null : null)
+/** Tik žaidimo ekranai; senos svetainės nuorodos (/me#badges) veda į pasiekimus arba niekur. */
+function linkOf(n: Notif): string | null {
+  if (n.link?.startsWith('/digital')) return n.link
+  return groupOf(n) === 'achievements' ? '/digital/profile/achievements' : null
+}
+
+const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
 
 export function NotificationsModal({ onClose, onRead }: { onClose: () => void; onRead?: () => void }) {
   const t = useT()
-  const { desktop } = useDesktopUi()
-  useEscClose(onClose)
+  const tc = useContent()
   const router = useRouter()
-  const [items, setItems] = useState<Notif[] | null>(null)
-  const [filter, setFilter] = useState('all')
+  const { desktop: D, z } = useScreenUi()
+  useEscClose(onClose)
+  const ref = useDialogFocus<HTMLDivElement>(onClose, D)
+  const [items, setItems] = useState<Notif[] | null | 'error'>(null)
+  const [rewards, setRewards] = useState<Record<string, RewardDefinition[]>>({})
+  const [filter, setFilter] = useState<'all' | Group>('all')
 
-  useEffect(() => {
+  const load = useCallback(async () => {
+    setItems(null)
     const supabase = createClient()
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (!user) { setItems([]); return }
-      supabase.from('notifications').select('id, type, title, message, link, read, created_at')
-        .eq('user_id', user.id).order('created_at', { ascending: false }).limit(50)
-        .then(({ data }) => {
-          setItems((data as Notif[]) ?? [])
-        })
-    })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) { setItems([]); return }
+    const { data, error } = await supabase.from('notifications').select('id, type, title, message, link, read, created_at')
+      .eq('user_id', user.id).order('created_at', { ascending: false }).limit(50)
+    if (error) { setItems('error'); return }
+    const rows = (data as Notif[] | null) ?? []
+    setItems(rows)
+    // Atlygiai – papildomai: jei nepavyksta, pranešimai vis tiek rodomi
+    if (!rows.some((n) => achCode(n))) return
+    const { data: snap } = await supabase.rpc('rvn_get_achievements', { p_user_id: user.id })
+    const out: Record<string, RewardDefinition[]> = {}
+    for (const a of (snap as AchievementsSnapshot | null)?.achievements ?? []) out[a.code] = normalizeRewards(a.rewards)
+    setRewards(out)
   }, [])
+  useEffect(() => { void load() }, [load])
 
-  const markRead = (id: string) => {
-    setItems((xs) => (xs ?? []).map((x) => (x.id === id ? { ...x, read: true } : x)))
-    void createClient().from('notifications').update({ read: true }).eq('id', id).then(() => onRead?.())
+  const list = useMemo(() => (Array.isArray(items) ? items : []), [items])
+  const unread = list.filter((n) => !n.read).length
+  const groups = useMemo(() => (['achievements', 'social', 'other'] as Group[]).filter((g) => list.some((n) => groupOf(n) === g)), [list])
+
+  const days = useMemo(() => {
+    const today = dayStart(new Date()), yest = dayStart(new Date(today - 12 * 3600_000))
+    const out: { key: number; label: string; rows: Notif[] }[] = []
+    for (const n of list) {
+      if (filter !== 'all' && groupOf(n) !== filter) continue
+      const d = dayStart(new Date(n.created_at))
+      const last = out[out.length - 1]
+      if (last?.key === d) { last.rows.push(n); continue }
+      out.push({ key: d, rows: [n], label: d === today ? t('common.notif.today') : d === yest ? t('common.notif.yesterday')
+        : formatDate(d, { month: 'long', day: 'numeric', ...(new Date(d).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) }) })
+    }
+    return out
+  }, [list, filter, t])
+
+  const timeOf = (n: Notif) => {
+    const s = Math.max(0, (Date.now() - new Date(n.created_at).getTime()) / 1000)
+    if (s < 60) return t('common.notif.justNow')
+    if (s < 3600) return t('common.notif.minAgo', { count: Math.floor(s / 60) })
+    return formatDate(n.created_at, { hour: '2-digit', minute: '2-digit' })
   }
 
+  const patchRead = (f: (n: Notif) => boolean) => setItems((xs) => (Array.isArray(xs) ? xs.map((x) => (f(x) ? { ...x, read: true } : x)) : xs))
   const markAllRead = async () => {
-    playUiClick()
-    setItems((xs) => (xs ?? []).map((x) => ({ ...x, read: true })))
+    playUiClick(); patchRead(() => true)
     const supabase = createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (user) await supabase.from('notifications').update({ read: true }).eq('user_id', user.id).eq('read', false)
     onRead?.()
   }
-
   const open = (n: Notif) => {
     playUiClick()
-    if (!n.read) markRead(n.id)
-    if (n.link) { onClose(); router.push(n.link) }
+    if (!n.read) {
+      patchRead((x) => x.id === n.id)
+      void createClient().from('notifications').update({ read: true }).eq('id', n.id).then(() => onRead?.())
+    }
+    const link = linkOf(n)
+    if (link) { onClose(); router.push(link) }
   }
 
-  const shown = useMemo(() => {
-    const f = FILTERS.find((x) => x.key === filter)
-    if (!f || !f.types) return items
-    return (items ?? []).filter((n) => f.types!.includes(n.type))
-  }, [items, filter])
-
-  const unreadCount = (items ?? []).filter((n) => !n.read).length
-
-  // ── Desktop: DeskDialog (header/body, ×, Escape, fokusas), ~680 px pločio, turinio aukščio
-  if (desktop) {
+  const tile = (n: Notif) => {
+    const code = achCode(n), def = code ? achievementDef(code) : null
+    const own = groupOf(n) === 'achievements'
+    const name = code ? tc('achievement', code, 'name', def?.nameLt ?? n.message ?? noEmoji(n.title)) : own ? n.message ?? noEmoji(n.title) : noEmoji(n.title)
+    const sub = def && code ? tc('achievement', code, 'requirement', def.requirementLt) : own ? null : n.message
+    const kind = code ? t('common.notif.achievement') : own ? t('common.notif.badge') : null
+    const rw = code ? rewards[code] ?? [] : []
+    const meta: CSSProperties = { font: `400 ${D ? 14 : 12}px/1.2 ${BODY}`, color: DIM }
+    const size = D ? 66 : 46
     return (
-      <DeskDialog onClose={onClose} width={680} zIndex={160} closeLabel={t('common.close')}
-        title={<span className="inline-flex items-center" style={{ gap: 10, color: 'var(--ravenof-gold-bright)' }}><RvnIcon name="fi-bell" size={26} fallback={<span>🔔</span>} />{t('common.notif.title')}</span>}
-        ariaLabel={t('common.notif.title')}
-        headerExtra={unreadCount > 0 ? (
-          <button onClick={() => void markAllRead()} className="rvn-d-btn rvn-d-btn-ghost" style={{ minWidth: 0, padding: '0 14px', color: 'var(--ravenof-gold-bright)', borderColor: 'rgba(240,180,41,0.45)' }}>
-            <CheckCheck style={{ width: 18, height: 18 }} /> {t('common.notif.markAllRead')}
-          </button>
-        ) : undefined}
-        bodyStyle={{ padding: 0 }}>
-        <div role="tablist" className="flex flex-wrap" style={{ gap: DT.sp.sm, padding: `${DT.sp.md}px 20px`, borderBottom: '1px solid var(--ravenof-border-hairline)', position: 'sticky', top: 0, zIndex: 1, background: 'var(--ravenof-bg-surface)' }}>
-          {FILTERS.map((f) => {
-            const active = filter === f.key
-            return (
-              <button key={f.key} role="tab" aria-selected={active} onClick={() => { playUiClick(); setFilter(f.key) }}
-                style={{ minHeight: DT.ctlSm, padding: '0 16px', font: `600 ${DT.fs.help}px var(--ravenof-font-body)`, cursor: 'pointer', background: active ? 'rgba(240,180,41,0.16)' : 'rgba(10,8,16,0.7)', border: `1px solid ${active ? 'rgba(240,180,41,0.55)' : 'var(--ravenof-border-strong)'}`, color: active ? 'var(--ravenof-gold-bright)' : 'var(--ravenof-text-secondary)' }}>
-                {t(`common.notif.filter.${f.key}`)}
-              </button>
-            )
-          })}
-        </div>
-        {shown === null && <p className="rvn-d-body text-center" style={{ padding: '48px 0', color: 'var(--ravenof-text-secondary)', margin: 0 }}>{t('common.loading')}</p>}
-        {shown?.length === 0 && (
-          <div className="flex flex-col items-center" style={{ gap: DT.sp.md, padding: '56px 0' }}>
-            <BellOff style={{ width: 36, height: 36, color: 'rgba(240,180,41,0.4)' }} />
-            <p className="rvn-d-body" style={{ margin: 0, color: 'var(--ravenof-text-secondary)' }}>{t('common.notif.empty')}</p>
-          </div>
-        )}
-        {shown?.map((n) => (
-          <button key={n.id} onClick={() => open(n)} disabled={!n.link && n.read}
-            className="w-full flex items-start text-left transition-colors hover:bg-white/5"
-            style={{ gap: DT.sp.lg, padding: `${DT.sp.md + 2}px 20px`, borderBottom: '1px solid var(--ravenof-border-hairline)', opacity: n.read ? 0.75 : 1, minHeight: 64, cursor: n.link || !n.read ? 'pointer' : 'default' }}>
-            <span className="relative shrink-0 flex items-center justify-center" style={{ width: 44, height: 44, background: 'rgba(240,180,41,0.1)', border: '1px solid rgba(240,180,41,0.28)', fontSize: 21 }}>
-              {ICON[n.type] ?? '📣'}
-              {!n.read && <span className="absolute rounded-full" style={{ top: -4, right: -4, width: 11, height: 11, background: '#ef4444', border: '2px solid #0a0810' }} />}
-            </span>
-            <span className="flex-1 min-w-0 flex flex-col" style={{ gap: 3 }}>
-              <span className="rvn-clamp2" style={{ font: `700 ${DT.fs.h3}px/1.3 var(--ravenof-font-display)`, color: '#f3ead3' }}>{n.title}</span>
-              {n.message && <span className="rvn-d-help" style={{ color: 'var(--ravenof-text-secondary)' }}>{n.message}</span>}
-              <span style={{ font: `400 ${DT.fs.label}px var(--ravenof-font-body)`, color: 'rgba(150,160,185,0.75)' }}>{timeAgo(n.created_at)}</span>
-            </span>
-            {n.link && <span className="shrink-0 self-center" style={{ color: 'rgba(240,180,41,0.7)', fontSize: 18 }}>→</span>}
-          </button>
-        ))}
-      </DeskDialog>
+      <button key={n.id} type="button" onClick={() => open(n)} disabled={!linkOf(n) && n.read} data-read={n.read} className="rvn-notif-tile"
+        style={{ position: 'relative', minWidth: 0, display: 'flex', alignItems: 'center', gap: D ? 14 : 9, padding: D ? '12px 14px 12px 16px' : '7px 9px 7px 11px', textAlign: 'left', color: C.bone,
+          background: n.read ? 'rgba(14,16,26,.6)' : TILE_BG, border: `1px solid ${n.read ? '#262b3d' : TILE_LINE}`, cursor: linkOf(n) || !n.read ? 'pointer' : 'default' }}>
+        {!n.read && <span aria-hidden style={{ position: 'absolute', left: -1, top: -1, bottom: -1, width: D ? 4 : 3, background: C.goldHi }} />}
+        <span style={{ flex: 'none', width: size, display: 'grid', placeItems: 'center', opacity: n.read ? 0.72 : 1 }}>
+          {code ? <AchievementBadge code={code} size={size} /> : <RvnIcon name={ICON[n.type] ?? 'fi-bell'} size={Math.round(size * 0.78)} fallback={null} />}
+        </span>
+        <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: D ? 3 : 1 }}>
+          <span className="rvn-clamp2" style={{ font: `700 ${D ? 17 : 13}px/1.2 ${DISPLAY}`, color: n.read ? NOTE : C.bone }}>{name}</span>
+          {sub && <span className="rvn-clamp2" style={{ font: `400 ${D ? 15 : 12}px/1.25 ${BODY}`, color: NOTE }}>{sub}</span>}
+          <span style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: D ? 12 : 8, minHeight: D ? 24 : 17 }}>
+            <span style={meta}>{kind ? `${kind} · ` : ''}{timeOf(n)}</span>
+            {rw.map((r, i) => (
+              <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: D ? 5 : 3, font: `700 ${D ? 14 : 12}px/1.15 ${BODY}`, color: n.read ? DIM : C.bone }}>
+                <RewardIcon reward={r} size={D ? 22 : 15} />{rewardLabel(r)}
+              </span>
+            ))}
+          </span>
+        </span>
+        {!n.read && <span className="sr-only">{t('common.notif.newCount', { count: 1 })}</span>}
+      </button>
     )
   }
 
-  return (
-    <div className="fixed inset-0 z-[160] flex items-end sm:items-center justify-center" style={{ background: 'rgba(0,0,0,0.72)', backdropFilter: 'blur(4px)' }} onClick={onClose}>
-      <div className="w-full sm:max-w-md rvn-fade flex flex-col" onClick={(e) => e.stopPropagation()}
-        style={{ maxHeight: '76vh', borderRadius: '18px 18px 0 0', background: 'linear-gradient(165deg, #17111f, #0a0810)', border: '1px solid rgba(240,180,41,0.35)', borderBottom: 'none', boxShadow: '0 -10px 44px rgba(0,0,0,0.8)' }}>
-        <div className="flex items-center justify-between px-4 pt-3.5 pb-2.5" style={{ borderBottom: '1px solid rgba(240,180,41,0.18)' }}>
-          <p className="text-base font-bold inline-flex items-center gap-2" style={{ fontFamily: 'var(--rvn-font-display)', color: 'var(--gold)', letterSpacing: '0.08em' }}>
-            <RvnIcon name="fi-bell" size={22} fallback={<span>🔔</span>} /> {t('common.notif.title')}
-          </p>
-          <span className="flex items-center gap-1.5">
-            {unreadCount > 0 && (
-              <button onClick={() => void markAllRead()} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10.5px] font-bold"
-                style={{ background: 'rgba(240,180,41,0.1)', border: '1px solid rgba(240,180,41,0.35)', color: 'var(--gold)', minHeight: 30 }}>
-                <CheckCheck className="w-3.5 h-3.5" /> {t('common.notif.markAllRead')}
-              </button>
-            )}
-            <button onClick={() => { playUiClick(); onClose() }} aria-label={t('common.close')} className="flex items-center justify-center rounded-full" style={{ width: 32, height: 32, background: 'rgba(10,8,16,0.9)', border: '1px solid rgba(240,180,41,0.4)', color: 'var(--gold)' }}><X className="w-4 h-4" /></button>
-          </span>
-        </div>
-        {/* Tipo filtrai */}
-        <div className="flex gap-1.5 px-4 py-2 overflow-x-auto" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-          {FILTERS.map((f) => {
-            const active = filter === f.key
-            return (
-              <button key={f.key} onClick={() => { playUiClick(); setFilter(f.key) }} aria-pressed={active}
-                className="shrink-0 px-2.5 py-1 rounded-lg text-[10.5px] font-semibold"
-                style={{ minHeight: 28, background: active ? 'rgba(240,180,41,0.16)' : 'rgba(10,8,16,0.7)', border: `1px solid ${active ? 'rgba(240,180,41,0.5)' : 'rgba(255,255,255,0.08)'}`, color: active ? 'var(--gold)' : 'var(--text-muted)' }}>
-                {t(`common.notif.filter.${f.key}`)}
-              </button>
-            )
-          })}
-        </div>
-        <div className="flex-1 overflow-y-auto" style={{ paddingBottom: 'calc(12px + env(safe-area-inset-bottom, 0px))' }}>
-          {shown === null && <p className="text-center text-sm py-10" style={{ color: 'var(--text-muted)' }}>{t('common.loading')}</p>}
-          {shown?.length === 0 && (
-            <div className="flex flex-col items-center gap-2 py-12">
-              <BellOff className="w-8 h-8" style={{ color: 'rgba(240,180,41,0.4)' }} />
-              <p className="text-sm" style={{ color: 'var(--text-muted)' }}>{t('common.notif.empty')}</p>
-            </div>
-          )}
-          {shown?.map((n) => (
-            <button key={n.id} onClick={() => open(n)} disabled={!n.link && n.read}
-              className="w-full flex items-start gap-3 px-4 py-3 text-left transition-colors active:bg-white/5"
-              style={{ borderBottom: '1px solid rgba(255,255,255,0.05)', opacity: n.read ? 0.75 : 1, minHeight: 48 }}>
-              <span className="relative shrink-0 flex items-center justify-center rounded-lg" style={{ width: 36, height: 36, background: 'rgba(240,180,41,0.1)', border: '1px solid rgba(240,180,41,0.28)', fontSize: 17 }}>
-                {ICON[n.type] ?? '📣'}
-                {!n.read && <span className="absolute rounded-full" style={{ top: -3, right: -3, width: 9, height: 9, background: '#ef4444', border: '1.5px solid #0a0810' }} />}
-              </span>
-              <span className="flex-1 min-w-0">
-                <span className="block text-[13px] font-bold truncate" style={{ color: '#f3ead3', fontFamily: 'var(--rvn-font-display)' }}>{n.title}</span>
-                {n.message && <span className="block text-[11.5px] leading-snug" style={{ color: 'var(--text-muted)' }}>{n.message}</span>}
-                <span className="block text-[10px] mt-0.5" style={{ color: 'rgba(150,160,185,0.6)' }}>{timeAgo(n.created_at)}</span>
-              </span>
-              {n.link && <span className="shrink-0 self-center" style={{ color: 'rgba(240,180,41,0.6)', fontSize: 14 }}>→</span>}
-            </button>
-          ))}
-        </div>
-      </div>
+  const empty = (title: string, body: string | null, action?: ReactNode) => (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: D ? 300 : 170, textAlign: 'center' }}>
+      <span style={{ opacity: 0.55 }}><RvnIcon name="fi-bell" size={D ? 72 : 48} fallback={null} /></span>
+      <div style={{ font: `700 ${D ? 20 : 15}px ${DISPLAY}`, color: C.bone }}>{title}</div>
+      {body && <div style={{ font: `400 ${D ? 16 : 13}px/1.4 ${BODY}`, color: NOTE, maxWidth: 360 }}>{body}</div>}
+      {action}
     </div>
   )
+
+  if (typeof document === 'undefined') return null
+  const ctl = D ? 44 : 36
+  return createPortal(
+    <div className="ravenof-body" style={{ position: 'fixed', inset: 0, zIndex: 160 }}>
+      <style>{`.rvn-notif-day::first-letter{text-transform:uppercase}@media (hover:hover){.rvn-notif-tile:not(:disabled):hover{border-color:#cfeaff!important}}`}</style>
+      <div className="rvn-dlg-backdrop" onClick={onClose} />
+      <div ref={ref} role="dialog" aria-modal="true" aria-label={t('common.notif.title')} tabIndex={-1} className="rvn-dlg" data-testid="notifications"
+        style={{ zoom: z, width: D ? 940 : 'min(760px, calc(100vw - 2 * max(16px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px))))', maxWidth: 'none', maxHeight: `calc(${Math.round(100 / z)}vh - ${D ? 72 : 20}px)`, background: 'linear-gradient(180deg,#10131f,#0a0c15)' }}>
+        <div className="rvn-dlg-head" style={{ padding: D ? '14px 16px 14px 20px' : '7px 8px 7px 12px', gap: D ? 12 : 8, borderBottomColor: '#2b2f40' }}>
+          <RvnIcon name="fi-bell" size={D ? 34 : 24} fallback={null} />
+          <h2 style={{ margin: 0, font: `700 ${D ? 22 : 15}px/1.2 ${DISPLAY}`, color: C.bone }}>{t('common.notif.title')}</h2>
+          <span style={{ flex: 1, minWidth: 0, font: `700 ${D ? 16 : 12.5}px ${BODY}`, color: unread ? C.goldHi : DIM, whiteSpace: 'nowrap' }}>
+            {list.length > 0 && (unread ? t('common.notif.newCount', { count: unread }) : t('common.notif.allRead'))}
+          </span>
+          {unread > 0 && (
+            <button type="button" onClick={() => void markAllRead()} style={{ ...boxBtn, display: 'inline-flex', alignItems: 'center', gap: 7, height: ctl, padding: D ? '0 16px' : '0 10px', font: `700 ${D ? 15 : 12}px ${BODY}`, whiteSpace: 'nowrap' }}>
+              <Check size={D ? 17 : 14} aria-hidden />{t('common.notif.markAllRead')}
+            </button>
+          )}
+          <button type="button" data-dlg-close="1" onClick={() => { playUiClick(); onClose() }} aria-label={t('common.close')} style={{ ...boxBtn, flex: 'none', width: ctl, height: ctl }}><X size={D ? 20 : 17} /></button>
+        </div>
+
+        {groups.length > 1 && (
+          <div role="group" style={{ flex: 'none', display: 'flex', padding: D ? '14px 20px 0' : '8px 12px 0' }}>
+            {(['all', ...groups] as const).map((g) => {
+              const on = filter === g
+              return <button key={g} type="button" aria-pressed={on} onClick={() => { playUiClick(); setFilter(g) }}
+                style={{ ...boxBtn, height: D ? 40 : 34, marginLeft: -1, padding: D ? '0 16px' : '0 10px', background: on ? '#2b3042' : '#10131f', borderColor: on ? '#cfeaff' : '#40465e', position: 'relative', zIndex: on ? 1 : 0, font: `700 ${D ? 15 : 12}px ${BODY}`, whiteSpace: 'nowrap' }}>{t(`common.notif.filter.${g}`)}</button>
+            })}
+          </div>
+        )}
+
+        <div className="rvn-prog-scroll" style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', padding: D ? '16px 20px 20px' : '8px 12px 12px' }}>
+          {items === null ? empty(t('common.loading'), null)
+            : items === 'error' ? empty(t('common.notif.error'), null, <button type="button" onClick={() => { playUiClick(); void load() }} style={{ ...goldBtn, marginTop: 4, height: ctl, padding: '0 20px', fontSize: D ? 14 : 12 }}>{t('progression.common.retry')}</button>)
+            : list.length === 0 ? empty(t('common.notif.empty'), t('common.notif.emptyBody'))
+            : days.map((day, i) => (
+              <section key={day.key} style={{ marginTop: i ? (D ? 22 : 12) : 0 }}>
+                <h3 className="rvn-notif-day" style={{ margin: `0 0 ${D ? 10 : 5}px`, font: `700 ${D ? 16 : 13}px ${BODY}`, color: DIM }}>{day.label}</h3>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: D ? 10 : 6 }}>{day.rows.map(tile)}</div>
+              </section>
+            ))}
+        </div>
+      </div>
+    </div>, document.body)
 }

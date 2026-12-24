@@ -63,6 +63,14 @@
   "loading": "Kraunama…",
   "no": "Ne",
   "notif": {
+    "achievement": "Pasiekimas",
+    "allRead": "Viskas perskaityta",
+    "badge": "Ženklelis",
+    "emptyBody": "Čia matysi įvykdytus pasiekimus ir kitas naujienas.",
+    "error": "Pranešimų nepavyko įkelti.",
+    "newCount": "Nauji: {{count}}",
+    "today": "Šiandien",
+    "yesterday": "Vakar",
     "daysAgo": "prieš {{count}} d.",
     "empty": "Pranešimų kol kas nėra.",
     "filter": {
@@ -73,9 +81,9 @@
     },
     "hoursAgo": "prieš {{count}} val.",
     "justNow": "ką tik",
-    "markAllRead": "Žymėti visus skaitytais",
+    "markAllRead": "Pažymėti skaitytais",
     "minAgo": "prieš {{count}} min.",
-    "title": "PRANEŠIMAI"
+    "title": "Pranešimai"
   },
   "or": "arba",
   "picker": {
