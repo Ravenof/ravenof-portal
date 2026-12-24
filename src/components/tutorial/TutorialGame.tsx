@@ -172,7 +172,7 @@ export type SandboxHooks = {
   passiveAi?: boolean
 }
 
-type Props = { deckId: string; deckName: string; onClose: () => void; ranked?: boolean; onRankedResult?: (r: RankedResultPayload) => void; practice?: boolean; opponentDeckId?: string | null; opponentStarterId?: string | null; opponentFaction?: number | null; opponentName?: string; difficulty?: AiDifficulty; /** Praktika (PvE): kovos rezultatas – pvz. naujoko pergalių skaitikliui. */ onPracticeResult?: (won: boolean) => void; /** PvE: varžovo kaladė (Naujokas = starter, Patyręs = pilnas pool'as) – atlygiui. */ opponentDeck?: 'rookie' | 'veteran'; net?: PvPNet; aiStrategy?: AiWeightDelta; /** Botas, kuris kovoje elgiasi kaip žaidėjas: rodom pokalbio burbulą ir jis atrašo (labas/gl/gg). */ botChat?: { name: string }; /** Boto avataro paveikslėlis (tas pats, kurį žaidėjas matė „varžovas rastas" ekrane). */ opponentAvatar?: string | null; /** Atlygio režimo perrašymas (draugiška kova prieš botą = 'unranked'). */ rewardMode?: MatchMode; onCampaignResult?: (r: CampaignBattleResult) => void; onCampaignEvent?: CampaignEventHandler; campaignPaused?: boolean; onCampaignApi?: (api: TutorialGameApi) => void; tutorial?: TutorialHooks; sandbox?: SandboxHooks; /** Kovos formatas: 'classic' = be ŽMK (žala = kortų vertės). Numatyta 'zmk'. */ format?: BattleFormat
+type Props = { deckId: string; deckName: string; onClose: () => void; ranked?: boolean; onRankedResult?: (r: RankedResultPayload) => void; practice?: boolean; opponentDeckId?: string | null; opponentStarterId?: string | null; opponentFaction?: number | null; opponentName?: string; difficulty?: AiDifficulty; /** Praktika (PvE): kovos rezultatas – pvz. naujoko pergalių skaitikliui. */ onPracticeResult?: (won: boolean) => void; /** PvE: varžovo kaladė (Naujokas = starter, Patyręs = pilnas pool'as) – atlygiui. */ opponentDeck?: 'rookie' | 'veteran'; net?: PvPNet; aiStrategy?: AiWeightDelta; /** Botas, kuris kovoje elgiasi kaip žaidėjas: rodom pokalbio burbulą ir jis atrašo (labas/gl/gg). */ botChat?: { name: string }; /** Boto avataro paveikslėlis (tas pats, kurį žaidėjas matė „varžovas rastas" ekrane). */ opponentAvatar?: string | null; /** Atlygio režimo perrašymas (draugiška kova prieš botą = 'unranked'). */ rewardMode?: MatchMode; onCampaignResult?: (r: CampaignBattleResult) => void; onCampaignEvent?: CampaignEventHandler; campaignPaused?: boolean; /** Mokymai: kol true, kovos pradžios vaizdai (monetos metimas, avatarų įėjimas) laukia. */ startHold?: boolean; onCampaignApi?: (api: TutorialGameApi) => void; tutorial?: TutorialHooks; sandbox?: SandboxHooks; /** Kovos formatas: 'classic' = be ŽMK (žala = kortų vertės). Numatyta 'zmk'. */ format?: BattleFormat
   /** Ėjimo laikmatis sekundėmis (turnyre 60). Nurodžius – įjungiamas ir prieš botą. Numatyta PvP/ranked 120. */ turnSeconds?: number
   /** Kovai pasibaigus – vienkartinis rezultatas (turnyras). Stebėtojui nekviečiamas. */ onMatchEnd?: (won: boolean) => void
   /** SENAS vedamas mokymas (GUIDED_STEPS + „Nauja mechanika" patarimai). Tik portalo TutorialButton; visur kitur išjungta. */ guided?: boolean }
@@ -1055,7 +1055,7 @@ function cardNeedsTarget(game: GameState, c: TutCard): boolean {
   return (c.type === 'spell' || (c.type === 'unit' && c.keywords.includes('battlecry'))) && !!c.effect?.targeted
 }
 
-export function TutorialGame({ deckId, deckName, onClose, practice = false, botChat, rewardMode, opponentAvatar = null, opponentDeckId = null, opponentStarterId = null, opponentFaction = null, opponentName, difficulty = 'normal', onPracticeResult, opponentDeck, net , ranked = false, onRankedResult, aiStrategy, onCampaignResult, onCampaignEvent, campaignPaused, onCampaignApi, tutorial, sandbox, format = 'zmk', turnSeconds, onMatchEnd, guided = false }: Props) {
+export function TutorialGame({ deckId, deckName, onClose, practice = false, botChat, rewardMode, opponentAvatar = null, opponentDeckId = null, opponentStarterId = null, opponentFaction = null, opponentName, difficulty = 'normal', onPracticeResult, opponentDeck, net , ranked = false, onRankedResult, aiStrategy, onCampaignResult, onCampaignEvent, campaignPaused, startHold = false, onCampaignApi, tutorial, sandbox, format = 'zmk', turnSeconds, onMatchEnd, guided = false }: Props) {
   const t = useT()
   const tc = useContent()
   const [game, setGame] = useState<GameState | null>(null)
@@ -1616,7 +1616,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
   const activeTip: TipKey | null = !step && tipQueue.length > 0 ? tipQueue[0] : null
   // ── Monetos metimo seka: flip garsas → sukimasis → nusileidimas → rezultatas ──
   useEffect(() => {
-    if (!coinToss) return
+    if (!coinToss || startHold) return
     const reduced = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     if (coinToss.phase === 'spin') {
       playCardFlip()
@@ -1631,16 +1631,16 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
     const t = window.setTimeout(() => setCoinToss(null), COIN_TOSS.holdMs)
     return () => window.clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [coinToss?.phase])
+  }, [coinToss?.phase, startHold])
 
   // Saugiklis: monetos metimo uzdanga slepia mulligana, tad ji NIEKADA negali likti
   // pakibusi (pvz. jei praleidziamas fazes perjungimas). Po pilnos trukmes +1s
   // uzdanga nuimama priverstinai.
   useEffect(() => {
-    if (!coinToss) return
+    if (!coinToss || startHold) return
     const t = window.setTimeout(() => setCoinToss(null), COIN_TOSS.spinMs + COIN_TOSS.holdMs + 1000)
     return () => window.clearTimeout(t)
-  }, [coinToss])
+  }, [coinToss, startHold])
 
   // Pop-up be reikalaujamo veiksmo (arba patarimas) – pristabdo AI ir veiksmus.
   // Sutrauktas popup nebeblokuoja. ŽMK 'draw' eilė irgi pristabdo AI.
@@ -1665,11 +1665,11 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
   }, [game?.globalTurn])
   // Parašo įėjimas (819): kai monetos metimas ir mulliganas baigti – lenta jau matoma
   useEffect(() => {
-    if (!game || game.winner || avEnterDoneRef.current || mulliganBlocks || coinBlocks || !youAvatar) return
+    if (!game || game.winner || avEnterDoneRef.current || mulliganBlocks || coinBlocks || startHold || !youAvatar) return
     avEnterDoneRef.current = true
     window.setTimeout(() => setAvEnterTick(Date.now()), 250)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [!!game, mulliganBlocks, coinBlocks, !!youAvatar])
+  }, [!!game, mulliganBlocks, coinBlocks, startHold, !!youAvatar])
   // PvP SVECIAS: monetos metimo UI is pirmo host'o state snapshot'o (globalTurn 0 +
   // mulligan faze = kova dar neprasidejo; game.active jau apverstas i svecio perspektyva).
   const guestTossShownRef = useRef(false)

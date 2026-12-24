@@ -90,6 +90,10 @@ const IDLE_SEL = '[data-tut="end-turn"]'
 const WRONG_VOICES = WRONG_VOICE_IDS
 /** Muzikos garsumo daugiklis visai pamokai (pasakotojas > muzika). */
 const LESSON_MUSIC_SCALE = 0.45
+/** Skyriaus pavadinimo užsklandos trukmė (sutampa su rvnTutTitleBg animacija). */
+const TITLE_CARD_MS = 3400
+/** Kiek blunka įžangos komiksas (IntroStory). */
+const INTRO_FADE_MS = 900
 /** Anti-deadlock: kiek laukiam veiksmo žingsnio, po to duodam rankinį „Tęsti". */
 const STUCK_MS = 15000
 /** Kaip dažnai perkraunam užbaigimo sąlygą be naujų įvykių (enemyTurnDone ir pan.). */
@@ -232,9 +236,36 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
   const needsDeck = !!cfg.ownDeck && !!starters?.length && !starters.some((d) => d.claimed && d.deckId)
   const deckGate = needsDeck && stepIdx >= 1
 
+  // ── V4: skyriaus įžanga – tas pats komikso variklis kaip legendinių iškvietimuose (kadrai trenkiasi ir LIEKA,
+  //    kol skaitomos replikos), po jos – skyriaus pavadinimo kortelė ir tik tada kova ──
+  const introSpec = useMemo<{ panels: [string, string, string]; rgb: string } | null>(() => {
+    const m = /^tut-v4-c(\d)$/.exec(lesson.seed_key ?? '')
+    if (!m) return null
+    return { panels: [`/tutorial/v4/c${m[1]}-a.webp?v=${m[1] === '2' ? 3 : 2}`, `/tutorial/v4/c${m[1]}-b.webp?v=2`, `/tutorial/v4/c${m[1]}-c.webp?v=2`], rgb: INTRO_RGB[Number(m[1])] ?? INTRO_RGB[0] }
+  }, [lesson.seed_key])
+  useEffect(() => { introSpec?.panels.forEach((src) => { const im = new Image(); im.src = src }) }, [introSpec])
+  const [titleCard, setTitleCard] = useState(false)
+  /** Pavadinimo užsklanda jau rodyta (kartojant finalą neberodoma – laukiam tik, kol išbluks komiksas). */
+  const titleShown = useRef(false)
+  const [introDone, setIntroDone] = useState(false)
+  /** 924: kol rodoma užsklanda, pirmas kovos žingsnis STOVI – nei balso, nei `apply`, nei kortos skrydžio, nei peržiūros. */
+  const introHold = !!introSpec && !introDone && stepIdx === 1
+  useEffect(() => {
+    if (!introHold || phase !== 'play' || deckGate) return
+    const first = !titleShown.current
+    titleShown.current = true
+    if (first) setTitleCard(true)
+    const tm = window.setTimeout(() => { setTitleCard(false); setIntroDone(true) }, first ? TITLE_CARD_MS : INTRO_FADE_MS)
+    return () => window.clearTimeout(tm)
+  }, [introHold, phase, deckGate])
+  /** Pati kova (avatarų įėjimas, monetos metimas) irgi laukia įžangos pabaigos; finale moneta sukasi tik tada,
+   *  kai mokytojas apie ją prabyla (žingsnis su `coin` paryškinimu). */
+  const coinStep = cfg.matchStartFlow ? steps.findIndex((s) => s.highlight?.some((h) => h.kind === 'anchor' && h.anchor === 'coin')) : -1
+  const startHold = (!!introSpec && !introDone && stepIdx <= 1) || stepIdx < coinStep
+
   // Balso grojimas kiekvienai dialogo eilutei + auto-advance jai pasibaigus.
   useEffect(() => {
-    if (phase !== 'play' || deckGate) return
+    if (phase !== 'play' || deckGate || introHold) return
     const s = steps[stepIdx]
     const d: Dialogue | undefined = s?.dialogue?.[dialogueIdx]
     if (!d) { setVoicePlaying(false); return }
@@ -252,7 +283,7 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
     })()
     return () => { window.clearTimeout(timer) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stepIdx, dialogueIdx, phase, deckGate])
+  }, [stepIdx, dialogueIdx, phase, deckGate, introHold])
 
   // ── žingsnio `apply` mutacijos ──
   const runMutation = useCallback((m: StepMutation) => {
@@ -321,36 +352,36 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
   }, [pool])
 
   useEffect(() => {
-    if (phase !== 'play') return
+    if (phase !== 'play' || introHold) return
     const s = steps[stepIdx]
     if (!s?.apply) return
     const key = `${stepIdx}:${s.id}`
     if (appliedStep.current === key) return
     appliedStep.current = key
     runMutation(s.apply)
-  }, [stepIdx, steps, phase, runMutation])
+  }, [stepIdx, steps, phase, runMutation, introHold])
 
   // ── `flyToDeck`: korta matomai atskrenda nuo priešo į žaidėjo kaladę (prakeiksmo įmaišymas) ──
   const flownStep = useRef<string | null>(null)
   useEffect(() => {
-    if (phase !== 'play') return
+    if (phase !== 'play' || introHold) return
     const s = steps[stepIdx]
     if (!s?.flyToDeck || flownStep.current === `${attempt}:${s.id}`) return
     flownStep.current = `${attempt}:${s.id}`
     const img = pool?.card(s.flyToDeck, 'fly')?.image ?? null
     const tm = window.setTimeout(() => { void flyCardToDeck(img, ['[data-tut="hp-ai"]', '[data-tut="ai-area"]'], ['[data-pile="deck-you"]', '[data-tut="deck"]']) }, 350)
     return () => window.clearTimeout(tm)
-  }, [stepIdx, steps, phase, pool, attempt])
+  }, [stepIdx, steps, phase, pool, attempt, introHold])
 
   // ── `showCard`: kalbant apie kortą ji rodoma detalioje peržiūroje ──
   useEffect(() => {
-    if (phase !== 'play') return
+    if (phase !== 'play' || introHold) return
     const api = apiRef.current
     if (!api) return
     const want = steps[stepIdx]?.showCard ?? null
     if (shownCard.current && shownCard.current !== want) { api.inspectCard(null); shownCard.current = null }
     if (want && shownCard.current !== want) { api.inspectCard(want); shownCard.current = want }
-  }, [stepIdx, steps, phase])
+  }, [stepIdx, steps, phase, introHold])
   // Išeinant iš pamokos peržiūra niekada nelieka atidaryta.
   useEffect(() => () => { if (shownCard.current) { apiRef.current?.inspectCard(null); shownCard.current = null } }, [])
 
@@ -478,7 +509,7 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
   // parodom rankinį „Tęsti" (pamoka NIEKADA neužstringa visam laikui).
   const dialogueDone = (step?.dialogue?.length ?? 0) <= dialogueIdx
   useEffect(() => {
-    if (phase !== 'play' || !step || !dialogueDone) return
+    if (phase !== 'play' || !step || !dialogueDone || introHold) return
     const on = step.complete.on
     if (on === 'next' || on === 'voiceDone' || on === 'auto') return
     const iv = window.setInterval(() => { const g = gameRef.current; if (g) checkComplete([], g) }, RECHECK_MS)
@@ -486,7 +517,7 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
     const st = on === 'win' ? 0 : window.setTimeout(() => setStuck(true), STUCK_MS)
     return () => { window.clearInterval(iv); window.clearTimeout(st) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, stepIdx, dialogueDone])
+  }, [phase, stepIdx, dialogueDone, introHold])
 
   // „laikai–matai" (hold-to-view): žingsnis baigiamas UŽDARIUS peržiūrą, kad
   // pamoka nenušoktų į kitą žingsnį kortai dar esant per visą ekraną (QA 2026-08-18).
@@ -663,26 +694,8 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
     : null
   const retry = useCallback(() => {
     appliedStep.current = null; enemyCursor.current = 0; enemyDone.current = false; gameRef.current = null
-    setAttempt((x) => x + 1); setStepIdx(0); setDialogueIdx(0); setStuck(false); setPhase('play')
+    setAttempt((x) => x + 1); setStepIdx(0); setDialogueIdx(0); setStuck(false); setIntroDone(false); setPhase('play')
   }, [])
-
-  // ── V4: skyriaus įžanga – tas pats komikso variklis kaip legendinių iškvietimuose (kadrai trenkiasi ir LIEKA,
-  //    kol skaitomos replikos), po jos – skyriaus pavadinimo kortelė ir tik tada kova ──
-  const introSpec = useMemo<{ panels: [string, string, string]; rgb: string } | null>(() => {
-    const m = /^tut-v4-c(\d)$/.exec(lesson.seed_key ?? '')
-    if (!m) return null
-    return { panels: [`/tutorial/v4/c${m[1]}-a.webp?v=${m[1] === '2' ? 3 : 2}`, `/tutorial/v4/c${m[1]}-b.webp?v=2`, `/tutorial/v4/c${m[1]}-c.webp?v=2`], rgb: INTRO_RGB[Number(m[1])] ?? INTRO_RGB[0] }
-  }, [lesson.seed_key])
-  useEffect(() => { introSpec?.panels.forEach((src) => { const im = new Image(); im.src = src }) }, [introSpec])
-  const [titleCard, setTitleCard] = useState(false)
-  const leftIntro = useRef(false)
-  useEffect(() => {
-    if (!introSpec || phase !== 'play' || stepIdx !== 1 || deckGate || leftIntro.current) return
-    leftIntro.current = true
-    setTitleCard(true)
-    const tm = window.setTimeout(() => setTitleCard(false), 3400)
-    return () => window.clearTimeout(tm)
-  }, [introSpec, phase, stepIdx, deckGate])
 
   // ── overlay data ──
   const pointerFine = useMemo(() => isPointerFine(), [])
@@ -693,7 +706,7 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
     return null
   }, [stepIdx, steps, pointerFine, locale])
 
-  const curLine = step?.dialogue?.[dialogueIdx]
+  const curLine = introHold ? undefined : step?.dialogue?.[dialogueIdx]
   const curDialogue: OverlayDialogue | null = curLine
     ? { name: lessonText(curLine.name ?? cfg.guideName, locale, false), text: lessonText(curLine.text, locale, pointerFine), speaker: curLine.speaker, subtitle: null,
         portrait: curLine.portraitCard ? (pool?.card(curLine.portraitCard, 'pt')?.image ?? null) : (curLine.portrait ?? null) }
@@ -735,7 +748,7 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
   }, [])
 
   // Kol rodomas skyriaus įžangos komiksas – jokių žiedų / rodyklių / zoom (kitaip rėmelis „kabo" ant paveikslėlio).
-  const introShown = (!!introSpec && stepIdx === 0) || pickOpen || cineHide
+  const introShown = (!!introSpec && stepIdx === 0) || introHold || pickOpen || cineHide
   const idleNow = idleTurn && steps[stepIdx]?.complete.on === 'win'
   const highlightSelectors = useMemo(() => (introShown ? [] : (step?.highlight ?? []).map(resolveSel).filter((x): x is string => !!x)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -757,7 +770,7 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
   return (
     <>
       {needsDeck ? <div aria-hidden style={{ position: 'fixed', inset: 0, zIndex: 200, background: '#06040b' }} /> : <TutorialGame key={`${attempt}-${ownDeckId ?? 'demo'}`} deckId={ownDeckId ?? DEMO_DECK_ID} opponentStarterId={foeStarter?.id ?? null} opponentFaction={foeStarter?.factionId ?? null} opponentName={foeStarter ? 'Zel’ira' : undefined}
-        deckName={lessonText(lesson.title, locale, false)} onClose={() => { stopTutorialVoice(); onExit(false) }} tutorial={hooks} />}
+        deckName={lessonText(lesson.title, locale, false)} onClose={() => { stopTutorialVoice(); onExit(false) }} tutorial={hooks} startHold={startHold} />}
       {phase === 'play' && deckGate && typeof document !== 'undefined' && createPortal(
         <div style={{ position: 'fixed', inset: 0, zIndex: 330 }}>
           <StarterDeckOnboarding embedded={{ onClaimed: async () => { await onDeckClaimed?.() } }} />
@@ -836,7 +849,7 @@ function IntroStory({ panels, rgb, lineIdx, lineCount, leaving }: { panels: stri
   }, [])
   useEffect(() => {
     if (!leaving) return
-    const tm = window.setTimeout(() => setGone(true), 900)
+    const tm = window.setTimeout(() => setGone(true), INTRO_FADE_MS)
     return () => window.clearTimeout(tm)
   }, [leaving])
   if (gone || typeof document === 'undefined') return null
