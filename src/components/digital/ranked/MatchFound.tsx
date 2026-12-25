@@ -1,7 +1,7 @@
 'use client'
 
 // ── Priešininkas rastas — „versus" intro (boto tapatybė NEatskleidžiama). ────
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { RankBadge } from './RankBadge'
 import { playRanked } from '@/lib/ranked/sound'
 import { useT } from '@/lib/i18n/react'
@@ -25,11 +25,12 @@ export function MatchFound({ me, opponent, onReady }: {
   onReady: () => void
 }) {
   const t = useT()
+  const readyRef = useRef(onReady); readyRef.current = onReady   // tėvo persipiešimas laikmačio neperkrauna
   useEffect(() => {
     playRanked('ranked_match_found')
-    const t = setTimeout(() => { playRanked('ranked_match_start'); onReady() }, 2600)
+    const t = setTimeout(() => { playRanked('ranked_match_start'); readyRef.current() }, 2600)
     return () => clearTimeout(t)
-  }, [onReady])
+  }, [])
 
   // Mano pusė — AKTYVUS kosmetinis avataras (vienas resolveris), ne 🛡️
   const cos = useCosmetics()

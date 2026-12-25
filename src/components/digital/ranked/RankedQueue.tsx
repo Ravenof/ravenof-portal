@@ -104,6 +104,11 @@ export function RankedQueue({ deckId, note = null, onMatch, onCancel }: {
   const offerRef = useRef<{ format: BattleFormat; waiting: number } | null>(null)
   const dismissedUntilRef = useRef<Record<string, number>>({})
   const rangeRef = useRef(3)
+  // Tėvas (RankedClient) persipiešia nuo bet kokio paspaudimo ir kaskart duoda naujas funkcijas –
+  // paieška nuo jų priklausyti NEGALI (942: laikmatis prasidėdavo iš naujo, žaidėjas iškrisdavo iš eilės).
+  const onMatchRef = useRef(onMatch); onMatchRef.current = onMatch
+  const onCancelRef = useRef(onCancel); onCancelRef.current = onCancel
+  const deckRef = useRef(deckId)   // kaladė, su kuria pradėta paieška
 
   // Ekranas NEužmiega kol ieškom varžovo: Screen Wake Lock API (palaikoma
   // Chrome/Android WebView/Safari 16.4+). Tab'ui grįžus iš fono — atnaujinama
@@ -133,7 +138,7 @@ export function RankedQueue({ deckId, note = null, onMatch, onCancel }: {
     const [summ, pm] = await Promise.all([getOpponentSummary(r.opponent), getRankedPvpMatch(r.matchId)])
     await queueLeave()
     const isHost = !!r.isHost
-    onMatch({
+    onMatchRef.current({
       kind: 'real', id: r.opponent,
       name: summ?.name ?? t('battle.player'), avatar: '🛡️',
       faction: summ?.faction ?? t('ranked.queue.unknown'), factionSlug: null,
@@ -173,7 +178,9 @@ export function RankedQueue({ deckId, note = null, onMatch, onCancel }: {
     playRanked('ranked_queue_start')
     let alive = true
     const botWaitSec = randomBotWait()
-    queueJoin(deckId)
+    let joining = true
+    const join = () => { joining = true; void queueJoin(deckRef.current).finally(() => { joining = false }) }
+    join()
     const startedAt = Date.now()
 
     const tick = setInterval(() => { if (alive) setElapsed(Math.floor((Date.now() - startedAt) / 1000)) }, 250)
@@ -187,6 +194,8 @@ export function RankedQueue({ deckId, note = null, onMatch, onCancel }: {
       const r = await queuePoll(range)
       if (doneRef.current) return
       if (r.status === 'matched' && r.opponent && r.matchId) { await launchMatched(r); return }
+      // Serveris mūsų eilėje nebeturi (pvz. programa ilgai buvo fone) → grįžtam, laikmatis tęsiasi
+      if (r.status === 'left' && !joining && alive) join()
       // Kitame formate laukia žaidėjas → pasiūlymas (jei neatmestas neseniai)
       if (r.status === 'waiting') {
         const of = r.otherFormat
@@ -202,20 +211,20 @@ export function RankedQueue({ deckId, note = null, onMatch, onCancel }: {
         const bot = await pickBot()
         await queueLeave()
         if (bot) {
-          onMatch({
+          onMatchRef.current({
             kind: 'bot', id: bot.slug, name: bot.name, avatar: bot.avatar || '🎴',
             faction: bot.faction, factionSlug: bot.faction_slug,
             rankStep: bot.rank_step, difficulty: bot.difficulty,
           })
         } else {
-          onCancel()
+          onCancelRef.current()
         }
       }
     }, 2500)
 
     return () => { alive = false; clearInterval(tick); clearInterval(poll); if (!doneRef.current) queueLeave() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deckId, onMatch, onCancel])
+  }, [])
 
   const status = elapsed < 20 ? t('ranked.queue.similar')
     : elapsed < 40 ? t('ranked.queue.widening')
