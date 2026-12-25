@@ -150,9 +150,14 @@ function woundedCount(p: { units: (BoardUnit | null)[] }): number {
 }
 
 /** Apskaičiuoja skaitinę metriką žaidimo būsenoje (caster perspektyva). */
-export function metric(g: GameState, caster: Side, src: MetricSource): number {
+export function metric(g: GameState, caster: Side, src: MetricSource, factionId?: number): number {
   const me = P(g, caster)
   const foe = P(g, other(caster))
+  // 933: padarų skaičius pagal frakciją („už kiekvieną demonų tipo padarą“)
+  if (factionId && (src === 'ownUnits' || src === 'enemyUnits' || src === 'allUnits')) {
+    const n = (p: { units: (BoardUnit | null)[] }) => p.units.filter((u) => !!u && u.card.factionId === factionId).length
+    return src === 'ownUnits' ? n(me) : src === 'enemyUnits' ? n(foe) : n(me) + n(foe)
+  }
   switch (src) {
     case 'ownUnits':          return countNonNull(me.units)
     case 'enemyUnits':        return countNonNull(foe.units)

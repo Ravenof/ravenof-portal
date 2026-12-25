@@ -1980,6 +1980,14 @@ export function GameplayConfigEditor({ initial, isField, isChampion = false, isC
                           style={{ ...inputStyle, width: 150 }}>
                           {METRIC_SOURCES.map((ms) => <option key={ms.value} value={ms.value}>{ms.label}</option>)}
                         </select>
+                        {['ownUnits', 'enemyUnits', 'allUnits'].includes(m.dynamicValue.source) && (
+                          <select value={m.dynamicValue.factionId ?? ''} title="Skaičiuoti tik šios frakcijos padarus"
+                            onChange={(e) => setMapping(i, { dynamicValue: { ...m.dynamicValue!, factionId: e.target.value ? Number(e.target.value) : undefined } })}
+                            style={{ ...inputStyle, width: 140 }}>
+                            <option value="">(bet kuri frakcija)</option>
+                            {factions.map((fc) => <option key={fc.id} value={fc.id}>{fc.name}</option>)}
+                          </select>
+                        )}
                       </>
                     )}
                     <button type="button" onClick={() => writeMappings(mappings.filter((_, j) => j !== i))}
@@ -2129,6 +2137,13 @@ export function GameplayConfigEditor({ initial, isField, isChampion = false, isC
                               <select value={fm.dynamicValue.source} onChange={(e) => setThen({ dynamicValue: { ...fm.dynamicValue!, source: e.target.value as MetricSource } })} style={{ ...inputStyle, width: 150 }}>
                                 {METRIC_SOURCES.map((ms) => <option key={ms.value} value={ms.value}>{ms.label}</option>)}
                               </select>
+                              {['ownUnits', 'enemyUnits', 'allUnits'].includes(fm.dynamicValue.source) && (
+                                <select value={fm.dynamicValue.factionId ?? ''} title="Skaičiuoti tik šios frakcijos padarus"
+                                  onChange={(e) => setThen({ dynamicValue: { ...fm.dynamicValue!, factionId: e.target.value ? Number(e.target.value) : undefined } })} style={{ ...inputStyle, width: 130 }}>
+                                  <option value="">(bet kuri frakcija)</option>
+                                  {factions.map((fc) => <option key={fc.id} value={fc.id}>{fc.name}</option>)}
+                                </select>
+                              )}
                             </span>
                           )}
                           {fm.effect === 'chooseEffect' && (

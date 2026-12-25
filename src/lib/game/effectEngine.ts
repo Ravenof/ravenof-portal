@@ -22,6 +22,7 @@ export type GameApi = {
   drawCards(g: GameState, s: Side, n: number): void
   drawAdvanced(g: GameState, s: Side, opts: { count: number; fromGraveyard?: boolean; cardType?: string; keep?: number }): void
   reviveCards(g: GameState, s: Side, cards: TutCard[], stats?: { atk?: number; hp?: number }): void
+  reviveChoose(g: GameState, s: Side, cards: TutCard[], count: number): void
   discardCards(g: GameState, s: Side, n: number, chooser?: 'caster' | 'opponent' | 'random'): void
   discardHandAndDraw(g: GameState, s: Side): void
   /** Atstato atakas pusės padarams, kurie šį ėjimą jau puolė; grąžina paveiktų skaičių. */
@@ -280,7 +281,7 @@ function applyMappingInner(api: GameApi, g: GameState, caster: Side, m: EffectMa
   const dvs = m.dynamicValue?.source
   const dvMetric = dvs === 'lastDamageDealt' ? (ctx.chainDamage ?? 0)
     : dvs === 'destroyedTargetsHp' ? (ctx.chainDestroyedHp ?? 0)
-    : (dvs ? metric(g, caster, dvs) : 0)
+    : (dvs ? metric(g, caster, dvs, m.dynamicValue?.factionId) : 0)
   const v = m.dynamicValue
     ? Math.max(0, Math.round(m.dynamicValue.base + m.dynamicValue.perEach * dvMetric))
     : (m.value ?? 1)
@@ -418,6 +419,9 @@ function applyMappingInner(api: GameApi, g: GameState, caster: Side, m: EffectMa
   }
   if (combatSkip) return false   // 851: tyliai – tai ne klaida, tiesiog efektas šiam taikiniui negalioja
 
+  const lastSummonedOf = () => (g as unknown as { __lastSummonedUid?: string }).__lastSummonedUid
+  const summonedBefore = lastSummonedOf()
+  const pendingSummonBefore = g.pendingSummon ?? null   // 933: ar šis efektas atvers iškvietimo pasirinkimą
   noteTargets(targets, ctx.sourceUid)   // grandinės animacijai: po vieną grandinę kiekvienam taikiniui
 
   const foe: Side = caster === 'you' ? 'ai' : 'you'
@@ -468,7 +472,12 @@ function applyMappingInner(api: GameApi, g: GameState, caster: Side, m: EffectMa
           if (a) { api.dealToArtifact(g, a, t.side, dv, caster); chainDamage += dv }
         } else {
           const f = findUnit(g, t)
-          if (f) { api.dealToUnit(g, f.u, f.owner, dv, caster, useZmk, !!m.overflowToPlayer); chainDamage += dv }
+          if (f) {
+            api.dealToUnit(g, f.u, f.owner, dv, caster, useZmk, !!m.overflowToPlayer); chainDamage += dv
+            // 933: nuo žalos žuvę padarai irgi „sunaikinti“ – „tada“ dalis gali juos prikelti (Mirties šauksmas).
+            // Tik tie, kurie tikrai atsidūrė kapinyne (ne grįžę į ranką / kaladę ar prisikėlę).
+            if (!findUnit(g, t) && [g.you, g.ai].some((p) => p.discard.some((c) => c.uid === f.u.card.uid))) chainDestroyedCards.push(f.u.card)
+          }
         }
       }
       break
@@ -582,7 +591,9 @@ function applyMappingInner(api: GameApi, g: GameState, caster: Side, m: EffectMa
       if (m.reviveDestroyedTarget) {
         const cards = ctx.chainDestroyedCards ?? []
         if (cards.length === 0) { api.log(g, { t: 'blocked', side: caster, key: 'battleLog.noValidTarget', params: { src: ctx.sourceName } }); applied = false; break }
-        api.reviveCards(g, reviveSide, cards, { atk: m.reviveAtk, hp: m.reviveHp })
+        // 933: summonChoose – žaidėjas pats renkasi, kurį iš sunaikintų (abiejų pusių) padarų prikelti
+        if (m.summonChoose) api.reviveChoose(g, reviveSide, cards, Math.max(1, m.summonCount ?? 1))
+        else api.reviveCards(g, reviveSide, cards, { atk: m.reviveAtk, hp: m.reviveHp })
       }
       else if (m.summonChoose) api.summonAdvanced(g, caster, { zones: ['discard'], costMax: m.summonCostMax, subtype: m.summonSubtype, factionId: m.summonFaction, count: m.summonCount, choose: true })
       else api.summonFromZone(g, caster, 'discard', { costMax: m.summonCostMax, subtype: m.summonSubtype, factionId: m.summonFaction, count: m.summonCount })
@@ -724,7 +735,16 @@ function applyMappingInner(api: GameApi, g: GameState, caster: Side, m: EffectMa
     const singleUnit = (targets.length === 1 && targets[0].kind === 'unit') ? targets[0] : null
     const lastTargetDied = singleUnit ? !findUnit(g, singleUnit) : false
     for (const next of m.then) {
-      if (next.onlyIfTargetDied && !lastTargetDied) continue
+      if (next.onlyIfTargetDied && !lastTargetDied && !(next.reviveDestroyedTarget && chainDestroyedCards.length > 0)) continue
+      // 933: žaidėjas dar tik renkasi, ką iškviesti – „iškviestam padarui“ skirtas efektas palaukia pasirinkimo
+      // (anksčiau jis įvykdavo iškart ir kliūdavo ankstesniam iškviestam padarui arba niekam).
+      if (next.targetSummoned && g.pendingSummon && g.pendingSummon !== pendingSummonBefore) {
+        g.pendingSummon.after = [...(g.pendingSummon.after ?? []), next]
+        g.pendingSummon.afterSource = { name: ctx.sourceName, uid: ctx.sourceUid }
+        continue
+      }
+      // 933: šis efektas nieko neiškvietė – „iškviestam padarui“ nėra kam (anksčiau kliūdavo seniau iškviestam padarui)
+      if (next.targetSummoned && !m.targetSummoned && m.trigger !== 'onAnySummon' && lastSummonedOf() === summonedBefore) continue
       const keep = !!next.sameTarget
       applyMapping(api, g, caster, next, {
         ...ctx,

@@ -6957,7 +6957,7 @@ doAction({ t: 'endTurn', actor: 'you' })
           text: t('battle.game.summonPickMark', { choose: game.pendingSummon.choose, picked: summonSel.length }),
           items: game.pendingSummon.options.map((o) => ({
             key: o.card.uid, card: o.card,
-            sub: { text: o.zone === 'hand' ? t('battle.game.zoneHand') : o.zone === 'deck' ? t('battle.game.zoneDeck') : t('battle.game.zoneGrave'), color: '#c9b98a' },
+            sub: { text: o.zone === 'hand' ? t('battle.game.zoneHand') : o.zone === 'deck' ? t('battle.game.zoneDeck') : o.side === 'ai' ? `${t('battle.game.zoneGrave')} (${t('battle.game.sideEnemy')})` : t('battle.game.zoneGrave'), color: o.side === 'ai' ? '#fca5a5' : '#c9b98a' },
           })),
           mode: 'choose',
           picked: summonSel,

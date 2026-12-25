@@ -327,7 +327,8 @@ export const COMPARE_OPS: { value: CompareOp; label: string }[] = [
 export type EffectCondition = { source: MetricSource; op: CompareOp; value: number }
 
 /** Dinaminė reikšmė: value = base + perEach * metrika (pvz. +3 už kiekvieną draugišką padarą). */
-export type DynamicValue = { base: number; perEach: number; source: MetricSource }
+/** factionId (933) – skaičiuojami tik šios frakcijos padarai (metrikos ownUnits / enemyUnits / allUnits), pvz. Vethagog’o Kalnas – tik demonai. */
+export type DynamicValue = { base: number; perEach: number; source: MetricSource; factionId?: number }
 
 /** Pavienio taikinio parinkimas pagal statą (vietoj auto „silpniausias"). */
 export const SUBTYPE_OPTIONS: string[] = ['', 'ZOMBIE', 'GOBLIN', 'DEMON', 'ANGEL', 'INKVIZITORIUS', 'MISTIKAS', 'PLĖŠIKAS']

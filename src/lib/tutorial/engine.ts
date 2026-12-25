@@ -319,7 +319,14 @@ export type PendingPeek = { caster: Side; victim: Side; choose: number; cards: T
 export type PendingArrange = { caster: Side; victim: Side; cards: TutCard[] }
 /** title/titleParams = i18n raktas + parametrai (tekstas gimsta render'e per ltext()). */
 export type PendingReveal = { caster?: Side; whoseDeck: Side; title: string; titleParams?: Record<string, string | number>; cards: TutCard[] }
-export type PendingSummon = { caster: Side; choose: number; options: { card: TutCard; zone: 'hand' | 'deck' | 'discard' }[] }
+export type PendingSummon = {
+  caster: Side; choose: number
+  /** side (933) – kieno kapinynas, jei ne caster'io (Mirties šauksmas renkasi iš abiejų pusių sunaikintų). */
+  options: { card: TutCard; zone: 'hand' | 'deck' | 'discard'; side?: Side }[]
+  /** 933: „tada“ efektai iškviestam padarui – vykdomi tik po pasirinkimo. */
+  after?: EffectMapping[]
+  afterSource?: { name: string; uid?: string }
+}
 export type PendingChoice = {
   caster: Side
   chooser?: Side
@@ -2225,7 +2232,7 @@ export function resolveSummonChoice(g: GameState, chosenUids: string[]): { ok: b
   for (const uid of chosenUids.slice(0, ps.choose)) {
     const opt = ps.options.find((o) => o.card.uid === uid)
     if (!opt) continue
-    const arr = opt.zone === 'hand' ? p.hand : opt.zone === 'deck' ? p.deck : p.discard
+    const arr = opt.zone === 'hand' ? p.hand : opt.zone === 'deck' ? p.deck : (opt.side ? P(g, opt.side) : p).discard
     const idx = arr.findIndex((c) => c.uid === uid)
     if (idx === -1) continue
     const slotFree = freeUnitSlot(g, p)
@@ -2233,7 +2240,13 @@ export function resolveSummonChoice(g: GameState, chosenUids: string[]): { ok: b
     const [card] = arr.splice(idx, 1)
     placeUnit(g, p, card, '-sc' + g.globalTurn, opt.zone === 'discard' ? 'graveyard' : opt.zone)
     log(g, { t: 'play', side: ps.caster, cardName: card.name, key: 'battleLog.summonChosen', params: { card: card.name }, sound: 'summon', fromZone: opt.zone === 'discard' ? 'graveyard' : opt.zone === 'deck' ? 'deck' : 'hand' })
+    const placedUid = (g as unknown as { __lastSummonedUid?: string }).__lastSummonedUid
     afterSummon(g, ps.caster, card, opt.zone === 'discard' ? 'graveyard' : opt.zone === 'deck' ? 'deck' : 'hand')
+    for (const m of ps.after ?? []) {
+      if (g.winner) break
+      ;(g as unknown as { __lastSummonedUid?: string }).__lastSummonedUid = placedUid   // iškvietimo trigeriai galėjo iškviesti kitą
+      applyMapping(gameApi, g, ps.caster, m, { sourceName: ps.afterSource?.name ?? card.name, sourceUid: ps.afterSource?.uid, depth: 1 })
+    }
   }
   return { ok: true }
 }
@@ -2425,6 +2438,24 @@ function reviveCardsPrim(g: GameState, s: Side, cards: TutCard[], stats?: { atk?
     log(g, { t: 'play', side: s, cardName: card.name, key: 'battleLog.raiseFromGrave', params: { card: card.name }, sound: 'summon', fromZone: 'graveyard' })
     afterSummon(g, s, card, 'graveyard')
   }
+}
+
+/** 933: prikelti pasirinktą iš ką tik sunaikintų padarų (abiejų pusių). DI ima brangiausią. */
+function reviveChoosePrim(g: GameState, s: Side, cards: TutCard[], count: number) {
+  const options: PendingSummon['options'] = []
+  for (const card of cards) {
+    if (card.type !== 'unit' || options.some((o) => o.card.uid === card.uid)) continue
+    const side = (['you', 'ai'] as Side[]).find((sd) => P(g, sd).discard.some((c) => c.uid === card.uid))
+    if (side) options.push({ card, zone: 'discard', side })
+  }
+  if (options.length === 0) { log(g, { t: 'blocked', side: s, key: 'battleLog.noSummonTarget' }); return }
+  if (freeUnitSlot(g, P(g, s)) === -1) { log(g, { t: 'blocked', side: s, key: 'battleLog.zoneFullRaise' }); return }
+  if (human(g, s) && !g.pendingSummon) {
+    g.pendingSummon = { caster: s, choose: Math.min(count, options.length), options }
+    log(g, { t: 'play', side: s, key: 'battleLog.chooseSummon', params: { n: g.pendingSummon.choose } })
+    return
+  }
+  reviveCardsPrim(g, s, options.map((o) => o.card).sort((a, b) => (b.gold ?? 0) - (a.gold ?? 0)).slice(0, count))
 }
 
 let millCounter = 0
@@ -3386,6 +3417,7 @@ export const gameApi: GameApi = {
   summonAdvanced: summonAdvancedPrim,
   drawAdvanced: drawAdvancedPrim,
   reviveCards: reviveCardsPrim,
+  reviveChoose: reviveChoosePrim,
   activateCurses: (g, target, count, srcName, depth) => curseActivate(gameApi, g, target, count, srcName, depth),
   copyEffectFromGraveyard: (g, s, sourceUid, sourceName, fromSide) => copyEffectPrim(g, s, sourceUid, sourceName, fromSide),
   castEffectFromGraveyard: (g, s, sourceUid, sourceName, fromSide, filter) => castGraveyardEffectPrim(g, s, sourceUid, sourceName, fromSide, filter),
@@ -4500,7 +4532,7 @@ export function swapPerspective(g: GameState): GameState {
   if (c.pendingPeek) { c.pendingPeek.caster = other(c.pendingPeek.caster); c.pendingPeek.victim = other(c.pendingPeek.victim) }
   if (c.pendingReveal) { c.pendingReveal.whoseDeck = other(c.pendingReveal.whoseDeck); if (c.pendingReveal.caster) c.pendingReveal.caster = other(c.pendingReveal.caster) }
   if (c.pendingArrange) { c.pendingArrange.caster = other(c.pendingArrange.caster); c.pendingArrange.victim = other(c.pendingArrange.victim) }
-  if (c.pendingSummon) c.pendingSummon.caster = other(c.pendingSummon.caster)
+  if (c.pendingSummon) { c.pendingSummon.caster = other(c.pendingSummon.caster); c.pendingSummon.options.forEach((o) => { if (o.side) o.side = other(o.side) }) }
   if (c.pendingChoice) { c.pendingChoice.caster = other(c.pendingChoice.caster); if (c.pendingChoice.chooser) c.pendingChoice.chooser = other(c.pendingChoice.chooser) }
   if (c.pendingCopy) { c.pendingCopy.caster = other(c.pendingCopy.caster); c.pendingCopy.options.forEach((o) => { o.side = other(o.side) }) }
   if (c.pendingReturn) c.pendingReturn.side = other(c.pendingReturn.side)
