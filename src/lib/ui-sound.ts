@@ -285,6 +285,8 @@ function _synthZmkFizzle(): void {
   tone(300, 90, 'sine', 0.24, 0.10, 0.02)
 }
 
+/** Čempiono aukos žiedo pildymasis: kylantis tonas (p = 0…1). */
+export function playTributeCharge(p: number): void { if (isUiSoundEnabled()) tone(190 + p * 380, 210 + p * 430, 'triangle', 0.12, 0.05) }
 export function playReactionLaunch(): void { sfx(SFX.reactionLaunch, 0.45, _synthReactionLaunch) }
 export function playReactionImpact(): void { sfx(SFX.reactionImpact, 0.5, _synthReactionImpact) }
 export function playReactionTighten(): void { sfx(SFX.reactionTighten, 0.4, _synthReactionTighten) }

@@ -10,6 +10,7 @@ import { registerPadBattle, type PadBattleApi } from '@/lib/gamepad/battleBridge
 import { getPadState, subscribePad } from '@/lib/gamepad/core'
 import { snapTurn, uploadBotMatchLog, type TurnSnap } from '@/lib/game/botMatchLog'
 import { StatGem, gemSize } from './StatGem'
+import { ChampionTribute, type TributePick, type TributeState } from './ChampionTribute'
 import { CardFinishLayer } from '@/components/ui/CardFinishLayer'
 import { myEquippedFinishes, fetchEquippedFinishesOf, stampFinishes } from '@/lib/cardFinish'
 import { RollingNumber } from './RollingNumber'
@@ -142,6 +143,8 @@ export type TutorialHooks = {
   onInspectEnd?: (card: TutCard) => void
   /** 919: žaidėjas išskleidė / suskleidė ranką. */
   onHand?: (expanded: boolean) => void
+  /** 934: atverta / pasikeitė / užverta čempiono aukojimo scena. */
+  onTribute?: (s: { open: boolean; picked: number }) => void
   /** L8: įjungia TIKRĄ kovos pradžios srautą (monetos metimas + mulligan). */
   matchStartFlow?: boolean
   /** Mokymai V4: priešininko avataro id (tas, kuris kalba skyriaus replikose). */
@@ -1003,7 +1006,7 @@ type SelectMode =
   | { kind: 'battlecry'; uid: string }
   | { kind: 'champ'; uid: string; skillIndex: number; need?: number; picked?: TargetRef[] }
   | { kind: 'spell'; uid: string; picked?: TargetRef | null; slot?: number }
-  | { kind: 'sacrifice'; cardUid: string; picked: string[] }
+  | { kind: 'sacrifice'; cardUid: string; origin: { x: number; y: number } | null; unit: string | null; handAllowed: boolean }
   | { kind: 'discard' }
   | { kind: 'spellMulti'; uid: string; need: number; picked: TargetRef[]; slot?: number }
   | { kind: 'lastwish'; need: number; picked: TargetRef[] }
@@ -1532,6 +1535,10 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
   const [flyingCards, setFlyingCards] = useState<{ id: number; card: TutCard; from: { x: number; y: number }; to: { x: number; y: number } }[]>([])
   // Reakcijos skrydis: iš rankos (numetimo taško) užversta korta lanku į reakcijų vietą
   const [flyingReactions, setFlyingReactions] = useState<{ id: number; card: TutCard | null; from: { x: number; y: number }; to: { x: number; y: number; w: number; h: number }; side: Side; faceUp?: boolean }[]>([])
+  /** Kur (ir ant kurio savo padaro) numestas čempionas – aukojimo scenos pradžiai (934). */
+  const tributeDropRef = useRef<{ x: number; y: number; unit: string | null } | null>(null)
+  /** Kada aukos sudegė scenoje – jų mirties efektas lentoje nebekartojamas. */
+  const tributeBurnAtRef = useRef(0)
   const lastPlayPointRef = useRef<{ x: number; y: number; uid: string; at: number } | null>(null)
   // Playtest 2026-09-19: žaidėjas renkasi, į KURĮ slotą dedamas padaras – numetimo vieta
   // (artimiausias tuščias savas slotas) perduodama varikliui kaip opts.slot.
@@ -2602,6 +2609,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
           break
         }
         case 'death': {
+          if (e.side === 'you' && (e.key === 'battleLog.sacrificeHand' || e.key === 'battleLog.sacrificeUnit') && Date.now() - tributeBurnAtRef.current < 4000) break   // auka jau sudegė ChampionTribute scenoje
           const uid = e.src?.uid
           const card = findCard(e.cardName)
           { const ds = e.side; setMood(ds, 'loss', SETTLE + fxSeq + 300); setMood(ds === 'you' ? 'ai' : 'you', 'kill', SETTLE + fxSeq)
@@ -4309,6 +4317,13 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
     return () => { clearTimeout(tm); for (const r of ritual) window.clearTimeout(r) }
   }, [game?.globalTurn, game?.active, game?.winner, myName, oppProfile, opponentName])
 
+  // ── Čempiono aukojimo scena (934) ──
+  const tributeCardRef = useRef<TutCard | null>(null)
+  const onTributeState = useCallback((s: TributeState) => { try { tutorialRef.current?.onTribute?.(s) } catch { /* mokymai niekada nelaužia kovos */ } }, [])
+  // Pasibaigė ėjimas ar kova (pvz. laikmatis) – aukojimas nutraukiamas, niekas nepaaukota.
+  const tributeOpen = select?.kind === 'sacrifice'
+  useEffect(() => { if (tributeOpen && (!myTurn || game?.winner) && Date.now() - tributeBurnAtRef.current > 1500) { tributeCardRef.current = null; setSelect(null) } }, [tributeOpen, myTurn, game?.winner])
+
   const onHandCardClick = (c: TutCard) => {
     if (!myTurn) { pushToast(t('battle.game.toastWaitTurn')); return }
     if (actionsLocked) return
@@ -4317,19 +4332,6 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
       doAction({ t: 'discardForGold', actor: 'you', uid: c.uid })
       setSelect(null)
       if (hMobile || desktopLayout) setHandExpanded(false)
-      return
-    }
-    if (select?.kind === 'sacrifice') {
-      if (c.uid === select.cardUid) { pushToast(t('battle.game.toastNoSacChampion')); return }
-      const picked = select.picked.includes(c.uid) ? select.picked : [...select.picked, c.uid]
-      if (picked.length >= 2) {
-        doAction({ t: 'play', actor: 'you', uid: select.cardUid, tributeHandUids: picked.slice(0, 2) })
-        setSelect(null)
-      } else {
-        playUiClick()
-        setSelect({ ...select, picked })
-        pushToast(t('battle.game.toastTributeHand', { picked: picked.length }))
-      }
       return
     }
     if (c.type === 'champion') {
@@ -4354,9 +4356,25 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
       const handSacCount = game!.you.hand.filter((h) => h.uid !== c.uid).length
       if (!hasBoardSac && handSacCount < 2) { pushToast(t('battle.game.toastChampionTribute')); return }
       { const cNow = effectiveCost(game!, 'you', c); if (game!.you.gold < cNow) { pushToast(t('battle.game.toastNotEnoughGold', { cost: cNow, gold: game!.you.gold })); flashGold(); return } }
-      playUiClick()
-      setSelect({ kind: 'sacrifice', cardUid: c.uid, picked: [] })
-      pushToast(t('battle.game.toastTributeHint'))
+      // Ar čempioną apskritai leis iškviesti (mokymų žingsnis, laisva vieta lauke) – sužinom PRIEŠ aukojant.
+      const unitUid = game!.you.units.find((u) => u && !u.isChampion)?.uid
+      const handUids = game!.you.hand.filter((h) => h.uid !== c.uid).slice(0, 2).map((h) => h.uid)
+      const probe = (a: NetAction): { ok: boolean; hint?: string } => {
+        try {
+          const g = cloneState(game!)
+          if (tutorial?.active && tutorial.gate) { const v = tutorial.gate(a, g); if (!v.ok) return { ok: false, hint: v.hint } }
+          const r = applyNetAction(g, a) as { ok: boolean; reason?: string; reasonParams?: Record<string, string | number> } | null | undefined
+          return r && !r.ok ? { ok: false, hint: r.reason ? t(r.reason, r.reasonParams) : undefined } : { ok: true }
+        } catch { return { ok: true } }   // sprendžia tikrasis veiksmas
+      }
+      const byHand = handUids.length >= 2 ? probe({ t: 'play', actor: 'you', uid: c.uid, tributeHandUids: handUids }) : { ok: false, hint: undefined }
+      if (!byHand.ok) {
+        const byUnit = unitUid ? probe({ t: 'play', actor: 'you', uid: c.uid, sacrificeUid: unitUid }) : byHand
+        if (!byUnit.ok) { pushToast(byUnit.hint ?? byHand.hint ?? t('battle.game.toastChampionTribute')); return }
+      }
+      const drop = tributeDropRef.current
+      setHoverCard(null)
+      setSelect({ kind: 'sacrifice', cardUid: c.uid, origin: drop ? { x: drop.x, y: drop.y } : null, unit: drop?.unit ?? null, handAllowed: byHand.ok })
       return
     }
     const selMap = selectionMappingFor(c)
@@ -4410,13 +4428,6 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
       } else {
         pushToast(t('battleLog.err.invalidTarget'))
       }
-      return
-    }
-    if (select?.kind === 'sacrifice') {
-      if (u.isChampion) { pushToast(t('battle.game.toastCannotSacChampion')); return }
-      const cardUid = select.cardUid
-      doAction({ t: 'play', actor: 'you', uid: cardUid, sacrificeUid: u.uid })
-      setSelect(null)
       return
     }
     if (select?.kind === 'spell' || select?.kind === 'spellMulti' || (select?.kind === 'battlecry' && select.uid !== u.uid)) {
@@ -4899,8 +4910,13 @@ doAction({ t: 'endTurn', actor: 'you' })
       } else {
         lastPlayPointRef.current = { x: ev.clientX, y: ev.clientY, uid: d.uid, at: Date.now() }
         dropSlotRef.current = d.card.type === 'unit' ? nearestOwnEmptySlot(ev.clientX, ev.clientY) : null
+        // Čempionas ant savo padaro: tas padaras iškart tampa auka (dar galima atsiimti).
+        tributeDropRef.current = d.card.type === 'champion'
+          ? { x: ev.clientX, y: ev.clientY, unit: tgt?.kind === 'unit' && tgt.side === 'you' && game?.you.units.some((x) => x?.uid === tgt.uid && !x.isChampion) ? tgt.uid : null }
+          : null
         onHandCardClick(d.card)
         dropSlotRef.current = null
+        tributeDropRef.current = null
       }
     }
     // Sistemos gestas (Android swipe-up nuo apacios) / narsykles pan -> pointercancel:
@@ -5100,13 +5116,12 @@ doAction({ t: 'endTurn', actor: 'you' })
                 awaiting={(game.pendingBattlecry?.side === 'you' && game.pendingBattlecry.uid === u.uid && select?.kind !== 'battlecry')
                   // Tempiant ČEMPIONĄ (arba renkantis auką) savi padarai pulsuoja —
                   // matai, kas gali tapti Tribute, dar prieš numetant kortą.
-                  || (side === 'you' && !u.isChampion && (select?.kind === 'sacrifice' || (!!drag && drag.card.type === 'champion')))}
+                  || (side === 'you' && !u.isChampion && !!drag && drag.card.type === 'champion')}
                 picked={pickedKeys.has('unit:' + u.uid)}
-                targetable={targetSet.has('unit:' + u.uid) || (side === 'you' && select?.kind === 'sacrifice' && !u.isChampion)}
+                targetable={targetSet.has('unit:' + u.uid)}
                 canAct={side === 'you' && myTurn && !u.isChampion && canUnitAttack(game, 'you', u).ok}
                 dimmed={
-                  (select?.kind === 'attacker' || select?.kind === 'spell') && side === 'ai' && !targetSet.has('unit:' + u.uid) ||
-                  select?.kind === 'sacrifice' && side === 'you' && u.isChampion
+                  (select?.kind === 'attacker' || select?.kind === 'spell') && side === 'ai' && !targetSet.has('unit:' + u.uid)
                 }
                 onClick={() => side === 'you' ? onMyUnitClick(u) : onTargetClick({ kind: 'unit', side: 'ai', uid: u.uid })}
               />
@@ -5558,7 +5573,6 @@ doAction({ t: 'endTurn', actor: 'you' })
       const cnt = select.kind === 'spellMulti' ? ` (${select.picked.length}/${select.need})` : ''
       return `${eff}${val}${cnt}`
     }
-    if (select.kind === 'sacrifice') return `${t('battle.game.selTribute')} (${select.picked.length}/2)`
     if (select.kind === 'lastwish') {
       const m = game.pendingLastwish?.mappings[0]
       const eff = m ? (EFFECT_TYPES.find((e) => e.value === m.effect)?.label ?? t('battle.game.selEffect')) : t('battle.game.selLastwish')
@@ -6051,23 +6065,22 @@ doAction({ t: 'endTurn', actor: 'you' })
         </TutZoomWrap>
       )}      {/* ── pasirinkimo užuomina ── */}
       <AnimatePresence>
-        {select && select.kind !== 'discard' && (
+        {select && select.kind !== 'discard' && select.kind !== 'sacrifice' && (
           <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
             className="combat-hint-pill fixed bottom-28 sm:bottom-32 left-0 right-0 mx-auto w-fit z-[125] px-2 text-[10px] sm:text-[11px] font-semibold pointer-events-none max-w-[94vw] text-center"
             style={{ color: '#f6e8c6', textShadow: '0 1px 3px rgba(0,0,0,0.8)' }}>
             {select.kind === 'attacker' && t('battle.game.hintAttacker')}
             {select.kind === 'spell' && t(game?.you.hand.find((c) => c.uid === select.uid)?.type === 'spell' ? 'battle.game.hintSpell' : 'battle.game.hintTarget')}
-            {select.kind === 'sacrifice' && t('battle.game.hintSacrifice', { picked: select.picked.length })}
             {select.kind === 'champ' && (select.need ?? 1) > 1 && t('battle.game.hintChampMulti', { need: select.need, picked: select.picked?.length ?? 0 })}
           </motion.div>
         )}
-        {(select?.kind === 'sacrifice' || select?.kind === 'discard') && (
+        {select?.kind === 'discard' && (
           <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
             className="fixed bottom-40 sm:bottom-44 left-0 right-0 mx-auto w-fit z-[125]">
             <button onClick={() => { playUiClick(); setSelect(null); if (hMobile || desktopLayout) setHandExpanded(false) }}
               className="px-4 py-1.5 rounded-xl text-xs font-bold active:scale-95 transition-transform"
               style={{ background: 'rgba(20,12,16,0.88)', border: '1px solid rgba(239,68,68,0.55)', color: '#fca5a5', fontFamily: 'var(--rvn-font-display)' }}>
-              ✕ {select?.kind === 'discard' ? t('battle.game.discardCancel') : t('battle.game.tributeCancel')}
+              ✕ {t('battle.game.discardCancel')}
             </button>
           </motion.div>
         )}
@@ -7009,6 +7022,27 @@ doAction({ t: 'endTurn', actor: 'you' })
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* ── čempiono aukojimas (934) ── */}
+      {select?.kind === 'sacrifice' && game && (() => {
+        const ch = tributeCardRef.current?.uid === select.cardUid ? tributeCardRef.current : game.you.hand.find((c) => c.uid === select.cardUid)
+        if (!ch) return null
+        tributeCardRef.current = ch
+        return (
+          <ChampionTribute key={ch.uid} champion={ch} origin={select.origin} presetUnit={select.unit} handAllowed={select.handAllowed}
+            hand={game.you.hand.filter((c) => c.uid !== ch.uid)}
+            units={game.you.units.filter((u): u is BoardUnit => !!u && !u.isChampion).map((u) => ({ uid: u.uid, card: u.card }))}
+            renderCard={(c, w) => <MiniCard c={c} w={w} />}
+            labels={{ pickBoth: t('battle.game.tributePickBoth'), pickHand: t('battle.game.tributePickHand'), pickUnit: t('battle.game.tributePickUnit'), oneMore: t('battle.game.tributeOneMore'), charging: t('battle.game.tributeCharging'), slot: t('battle.game.tributeSlot'), unitWorth: t('battle.game.tributeUnitWorth'), cancel: t('battle.game.tributeCancel') }}
+            onInspect={openInspectHeld}
+            onState={onTributeState}
+            onDone={(p: TributePick) => {
+              tributeBurnAtRef.current = Date.now()
+              doAction({ t: 'play', actor: 'you', uid: ch.uid, ...(p.unitUid ? { sacrificeUid: p.unitUid } : { tributeHandUids: p.handUids }) })
+            }}
+            onClose={() => { tributeCardRef.current = null; setSelect((s) => (s?.kind === 'sacrifice' ? null : s)); if (hMobile || desktopLayout) setHandExpanded(hMobile ? handPrefRef.current : false) }} />
+        )
+      })()}
 
       {/* ── drag & drop vaizdas: korta seka pirštą / taikymo rodyklė ── */}
       {drag && dragMovedRef.current && typeof document !== 'undefined' && createPortal(

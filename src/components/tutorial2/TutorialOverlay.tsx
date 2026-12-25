@@ -62,6 +62,8 @@ export interface TutorialOverlayProps {
   step: number
   total: number
   showNext: boolean
+  /** 934: tikslas ir „praleisti" – ekrano kampuose (aukojimo scenoje viršaus centre stovi čempionas ir aukos). */
+  corners?: boolean
   /** Rodoma „skip" užuomina, kol groja balsas (bakstelėjimas praleidžia). */
   voicePlaying?: boolean
   /** Anti-deadlock: kai žingsnis per ilgai nejuda, direktorius duoda rankinį tęsimą. */
@@ -368,18 +370,18 @@ export function TutorialOverlay(p: TutorialOverlayProps) {
       )}
 
       {/* Viršutinė juosta: žingsnis · tikslas · praleisti pamoką (viena vieta, neužstoja kovos kampų) */}
-      {foe ? (
+      {foe || p.corners ? (
         <>
           {/* 873+: juosta NEBEDENGIA priešo portreto – tikslas kairėje nuo jo, „praleisti" dešinėje */}
           {p.objective && (
-            <div className="rvn-tut-obj rvn-tut-obj-split" style={{ left: 'auto', right: Math.max(8, vp.w - foe.x + 8), transform: 'none', maxWidth: Math.max(140, Math.min(360, foe.x - 16)) }}>
-              <span className="rvn-tut-obj-main" style={{ alignItems: 'flex-end', textAlign: 'right' }}>
+            <div className="rvn-tut-obj rvn-tut-obj-split" style={p.corners || !foe ? { left: 8, right: 'auto', transform: 'none', maxWidth: Math.max(140, Math.min(260, vp.w * 0.24)) } : { left: 'auto', right: Math.max(8, vp.w - foe.x + 8), transform: 'none', maxWidth: Math.max(140, Math.min(360, foe.x - 16)) }}>
+              <span className="rvn-tut-obj-main" style={p.corners ? { alignItems: 'flex-start', textAlign: 'left', whiteSpace: 'normal' } : { alignItems: 'flex-end', textAlign: 'right' }}>
                 <span style={{ opacity: 0.7, fontSize: 9, letterSpacing: '0.18em' }}>{p.labels.objective} · {p.step}/{p.total}</span>
                 <span style={{ fontWeight: 800, fontSize: 12.5, lineHeight: 1.2 }}>{p.objective}</span>
               </span>
             </div>
           )}
-          <div className="rvn-tut-obj rvn-tut-obj-split" style={{ left: foe.x + foe.w + 8, transform: 'none', padding: '3px 10px' }}>
+          <div className="rvn-tut-obj rvn-tut-obj-split" style={p.corners || !foe ? { left: 'auto', right: 8, transform: 'none', padding: '3px 10px' } : { left: foe.x + foe.w + 8, transform: 'none', padding: '3px 10px' }}>
             {!p.objective && <span className="rvn-tut-obj-step">{p.step}/{p.total}</span>}
             <button type="button" onClick={() => setConfirmSkip(true)} className="rvn-tut-obj-skip" style={{ borderLeft: p.objective ? 0 : undefined, paddingLeft: p.objective ? 0 : undefined }}>{p.labels.skipLesson}</button>
           </div>

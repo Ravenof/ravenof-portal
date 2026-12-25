@@ -87,6 +87,13 @@ const AFTER_VOICE_MS = 520
 const EVENT_PAUSE_MS = 1400
 /** Kai laisvos kovos ėjime nebėra kuo pulti / ką žaisti – tikslas ir žiedas pereina ant „Baigti ėjimą". */
 const IDLE_OBJ = tr('Šį ėjimą niekas nebegali pulti – užbaik ėjimą', 'No one can attack this turn – end your turn')
+/** Čempiono aukojimo scenos tikslai: pradžia, viena korta jau paaukota, auka surinkta. */
+const TRIBUTE_OBJ = [
+  tr('Bakstelėk 2 kortas arba 1 karį – tai čempiono auka', 'Tap 2 cards or 1 fighter – the champion’s tribute'),
+  tr('Bakstelėk dar vieną kortą', 'Tap one more card'),
+  tr('Auka surinkta – čempionas ateina', 'The tribute is paid – the champion is coming'),
+]
+const TRIBUTE_SEL = '[data-tribute-next]'
 const IDLE_SEL = '[data-tut="end-turn"]'
 const WRONG_VOICES = WRONG_VOICE_IDS
 /** Muzikos garsumo daugiklis visai pamokai (pasakotojas > muzika). */
@@ -126,6 +133,8 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
   const [idleTurn, setIdleTurn] = useState(false)
   /** Atviras kortų pasirinkimo langas (iškvietimas, šūksnio taikinys ir pan.) – tada jokių žiedų / rodyklių. */
   const [pickOpen, setPickOpen] = useState(false)
+  /** 934: atverta čempiono aukojimo scena – vedam per ją (kiek kortų jau paaukota). */
+  const [tribute, setTribute] = useState<{ open: boolean; picked: number }>({ open: false, picked: 0 })
   /** Rodomas komikso intarpas – jokių rėmelių / rodyklių ant jo. */
   const [cineHide, setCineHide] = useState(false)
 
@@ -708,6 +717,19 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
     recomputeAuras(g)
   }, [pool, cfg])
 
+  // Atvėrus aukojimą mokytojo replika praleidžiama: burbulas uždengtų kortas, o žaidėjas jau daro tai, ko prašyta.
+  const onTribute = useCallback((s: { open: boolean; picked: number }) => {
+    setTribute((c) => (c.open === s.open && c.picked === s.picked ? c : s))
+    if (!s.open || !dialogueActiveRef.current) return
+    const st = steps[stepIdxRef.current]
+    if (!st?.allow?.length) return   // pasakojimo žingsnis – jo nutraukti negalima (kortos jame ir nesužaisi)
+    voiceSeq.current++
+    stopTutorialVoice()
+    setVoicePlaying(false)
+    dialogueActiveRef.current = false
+    setDialogueIdx(st.dialogue?.length ?? 0)
+  }, [steps])
+
   const hooks: TutorialHooks = useMemo(() => ({
     active: true,
     matchStartFlow: !!cfg.matchStartFlow,
@@ -717,6 +739,7 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
     onInspect,
     onInspectEnd,
     onHand,
+    onTribute,
     gate: (a, g) => {
       // V4: pasirinkimų užbaigimai (šūksnio taikinys, iškvietimo pasirinkimas ir pan.) – ne atskiri
       // žaidėjo veiksmai; jų niekada neblokuojam (kitaip pradėtas veiksmas pakibtų tarp žingsnių).
@@ -768,7 +791,7 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
           && !me.hand.some((c) => me.gold >= effectiveCost(g, 'you', c)))
       }
     },
-  }), [applySetup, steps, planAction, commitPlan, runScripted, checkComplete, onInspect, onInspectEnd, onHand, cfg.matchStartFlow, cfg.enemyAi, cfg.enemyAvatar, t, locale])
+  }), [applySetup, steps, planAction, commitPlan, runScripted, checkComplete, onInspect, onInspectEnd, onHand, onTribute, cfg.matchStartFlow, cfg.enemyAi, cfg.enemyAvatar, t, locale])
 
   // ── V4 finalas: sava kaladė + priešininko starter kaladė; kartojimas pralaimėjus ──
   const claimed = cfg.ownDeck ? (starters ?? []).find((d) => d.claimed && d.deckId) ?? null : null
@@ -847,6 +870,10 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [step, resolveSel, stepIdx, dialogueIdx, selTick, introShown])
 
+  /** 934: aukojimo scenoje rodom, ką spausti (rodyklė ant pirmos dar nepaaukotos kortos). */
+  const trib = tribute.open
+  const tribSel = useMemo(() => (tribute.open && tribute.picked < 2 ? [TRIBUTE_SEL] : []), [tribute])
+
   if (phase === 'loading') {
     return <div style={{ position: 'fixed', inset: 0, zIndex: 200, display: 'grid', placeItems: 'center', background: '#06040b', color: 'var(--gold)' }}>{t('onboarding.tutorial.loadingLesson')}</div>
   }
@@ -887,15 +914,16 @@ export function TutorialDirector({ lesson, onExit, starters, onDeckClaimed }: { 
             confirmNo: t('onboarding.tutorial.skipConfirmNo'),
           }}
           portraitUrl={cfg.guidePortrait ?? undefined}
-          objective={idleNow ? lessonText(IDLE_OBJ, locale, pointerFine) : objective}
+          objective={trib ? lessonText(tribute.picked === 0 ? TRIBUTE_OBJ[0] : tribute.picked === 1 ? TRIBUTE_OBJ[1] : TRIBUTE_OBJ[2], locale, pointerFine) : idleNow ? lessonText(IDLE_OBJ, locale, pointerFine) : objective}
           dialogue={curDialogue}
-          highlightSelectors={idleNow ? [IDLE_SEL] : highlightSelectors}
-          arrowSelector={idleNow ? IDLE_SEL : arrowSelector}
-          arrowStyle={idleNow ? 'pulse' : step?.arrowStyle}
-          arrowFromSelector={arrowFromSelector}
-          zoomSelector={idleNow ? null : zoomSelector}
+          highlightSelectors={trib ? tribSel : idleNow ? [IDLE_SEL] : highlightSelectors}
+          arrowSelector={trib ? tribSel[0] ?? null : idleNow ? IDLE_SEL : arrowSelector}
+          arrowStyle={trib || idleNow ? 'pulse' : step?.arrowStyle}
+          arrowFromSelector={trib ? null : arrowFromSelector}
+          zoomSelector={trib || idleNow ? null : zoomSelector}
           zoomLevel={step?.zoomLevel ?? null}
-          label={dialogueDone || introShown ? null : lessonText(step?.label, locale, false) ?? null}
+          label={trib || dialogueDone || introShown ? null : lessonText(step?.label, locale, false) ?? null}
+          corners={trib}
           step={stepIdx + 1}
           total={steps.length}
           showNext={!!curDialogue}
