@@ -11,6 +11,8 @@ const OUT = resolve(root, 'store-media/cards-figma-export')
 // Naujos iliustracijos (NNN.png = kortos numeris), kurias plugin'as sudeda į LT ir EN kortas
 const ART = resolve(root, 'store-media/naujos-iliustracijos')
 mkdirSync(OUT, { recursive: true })
+// Balanso pakeitimų sąrašai (<versija>.json) – imamas naujausias pagal numerį
+const BAL = resolve(root, 'tools/balance')
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'content-type' }
 let files = 0
 http.createServer((req, res) => {
@@ -18,6 +20,10 @@ http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x')
   if (req.method === 'GET') {
     try {
+      if (u.pathname === '/balance') {
+        const f = readdirSync(BAL).filter((x) => /^\d+\.json$/.test(x)).sort((a, b) => parseInt(b) - parseInt(a))[0]
+        res.writeHead(200, { ...cors, 'content-type': 'application/json' }); return res.end(readFileSync(resolve(BAL, f)))
+      }
       if (u.pathname === '/art/list') {
         const list = existsSync(ART) ? readdirSync(ART).filter((f) => /^\d{3}\.png$/.test(f)).map((f) => Number(f.slice(0, 3))).sort((a, b) => a - b) : []
         res.writeHead(200, { ...cors, 'content-type': 'application/json' }); return res.end(JSON.stringify(list))
@@ -37,10 +43,14 @@ http.createServer((req, res) => {
         const abs = resolve(OUT, rel); mkdirSync(dirname(abs), { recursive: true })
         writeFileSync(abs, Buffer.concat(chunks)); files++
         if (files % 50 === 0) console.log('gauta failų:', files)
+      } else if (u.pathname === '/report') {
+        const r = JSON.parse(Buffer.concat(chunks).toString('utf8')); if (!/^\d+$/.test(r.version)) throw new Error('bad version')
+        writeFileSync(resolve(OUT, `balance-${r.version}.json`), JSON.stringify(r, null, 1)); console.log(`Ataskaita išsaugota: pakeista ${r.ok.length}, praleista ${r.skipped.length}.`)
       } else if (u.pathname === '/manifest') {
         writeFileSync(resolve(OUT, 'manifest.json'), Buffer.concat(chunks)); console.log('manifest.json išsaugotas, failų:', files)
       } else { res.writeHead(404, cors); return res.end() }
       res.writeHead(200, cors); res.end('ok')
+      if (u.pathname === '/report' && process.argv.includes('--once')) setTimeout(() => process.exit(0), 500)
     } catch (e) { console.error(e.message); res.writeHead(400, cors); res.end(e.message) }
   })
 }).listen(47821, () => { console.log('Laukiu Figma plugin\'o: http://localhost:47821 →', OUT); console.log('Naujos iliustracijos iš:', ART) })

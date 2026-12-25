@@ -1,0 +1,1247 @@
+{
+ "version": "932",
+ "cards": [
+  {
+   "n": 327,
+   "db": "inkvizicijos-legionas/Inkvizicijos_legionas_290",
+   "name": "Bažnyčios šauklys",
+   "lt": "1612:44688",
+   "en": "2505:36809",
+   "gold": [
+    800,
+    400
+   ]
+  },
+  {
+   "n": 84,
+   "db": "plesiku-naktis/Plesiku_Naktis_67",
+   "name": "Krofordas Rūstusis",
+   "lt": "1612:23520",
+   "en": "2505:28379",
+   "gold": [
+    700,
+    900
+   ],
+   "atk": [
+    6,
+    4
+   ],
+   "hp": [
+    7,
+    5
+   ]
+  },
+  {
+   "n": 85,
+   "db": "plesiku-naktis/Plesiku_Naktis_68",
+   "name": "Saimonas Goldinis",
+   "lt": "1612:23575",
+   "en": "2505:28434",
+   "gold": [
+    700,
+    800
+   ],
+   "figLt": [
+    [
+     "+200",
+     "+100"
+    ]
+   ],
+   "figEn": [
+    [
+     "+200",
+     "+100"
+    ]
+   ],
+   "gameplay": [
+    {
+     "path": [
+      "effectMappings",
+      0,
+      "then",
+      0,
+      "value"
+     ],
+     "from": 600,
+     "to": 300
+    }
+   ],
+   "textLt": [
+    [
+     "+200",
+     "+100"
+    ]
+   ],
+   "textEn": [
+    [
+     "+200",
+     "+100"
+    ]
+   ]
+  },
+  {
+   "n": 180,
+   "db": "mistikos-melodija/Mistikos_Melodija_161",
+   "name": "Kerų atsiskleidimas",
+   "lt": "1612:7794",
+   "en": "2505:22804",
+   "gold": [
+    500,
+    200
+   ]
+  },
+  {
+   "n": 493,
+   "db": "BASE-037",
+   "name": "Kojos spastai",
+   "lt": "1612:62088",
+   "en": "2505:45186",
+   "gold": [
+    300,
+    100
+   ]
+  },
+  {
+   "n": 270,
+   "db": "sviesos-pulkas/Sviesos_Pulkas_242-1",
+   "name": "Stiprus užnugaris",
+   "lt": "1612:39012",
+   "en": "2505:34979",
+   "gold": [
+    500,
+    300
+   ]
+  },
+  {
+   "n": 155,
+   "db": "mistikos-melodija/Mistikos_Melodija_136",
+   "name": "Kamuolinis žaibas",
+   "lt": "1612:6602",
+   "en": "2505:21612",
+   "gold": [
+    600,
+    400
+   ]
+  },
+  {
+   "n": 149,
+   "db": "mistikos-melodija/Mistikos_Melodija_130",
+   "name": "Bandos jausmas",
+   "lt": "1612:6308",
+   "en": "2505:21318",
+   "gold": [
+    400,
+    200
+   ]
+  },
+  {
+   "n": 364,
+   "db": "inkvizicijos-legionas/CHARACTER_1-10",
+   "name": "Dulvydas Dėtė",
+   "lt": "1612:46096",
+   "en": "2505:38159",
+   "gold": [
+    700,
+    500
+   ]
+  },
+  {
+   "n": 31,
+   "db": "demonu-orda/Demonu_Orda_31",
+   "name": "Gniuždantis žvilgsnis",
+   "lt": "1612:15522",
+   "en": "2505:25561",
+   "gold": [
+    300,
+    500
+   ]
+  },
+  {
+   "n": 197,
+   "db": "vryhioko-gauja/Vryhioko_gauja_176",
+   "name": "Egzekutorius Prol’as",
+   "lt": "1612:29894",
+   "en": "2505:30814",
+   "gold": [
+    700,
+    900
+   ]
+  },
+  {
+   "n": 142,
+   "db": "mistikos-melodija/Mistikos_Melodija_123",
+   "name": "Sprogstanti magija",
+   "lt": "1612:5966",
+   "en": "2505:20976",
+   "gold": [
+    400,
+    600
+   ]
+  },
+  {
+   "n": 495,
+   "db": "BASE-031",
+   "name": "Uždaryti vartai",
+   "lt": "1612:62135",
+   "en": "2505:45231",
+   "gold": [
+    300,
+    100
+   ]
+  },
+  {
+   "n": 257,
+   "db": "sviesos-pulkas/Sviesos_Pulkas_234",
+   "name": "Alarikas Teisusis",
+   "lt": "1612:37700",
+   "en": "2505:33717",
+   "gold": [
+    600,
+    800
+   ]
+  },
+  {
+   "n": 307,
+   "db": "sviesos-pulkas/Sviesos_Pulkas_275",
+   "name": "Strėlių lietus",
+   "lt": "1612:39311",
+   "en": "2505:35266",
+   "gold": [
+    400,
+    600
+   ]
+  },
+  {
+   "n": 228,
+   "db": "vryhioko-gauja/Vryhioko_gauja_207",
+   "name": "Goblinų įniršis",
+   "lt": "1612:31453",
+   "en": "2505:32373",
+   "gold": [
+    300,
+    500
+   ]
+  },
+  {
+   "n": 330,
+   "db": "inkvizicijos-legionas/Inkvizicijos_legionas_293",
+   "name": "Klemensas Hilgardas",
+   "lt": "1612:45514",
+   "en": "2505:37599",
+   "gold": [
+    400,
+    600
+   ]
+  },
+  {
+   "n": 169,
+   "db": "mistikos-melodija/Mistikos_Melodija_150",
+   "name": "Ugnies kamuolys",
+   "lt": "1612:7290",
+   "en": "2505:22300",
+   "gold": [
+    400,
+    600
+   ]
+  },
+  {
+   "n": 8,
+   "db": "demonu-orda/Demonu_Orda_8",
+   "name": "Klastingoji Aelot’ė",
+   "lt": "1612:13841",
+   "en": "2505:23885",
+   "gold": [
+    400,
+    600
+   ]
+  },
+  {
+   "n": 508,
+   "db": "BASE-036",
+   "name": "Relikto išardymas",
+   "lt": "1612:63039",
+   "en": "2505:46340",
+   "gold": [
+    300,
+    100
+   ]
+  },
+  {
+   "n": 215,
+   "db": "vryhioko-gauja/Vryhioko_gauja_194",
+   "name": "Liepsnojantis Kakburk'as",
+   "lt": "1612:30867",
+   "en": "2505:31787",
+   "gold": [
+    300,
+    500
+   ]
+  },
+  {
+   "n": 537,
+   "db": "844686",
+   "name": "Liepsnos antspaudas",
+   "lt": "2220:20603",
+   "en": "2505:46261",
+   "gold": [
+    100,
+    300
+   ]
+  },
+  {
+   "n": 110,
+   "db": "plesiku-naktis/Plesiku_Naktis_93",
+   "name": "Žaibo Plunksna",
+   "lt": "1612:24740",
+   "en": "2505:29599",
+   "gold": [
+    900,
+    900
+   ],
+   "atk": [
+    6,
+    4
+   ],
+   "hp": [
+    7,
+    5
+   ],
+   "figLt": [
+    [
+     "-3",
+     "-2"
+    ]
+   ],
+   "figEn": [
+    [
+     "-3",
+     "-2"
+    ]
+   ],
+   "gameplay": [
+    {
+     "path": [
+      "effectMappings",
+      0,
+      "value"
+     ],
+     "from": 3,
+     "to": 2
+    }
+   ],
+   "textLt": [
+    [
+     "-3",
+     "-2"
+    ]
+   ],
+   "textEn": [
+    [
+     "Deals 3",
+     "Deals 2"
+    ]
+   ]
+  },
+  {
+   "n": 409,
+   "db": "mirties-marsas/CHARACTER_1-20",
+   "name": "Zombis golemas",
+   "lt": "1612:51556",
+   "en": "2505:40059",
+   "gold": [
+    900,
+    900
+   ],
+   "atk": [
+    7,
+    6
+   ],
+   "figLt": [],
+   "figEn": [],
+   "gameplay": [
+    {
+     "path": [
+      "effectMappings",
+      1
+     ],
+     "del": true,
+     "effect": "damage"
+    }
+   ],
+   "textLt": [],
+   "textEn": []
+  },
+  {
+   "n": 428,
+   "db": "mirties-marsas/CHARACTER_1-32",
+   "name": "Anabolinis zombis",
+   "lt": "1612:52075",
+   "en": "2505:40556",
+   "gold": [
+    600,
+    500
+   ]
+  },
+  {
+   "n": 177,
+   "db": "mistikos-melodija/Mistikos_Melodija_158",
+   "name": "Sapnų kerai",
+   "lt": "1612:7669",
+   "en": "2505:22679",
+   "gold": [
+    400,
+    300
+   ]
+  },
+  {
+   "n": 115,
+   "db": "plesiku-naktis/Plesiku_Naktis_98",
+   "name": "Irga Įžūlė",
+   "lt": "1612:24970",
+   "en": "2505:29829",
+   "gold": [
+    500,
+    400
+   ]
+  },
+  {
+   "n": 295,
+   "db": "sviesos-pulkas/Sviesos_Pulkas_263",
+   "name": "Įkvepianti kalba",
+   "lt": "1612:39227",
+   "en": "2505:35184",
+   "gold": [
+    400,
+    300
+   ]
+  },
+  {
+   "n": 148,
+   "db": "mistikos-melodija/Mistikos_Melodija_129",
+   "name": "Lindara Šilė",
+   "lt": "1612:6258",
+   "en": "2505:21268",
+   "gold": [
+    600,
+    500
+   ]
+  },
+  {
+   "n": 411,
+   "db": "MIRT-REA-004",
+   "name": "Nekrotinė bomba",
+   "lt": "1612:52385",
+   "en": "2505:40852",
+   "gold": [
+    200,
+    300
+   ]
+  },
+  {
+   "n": 348,
+   "db": "inkvizicijos-legionas/CHARACTER_1-15",
+   "name": "Bunikardas Vaga",
+   "lt": "1612:46334",
+   "en": "2505:38387",
+   "gold": [
+    600,
+    700
+   ]
+  },
+  {
+   "n": 167,
+   "db": "mistikos-melodija/Mistikos_Melodija_148",
+   "name": "Stingdantis kristalas",
+   "lt": "1612:7196",
+   "en": "2505:22206",
+   "gold": [
+    200,
+    300
+   ]
+  },
+  {
+   "n": 264,
+   "db": "sviesos-pulkas/Sviesos_Pulkas_241",
+   "name": "Ordino apsuptis",
+   "lt": "1612:38918",
+   "en": "2505:34889",
+   "gold": [
+    400,
+    500
+   ]
+  },
+  {
+   "n": 103,
+   "db": "plesiku-naktis/Plesiku_Naktis_86",
+   "name": "Netikėtos relikvijos",
+   "lt": "1612:24426",
+   "en": "2505:29285",
+   "gold": [
+    200,
+    100
+   ]
+  },
+  {
+   "n": 154,
+   "db": "mistikos-melodija/Mistikos_Melodija_135",
+   "name": "Zefiksas Kulternis",
+   "lt": "1612:6551",
+   "en": "2505:21561",
+   "gold": [
+    700,
+    800
+   ]
+  },
+  {
+   "n": 170,
+   "db": "mistikos-melodija/Mistikos_Melodija_151",
+   "name": "Tornadas",
+   "lt": "1612:7339",
+   "en": "2505:22349",
+   "gold": [
+    600,
+    700
+   ]
+  },
+  {
+   "n": 226,
+   "db": "vryhioko-gauja/Vryhioko_gauja_205",
+   "name": "Glort’as",
+   "lt": "1612:31357",
+   "en": "2505:32277",
+   "gold": [
+    600,
+    700
+   ]
+  },
+  {
+   "n": 229,
+   "db": "vryhioko-gauja/Vryhioko_gauja_208",
+   "name": "Magmos granata",
+   "lt": "1612:31500",
+   "en": "2505:32420",
+   "gold": [
+    500,
+    600
+   ]
+  },
+  {
+   "n": 230,
+   "db": "vryhioko-gauja/Vryhioko_gauja_209",
+   "name": "Ledo spindulys",
+   "lt": "1612:31544",
+   "en": "2505:32464",
+   "gold": [
+    200,
+    100
+   ]
+  },
+  {
+   "n": 32,
+   "db": "demonu-orda/Demonu_Orda_32",
+   "name": "Demoniška akistata",
+   "lt": "1612:15567",
+   "en": "2505:25606",
+   "gold": [
+    500,
+    400
+   ]
+  },
+  {
+   "n": 48,
+   "db": "demonu-orda/Demonu_Orda_48",
+   "name": "Demonų šmėkla",
+   "lt": "1612:16602",
+   "en": "2505:26641",
+   "gold": [
+    200,
+    300
+   ]
+  },
+  {
+   "n": 352,
+   "db": "inkvizicijos-legionas/CHARACTER_1-17",
+   "name": "Gerardas Malynas",
+   "lt": "1612:46425",
+   "en": "2505:38474",
+   "gold": [
+    200,
+    100
+   ]
+  },
+  {
+   "n": 358,
+   "db": "inkvizicijos-legionas/Inkvizicijos_legionas_291-9",
+   "name": "Inkvizitoriaus Išmintis",
+   "lt": "1612:45245",
+   "en": "2505:37342",
+   "gold": [
+    600,
+    500
+   ]
+  },
+  {
+   "n": 175,
+   "db": "mistikos-melodija/Mistikos_Melodija_156",
+   "name": "Branas Vėjūnas",
+   "lt": "1612:7576",
+   "en": "2505:22586",
+   "gold": [
+    600,
+    700
+   ]
+  },
+  {
+   "n": 185,
+   "db": "mistikos-melodija/Mistikos_Melodija_166",
+   "name": "Aptikti magiją",
+   "lt": "1612:8016",
+   "en": "2505:23026",
+   "gold": [
+    200,
+    100
+   ]
+  },
+  {
+   "n": 296,
+   "db": "sviesos-pulkas/Sviesos_Pulkas_264",
+   "name": "Miestiečių minia",
+   "lt": "1612:39362",
+   "en": "2505:35315",
+   "gold": [
+    600,
+    500
+   ]
+  },
+  {
+   "n": 303,
+   "db": "sviesos-pulkas/Sviesos_Pulkas_271",
+   "name": "Otas Fenbaueris",
+   "lt": "1612:38115",
+   "en": "2505:34116",
+   "gold": [
+    600,
+    700
+   ]
+  },
+  {
+   "n": 318,
+   "db": "inkvizicijos-legionas/Inkvizicijos_legionas_281",
+   "name": "Elenora Kraujošviesa",
+   "lt": "1612:44334",
+   "en": "2505:36469",
+   "gold": [
+    600,
+    900
+   ],
+   "figLt": [
+    [
+     "-3",
+     "-2"
+    ]
+   ],
+   "figEn": [
+    [
+     "-3",
+     "-2"
+    ]
+   ],
+   "gameplay": [
+    {
+     "path": [
+      "effectMappings",
+      0,
+      "value"
+     ],
+     "from": 3,
+     "to": 2
+    }
+   ],
+   "textLt": [
+    [
+     "-3",
+     "-2"
+    ]
+   ],
+   "textEn": [
+    [
+     "deals 3",
+     "deals 2"
+    ]
+   ]
+  },
+  {
+   "n": 22,
+   "db": "demonu-orda/Demonu_Orda_22",
+   "name": "Kančių knyga",
+   "lt": "1612:14974",
+   "en": "2505:25013",
+   "gold": [
+    200,
+    600
+   ]
+  },
+  {
+   "n": 504,
+   "db": "BASE-016",
+   "name": "Gorgonė",
+   "lt": "1612:61518",
+   "en": "2505:44632",
+   "gold": [
+    400,
+    800
+   ]
+  },
+  {
+   "n": 38,
+   "db": "demonu-orda/Demonu_Orda_38",
+   "name": "Tamsios mintys",
+   "lt": "1612:15898",
+   "en": "2505:25937",
+   "gold": [
+    700,
+    300
+   ]
+  },
+  {
+   "n": 29,
+   "db": "demonu-orda/Demonu_Orda_29",
+   "name": "Gilus pavydas",
+   "lt": "1612:15383",
+   "en": "2505:25422",
+   "gold": [
+    600,
+    200
+   ]
+  },
+  {
+   "n": 164,
+   "db": "mistikos-melodija/Mistikos_Melodija_145",
+   "name": "Eustachijus Silas",
+   "lt": "1612:7039",
+   "en": "2505:22049",
+   "gold": [
+    600,
+    900
+   ],
+   "atk": [
+    6,
+    5
+   ],
+   "hp": [
+    6,
+    5
+   ]
+  },
+  {
+   "n": 376,
+   "db": "mirties-marsas/CHARACTER_1",
+   "name": "Mirties baronė Vaela",
+   "lt": "1612:50593",
+   "en": "2505:39126",
+   "gold": [
+    700,
+    900
+   ],
+   "figLt": [
+    [
+     "≤200",
+     "≤100"
+    ]
+   ],
+   "figEn": [
+    [
+     "≤200",
+     "≤100"
+    ]
+   ],
+   "gameplay": [
+    {
+     "path": [
+      "effectMappings",
+      0,
+      "summonCostMax"
+     ],
+     "from": 200,
+     "to": 100
+    }
+   ],
+   "textLt": [],
+   "textEn": [
+    [
+     "≤200",
+     "≤100"
+    ]
+   ]
+  },
+  {
+   "n": 497,
+   "db": "BASE-008",
+   "name": "Krakenas",
+   "lt": "1612:61322",
+   "en": "2505:44444",
+   "gold": [
+    700,
+    900
+   ],
+   "atk": [
+    8,
+    7
+   ],
+   "hp": [
+    7,
+    6
+   ]
+  },
+  {
+   "n": 76,
+   "db": "plesiku-naktis/Plesiku_Naktis_59",
+   "name": "Svantonas Lazaras",
+   "lt": "1612:23098",
+   "en": "2505:27957",
+   "gold": [
+    700,
+    900
+   ],
+   "atk": [
+    5,
+    4
+   ],
+   "hp": [
+    6,
+    5
+   ]
+  },
+  {
+   "n": 201,
+   "db": "vryhioko-gauja/Vryhioko_gauja_180",
+   "name": "Vrold’as",
+   "lt": "1612:30104",
+   "en": "2505:31024",
+   "gold": [
+    300,
+    600
+   ],
+   "figGold": 400
+  },
+  {
+   "n": 277,
+   "db": "sviesos-pulkas/Sviesos_Pulkas_249",
+   "name": "Riterių mobilizacija",
+   "lt": "1612:39056",
+   "en": "2505:35021",
+   "gold": [
+    600,
+    900
+   ]
+  },
+  {
+   "n": 7,
+   "db": "demonu-orda/Demonu_Orda_7",
+   "name": "Rajūnas Pak-erael’is",
+   "lt": "1612:13788",
+   "en": "2505:23832",
+   "gold": [
+    500,
+    800
+   ]
+  },
+  {
+   "n": 382,
+   "db": "mirties-marsas/CHARACTER_1-6",
+   "name": "Eldoras sielų meistras",
+   "lt": "1612:50886",
+   "en": "2505:39413",
+   "gold": [
+    300,
+    600
+   ]
+  },
+  {
+   "n": 258,
+   "db": "sviesos-pulkas/Sviesos_Pulkas_235",
+   "name": "Magnusas Justinijus",
+   "lt": "1612:37757",
+   "en": "2505:33772",
+   "gold": [
+    600,
+    900
+   ]
+  },
+  {
+   "n": 395,
+   "db": "mirties-marsas/CHARACTER_1-34",
+   "name": "Kapinių nekromantas",
+   "lt": "1612:52151",
+   "en": "2505:40628",
+   "gold": [
+    500,
+    800
+   ]
+  },
+  {
+   "n": 24,
+   "db": "demonu-orda/Demonu_Orda_24",
+   "name": "Kraujas už kraują",
+   "lt": "1612:15066",
+   "en": "2505:25105",
+   "gold": [
+    400,
+    700
+   ]
+  },
+  {
+   "n": 47,
+   "db": "demonu-orda/Demonu_Orda_47",
+   "name": "Demoniškas maras",
+   "lt": "1612:16558",
+   "en": "2505:26597",
+   "gold": [
+    300,
+    600
+   ]
+  },
+  {
+   "n": 2,
+   "db": "demonu-orda/Demonu_Orda_2",
+   "name": "Didysis Belzatoras",
+   "lt": "1612:13529",
+   "en": "2505:23573",
+   "gold": [
+    800,
+    900
+   ],
+   "atk": [
+    7,
+    6
+   ],
+   "hp": [
+    7,
+    6
+   ],
+   "figLt": [
+    [
+     "~sunaikina",
+     "padaro 3 žalos"
+    ]
+   ],
+   "figEn": [
+    [
+     "~destroys the enemy",
+     "deals 3 to the enemy"
+    ]
+   ],
+   "gameplay": [
+    {
+     "path": [
+      "effectMappings",
+      0
+     ],
+     "effect": "destroy",
+     "merge": {
+      "effect": "damage",
+      "value": 3
+     },
+     "rename": [
+      "then",
+      "noTargetThen"
+     ]
+    }
+   ],
+   "textLt": [
+    [
+     "sunaikina",
+     "padaro 3 žalos"
+    ]
+   ],
+   "textEn": [
+    [
+     "destroys the enemy creature",
+     "deals 3 damage to the enemy creature"
+    ]
+   ]
+  },
+  {
+   "n": 12,
+   "db": "demonu-orda/Demonu_Orda_12",
+   "name": "Vethagog’o Kalnas",
+   "lt": "1612:14070",
+   "en": "2505:24109",
+   "gold": [
+    800,
+    900
+   ],
+   "figLt": [
+    [
+     "-4",
+     "-2",
+     2
+    ]
+   ],
+   "figEn": [
+    [
+     "-4",
+     "-2",
+     2
+    ]
+   ],
+   "gameplay": [
+    {
+     "path": [
+      "effectMappings",
+      0,
+      "dynamicValue",
+      "perEach"
+     ],
+     "from": 4,
+     "to": 2
+    }
+   ],
+   "textLt": [
+    [
+     "-4 -4",
+     "-2 -2"
+    ]
+   ],
+   "textEn": [
+    [
+     "-4 attack and -4 health",
+     "-2 attack and -2 health"
+    ]
+   ]
+  },
+  {
+   "n": 78,
+   "db": "plesiku-naktis/Plesiku_Naktis_61",
+   "name": "Liucijus Marikas",
+   "lt": "1612:23198",
+   "en": "2505:28057",
+   "gold": [
+    800,
+    900
+   ],
+   "hp": [
+    14,
+    9
+   ]
+  },
+  {
+   "n": 317,
+   "db": "inkvizicijos-legionas/Inkvizicijos_legionas_280",
+   "name": "Inkvizitorius Liofanas",
+   "lt": "1612:44442",
+   "en": "2505:36573",
+   "gold": [
+    800,
+    900
+   ],
+   "atk": [
+    6,
+    4
+   ],
+   "hp": [
+    7,
+    4
+   ]
+  },
+  {
+   "n": 509,
+   "db": "BASE-018",
+   "name": "Hidra",
+   "lt": "1612:61617",
+   "en": "2505:44727",
+   "gold": [
+    800,
+    900
+   ],
+   "atk": [
+    10,
+    8
+   ],
+   "hp": [
+    10,
+    8
+   ]
+  },
+  {
+   "n": 263,
+   "db": "sviesos-pulkas/Sviesos_Pulkas_240",
+   "name": "Bernardas Gynėjas",
+   "lt": "1612:38472",
+   "en": "2505:34459",
+   "gold": [
+    500,
+    700
+   ]
+  },
+  {
+   "n": 163,
+   "db": "mistikos-melodija/Mistikos_Melodija_144",
+   "name": "Elementų kamuoliai",
+   "lt": "1612:6991",
+   "en": "2505:22001",
+   "gold": [
+    400,
+    600
+   ]
+  },
+  {
+   "n": 511,
+   "db": "BASE-024",
+   "name": "Akmeninis sargas",
+   "lt": "1612:62333",
+   "en": "2505:45421",
+   "gold": [
+    500,
+    700
+   ]
+  },
+  {
+   "n": 262,
+   "db": "sviesos-pulkas/Sviesos_Pulkas_239",
+   "name": "Kapitonas Arnulfas",
+   "lt": "1612:38418",
+   "en": "2505:34407",
+   "gold": [
+    600,
+    800
+   ]
+  },
+  {
+   "n": 23,
+   "db": "demonu-orda/Demonu_Orda_23",
+   "name": "Pragaro Liepsna",
+   "lt": "1612:15018",
+   "en": "2505:25057",
+   "gold": [
+    400,
+    600
+   ]
+  },
+  {
+   "n": 516,
+   "db": "BASE-003",
+   "name": "Žinių akmuo",
+   "lt": "1612:62685",
+   "en": "2505:45761",
+   "gold": [
+    300,
+    500
+   ]
+  },
+  {
+   "n": 136,
+   "db": "mistikos-melodija/Mistikos_Melodija_117",
+   "name": "Elvira Melvija",
+   "lt": "1612:5650",
+   "en": "2505:20660",
+   "gold": [
+    400,
+    600
+   ]
+  },
+  {
+   "n": 410,
+   "db": "MIRT-REA-006",
+   "name": "Nelaukta draugija",
+   "lt": "1612:52562",
+   "en": "2505:41021",
+   "gold": [
+    400,
+    600
+   ]
+  },
+  {
+   "n": 39,
+   "db": "demonu-orda/Demonu_Orda_39",
+   "name": "Aukos mentalitetas",
+   "lt": "1612:15941",
+   "en": "2505:25980",
+   "gold": [
+    700,
+    500
+   ]
+  },
+  {
+   "n": 368,
+   "db": "inkvizicijos-legionas/CHARACTER_1-24",
+   "name": "Indraris Varnas",
+   "lt": "1612:46691",
+   "en": "2505:38726",
+   "gold": [
+    400,
+    600
+   ]
+  },
+  {
+   "n": 310,
+   "db": "sviesos-pulkas/Sviesos_Pulkas_275-1",
+   "name": "Dezertyras Ulfas",
+   "lt": "1612:39744",
+   "en": "2505:35681",
+   "gold": [
+    100,
+    300
+   ]
+  },
+  {
+   "n": 384,
+   "db": "MIRT-REA-001",
+   "name": "Mirties šauksmas",
+   "lt": "1612:52248",
+   "en": "2505:40721",
+   "gold": [
+    900,
+    900
+   ],
+   "figLt": [
+    [
+     "-4",
+     "-3",
+     2
+    ]
+   ],
+   "figEn": [
+    [
+     "-4",
+     "-3",
+     2
+    ]
+   ],
+   "gameplay": [
+    {
+     "path": [
+      "effectMappings",
+      0,
+      "value"
+     ],
+     "from": 4,
+     "to": 3
+    },
+    {
+     "path": [
+      "effectMappings",
+      0,
+      "then",
+      0,
+      "value"
+     ],
+     "from": 4,
+     "to": 3
+    }
+   ],
+   "textLt": [
+    [
+     "-4 ATK ir -4 HP",
+     "-3 ATK ir -3 HP"
+    ]
+   ],
+   "textEn": [
+    [
+     "-4 attack and -4 health",
+     "-3 attack and -3 health"
+    ]
+   ]
+  }
+ ]
+}

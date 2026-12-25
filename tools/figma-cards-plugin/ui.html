@@ -11,6 +11,7 @@
   <button id="e">3. Eksportuoti PNG</button>
 </div>
 <div><button id="ai"><b>Įdėti naujas iliustracijas</b></button> (iš store-media/naujos-iliustracijos, LT + EN)</div>
+<div><button id="bal"><b>Balanso pakeitimai</b></button> (kainos, statai, efektai iš tools/balance, LT + EN, su eksportu)</div>
 <div>Tik šios kortos (nr., pvz. 9,13,20): <input id="only" style="width:200px"> <button id="eo">Eksportuoti tik jas</button></div>
 <div>Pakeisti tekstą: <input id="rf" style="width:110px"> → <input id="rt" style="width:110px"> <button id="rb">Pakeisti</button></div>
 <div id="p"></div>
@@ -24,6 +25,14 @@
   document.getElementById('e').onclick = () => { o.textContent = 'Eksportuojama…'; send('export') }
   document.getElementById('eo').onclick = () => { o.textContent = 'Eksportuojama…'; parent.postMessage({ pluginMessage: { type: 'export', only: document.getElementById('only').value } }, '*') }
   document.getElementById('rb').onclick = () => { o.textContent = 'Keičiama…'; parent.postMessage({ pluginMessage: { type: 'replace', from: document.getElementById('rf').value, to: document.getElementById('rt').value } }, '*') }
+  document.getElementById('bal').onclick = async () => {
+    try {
+      const r = await fetch(SINK + '/balance'); if (!r.ok) throw new Error('nėra pakeitimų sąrašo')
+      const data = await r.json()
+      o.textContent = 'Keičiama ' + data.cards.length + ' kortų (LT + EN), versija ' + data.version + '…'
+      parent.postMessage({ pluginMessage: { type: 'balance', data } }, '*')
+    } catch (e) { o.textContent = 'KLAIDA: ' + e.message + ' (ar paleistas tools/figma-card-sink.mjs?)' }
+  }
   let artWait = null
   document.getElementById('ai').onclick = async () => {
     try {
@@ -51,6 +60,9 @@
     if (m.type === 'only') document.getElementById('only').value = m.list
     if (m.type === 'file') {
       try { const r = await fetch(SINK + '/file?path=' + encodeURIComponent(m.path), { method: 'POST', body: m.bytes }); ack(r.ok) } catch { ack(false) }
+    }
+    if (m.type === 'report') {
+      try { const r = await fetch(SINK + '/report', { method: 'POST', body: JSON.stringify(m.report, null, 1) }); ack(r.ok) } catch { ack(false) }
     }
     if (m.type === 'manifest') {
       try { const r = await fetch(SINK + '/manifest', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(m.manifest, null, 1) }); ack(r.ok) } catch { ack(false) }

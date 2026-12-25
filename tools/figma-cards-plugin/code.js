@@ -109,9 +109,105 @@ async function placeArt(n, bytes) {
 let ackResolve = null
 const waitAck = () => new Promise((r) => { ackResolve = r })
 
+
+// ── Balanso pakeitimai: sąrašas iš tools/balance/<versija>.json (per tools/figma-card-sink.mjs) ──
+// Kiekvienai kortai (LT + EN): moneta (COIN variantas), ataka, gyvybės, skaičiai efekto tekste. Pirma patikrinama
+// VISA korta; jei kas nors nesutampa su laukiama sena reikšme – ta korta neliečiama ir įrašoma į ataskaitą.
+const tnorm = (s) => String(s).replace(/[−–]/g, '-').trim()
+async function planCard(card, c, side) {
+  const plan = [], bad = []
+  const ox = card.absoluteTransform[0][2], oy = card.absoluteTransform[1][2]
+  const nn = numberNode(card)
+  if (!nn || !new RegExp('^\\s*' + c.n + '\\s*/').test(nn.characters)) bad.push('kortos numeris ' + (nn ? nn.characters : '?') + ', laukta ' + c.n)
+  // moneta
+  let coins = 0
+  for (const i of card.findAllWithCriteria({ types: ['INSTANCE'] })) {
+    if (!visibleIn(i, card)) continue
+    const m = await i.getMainComponentAsync(), set = m && m.parent
+    if (!set || set.type !== 'COMPONENT_SET' || set.name !== 'COIN') continue
+    coins++
+    const now = Number((/=(\d+)$/.exec(m.name) || [])[1])
+    if (now === c.gold[1]) continue
+    const was = c.figGold || c.gold[0]
+    if (now !== was) { bad.push('kaina ' + now + ', laukta ' + was); continue }
+    const to = set.children.find((x) => x.name === m.name.replace(/\d+$/, String(c.gold[1])))
+    if (!to) { bad.push('nėra monetos ' + c.gold[1]); continue }
+    plan.push(() => { const { x, y, width, height } = i; i.swapComponent(to); if (Math.abs(i.width - width) > 0.05 || Math.abs(i.height - height) > 0.05) i.resize(width, height); i.x = x; i.y = y })
+  }
+  if (!coins) bad.push('nerasta moneta')
+  const texts = card.findAllWithCriteria({ types: ['TEXT'] }).filter((t) => visibleIn(t, card))
+  const setText = (t, s, center) => plan.push(async () => {
+    for (const f of t.getRangeAllFontNames(0, t.characters.length)) await figma.loadFontAsync(f)
+    const w = t.width; t.characters = s
+    if (center && Math.abs(t.width - w) > 0.01 && t.parent === card) t.x += (w - t.width) / 2
+  })
+  // ataka (kairėje) ir gyvybės (dešinėje)
+  for (const [key, left] of [['atk', true], ['hp', false]]) {
+    if (!c[key]) continue
+    const hit = texts.filter((t) => { const x = t.absoluteTransform[0][2] - ox, y = t.absoluteTransform[1][2] - oy; return /^\d+$/.test(tnorm(t.characters)) && y > 165 && y < 215 && (left ? x < 80 : x > 180) })
+    if (!hit.length) { bad.push('nerasta ' + key); continue }
+    for (const t of hit) {
+      const v = Number(tnorm(t.characters))
+      if (v === c[key][1]) continue
+      if (v !== c[key][0]) { bad.push(key + ' ' + v + ', laukta ' + c[key][0]); continue }
+      setText(t, String(c[key][1]), true)
+    }
+  }
+  // efekto tekstas: '~žodis' – pakeičiama dalis eilutės, kitaip turi sutapti visas teksto mazgas
+  const body = texts.filter((t) => { const y = t.absoluteTransform[1][2] - oy; return y > 262 && y < 326 })
+  for (const [from0, to, cnt] of (side === 'lt' ? c.figLt : c.figEn) || []) {
+    const part = from0[0] === '~', from = part ? from0.slice(1) : from0
+    const old = body.filter((t) => part ? t.characters.includes(from) : tnorm(t.characters) === from)
+    const done = body.filter((t) => part ? t.characters.includes(to) : tnorm(t.characters) === to)
+    if (old.length === 0 && done.length >= (cnt || 1)) continue
+    if (old.length !== (cnt || 1)) { bad.push('tekstas „' + from + '“ rastas ' + old.length + ' k., laukta ' + (cnt || 1) + ' [' + body.map((t) => t.characters).join('|') + ']'); continue }
+    for (const t of old) setText(t, part ? t.characters.replace(from, to) : t.characters.replace(/\d+/, (/\d+/.exec(to) || [])[0]), false)
+  }
+  return { plan, bad }
+}
+// Eksportui užtikrina, kad iliustracijos tikrai įkeltos (kitaip PNG išeina be paveikslo)
+async function warmImages(card) {
+  for (const k of card.findAll((x) => 'fills' in x && Array.isArray(x.fills) && x.fills.some((f) => f.type === 'IMAGE'))) {
+    for (const f of k.fills) if (f.type === 'IMAGE' && f.imageHash) { const im = figma.getImageByHash(f.imageHash); if (im) { try { await im.getBytesAsync() } catch (e) {} } }
+  }
+}
+async function runBalance(data) {
+  for (const pn of [LT_PAGE, EN_PAGE]) await pageBy(pn).loadAsync()
+  const ok = [], skipped = []
+  try { await figma.saveVersionHistoryAsync('Prieš balansą ' + data.version, 'Automatinė versija prieš kainų, statų ir efektų keitimą') } catch (e) {}
+  let i = 0
+  for (const c of data.cards) {
+    i++
+    figma.ui.postMessage({ type: 'progress', text: `Keičiama ${i}/${data.cards.length}: ${c.name}` })
+    try {
+      const L = await figma.getNodeByIdAsync(c.lt), E = await figma.getNodeByIdAsync(c.en)
+      if (!L || !E) { skipped.push({ n: c.n, name: c.name, why: ['nerasta korta ' + (!L ? 'LT ' : '') + (!E ? 'EN' : '')] }); continue }
+      const a = await planCard(L, c, 'lt'), b = await planCard(E, c, 'en')
+      const bad = [...a.bad.map((x) => 'LT: ' + x), ...b.bad.map((x) => 'EN: ' + x)]
+      if (bad.length) { skipped.push({ n: c.n, name: c.name, why: bad }); continue }
+      for (const f of [...a.plan, ...b.plan]) await f()
+      const num = String(c.n).padStart(3, '0')
+      for (const [side, node] of [['lt', L], ['en', E]]) {
+        await warmImages(node)
+        const bytes = await node.exportAsync({ format: 'PNG', constraint: { type: 'SCALE', value: SCALE } })
+        figma.ui.postMessage({ type: 'file', path: `${side}/${num}.png`, bytes })
+        const r = await waitAck(); if (!r.ok) throw new Error('serveris nepriėmė failo (ar paleistas tools/figma-card-sink.mjs?)')
+      }
+      ok.push({ n: c.n, db: c.db, name: c.name })
+    } catch (e) { skipped.push({ n: c.n, name: c.name, why: ['KLAIDA: ' + (e && e.message ? e.message : String(e))] }) }
+  }
+  figma.ui.postMessage({ type: 'report', report: { version: data.version, at: new Date().toISOString(), ok, skipped } })
+  await waitAck()
+  figma.ui.postMessage({ type: 'log', text: `Baigta. Pakeista ir eksportuota: ${ok.length} iš ${data.cards.length} (LT + EN).\nPraleista: ${skipped.length}\n` + skipped.map((s) => `${s.n} ${s.name}: ${s.why.join('; ')}`).join('\n') })
+}
+
 figma.ui.onmessage = async (msg) => {
   if (msg.type === 'ack') { const r = ackResolve; ackResolve = null; r && r(msg); return }
   if (msg.type === 'artstart') { artCache = null; return }
+  if (msg.type === 'balance') {
+    try { await runBalance(msg.data) } catch (e) { figma.ui.postMessage({ type: 'log', text: 'KLAIDA: ' + (e && e.message ? e.message : String(e)) }) }
+    return
+  }
   if (msg.type === 'art') {
     let line
     try { line = await placeArt(Number(msg.n), msg.bytes) } catch (e) { line = msg.n + ': KLAIDA ' + (e && e.message ? e.message : String(e)) }
@@ -173,6 +269,7 @@ figma.ui.onmessage = async (msg) => {
         for (const side of ['lt', 'en']) {
           const node = side === 'lt' ? o.lt : o.en
           if (!node) continue
+          await warmImages(node)
           const bytes = await node.exportAsync({ format: 'PNG', constraint: { type: 'SCALE', value: SCALE } })
           figma.ui.postMessage({ type: 'file', path: entry[side].file, bytes })
           const a = await waitAck()
