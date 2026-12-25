@@ -2,13 +2,12 @@
 // Atskirta nuo `components/tutorial/CardTactile.tsx`, kad būtų testuojama be
 // React/JSX (bash sandbox paleidžia TS per node --experimental-strip-types).
 
+import { isReducedMotionEnabled } from '@/lib/settings'
 import { CARD_TACTILE as T } from './timing'
 
 /** Ar `prefers-reduced-motion: reduce` (SSR-saugu). */
-export function prefersReducedMotion(): boolean {
-  if (typeof window === 'undefined' || !window.matchMedia) return false
-  try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches } catch { return false }
-}
+/** Nustatymas „Mažiau judesio“ arba sistemos nuostata (iki 937 – tik sistemos). */
+export function prefersReducedMotion(): boolean { return isReducedMotionEnabled() }
 
 /**
  * Tempimo inercija: ghost'as vejasi žymeklį (lerp), bet niekada neatsilieka

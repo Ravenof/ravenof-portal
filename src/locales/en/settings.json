@@ -1,9 +1,9 @@
 {
   "account": "Account",
   "allDownloaded": "✓ All content downloaded",
-  "autoSaved": "Settings are saved automatically and synced across devices.",
+  "autoSaved": "Saved instantly.",
   "bgFx": "Background effects",
-  "bgFxHint": "Flame background in menus. Turn off to save battery.",
+  "bgFxHint": "Flames in menus, particles and fog behind the battlefield.",
   "cat": {
     "accessibility": "Accessibility",
     "audio": "Audio",
@@ -12,13 +12,13 @@
     "notif": "Notifications",
     "visual": "Visual effects"
   },
-  "cineSkill": "Champion skill",
-  "cineSummon": "Summon (Legendary / Champion)",
-  "cinematics": "Cinematic pop-ups",
-  "cinematicsHint": "A short (2–3 s) cinematic pop-up when summoning a Legendary/Champion or using a Champion skill. Tap to skip.",
+  "cineSkill": "When using a champion skill",
+  "cineSummon": "When summoning a legendary card or champion",
+  "cinematics": "Cinematics",
+  "cinematicsHint": "A short (2–3 s) scene for the biggest moments. Tap to skip.",
   "clearContent": "Clear downloaded content",
   "computing": "Calculating…",
-  "contentInfo": "Cards, sounds and videos are stored on your phone — the game runs fast and works offline. Downloaded:",
+  "contentInfo": "Cards, sounds and videos are stored on this device – the game runs fast and works offline. Downloaded:",
   "contentTitle": "📥 Download game content",
   "deleteAccount": {
     "busy": "Deleting…",
@@ -36,7 +36,8 @@
     "keep": "Anonymous game statistics (not linked to you) and bug reports are retained. Deletion happens immediately – recovery is not possible.",
     "title": "Delete account",
     "typeWord": "Type {{word}} to confirm:",
-    "word": "DELETE"
+    "word": "DELETE",
+    "open": "Delete…"
   },
   "dlAllVideo": "Everything + video",
   "dlCardsSounds": "Cards & sounds",
@@ -45,15 +46,14 @@
   "filesCount_one": "{{count}} file",
   "filesCount_other": "{{count}} files",
   "language": "Language",
-  "languageHint": "Your language is saved to your account and applied on all devices. Card text, images and voice-over follow the interface language.",
+  "languageHint": "Also changes card text, images and voice-over.",
   "levelProgress": "Level {{level}} · {{pct}}% to next",
   "music": "Music",
   "reducedMotion": "Reduce motion",
-  "reducedMotionHint": "Reduces animations and transitions (independent of the OS setting)",
+  "reducedMotionHint": "Shorter animations, no flights or shaking.",
   "remainingDl": "{{size}} left",
   "reminders": "Reminders",
   "remindersHint": "A daily reminder about your daily reward and battle so you don't lose your streak. Notifications are shown on phone only.",
-  "resetDefaults": "Reset to defaults",
   "sfx": "Sound effects",
   "soundOff": "Sound off",
   "soundOn": "Sound on",
@@ -61,8 +61,8 @@
   "summonFx": "Summon effects",
   "sceneFx": "Battle scenes",
   "sceneFxHint": "The DMD card flies from the deck to its target; Battlecry, Last Wish and Trigger play as scenes before damage lands.",
-  "summonFxHint": "When off, creature summon visual effects are hidden in battles (better for low-end devices).",
-  "title": "SETTINGS",
+  "summonFxHint": "The effect when a creature enters the field.",
+  "title": "Settings",
   "turnOff": "TURN OFF",
   "turnOn": "TURN ON",
   "uiScale": "Text & UI size",
@@ -72,10 +72,11 @@
   "voice": {
     "auto": "Same as interface",
     "en": "English",
-    "fallback": "No voice in the chosen language → play the Lithuanian one",
+    "fallback": "Play missing voices in Lithuanian",
     "hint": "Card and avatar voice lines. If there is no voice in your language and this is off, the line is simply not played (sound effects still work).",
     "lt": "Lietuvių",
-    "title": "Voice language"
+    "title": "Voice language",
+    "fallbackHint": "When there is no recording in the chosen language. If off, the line is skipped."
   },
   "pad": {
     "title": "Controller button glyphs",
@@ -87,5 +88,60 @@
     "cat": "Controller"
   },
   "cardFinishFx": "Card finishes in battle",
-  "cardFinishFxHint": "Shine of silver, gold, holo and other finished cards in hand and on the battlefield. Turn off if battles stutter."
+  "cardFinishFxHint": "Shine of silver, gold and holo cards in hand and on the field.",
+  "voices": "Voices",
+  "resetTab": "Reset to defaults",
+  "tab": {
+    "gfx": "Graphics",
+    "audio": "Audio",
+    "battle": "Battle",
+    "ui": "Interface",
+    "content": "Content",
+    "account": "Account"
+  },
+  "group": {
+    "volume": "Volume",
+    "voices": "Voice-over",
+    "animations": "Battle animations",
+    "cinematics": "Cinematics",
+    "readability": "Readability",
+    "controls": "Controls and notifications",
+    "offline": "Game files on this device",
+    "signedIn": "Signed in as",
+    "help": "Help",
+    "danger": "Account deletion"
+  },
+  "gfx": {
+    "preset": "Graphics quality",
+    "detail": "Individual settings",
+    "level": {
+      "auto": "Auto",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High"
+    },
+    "presetHint": {
+      "auto": "Chosen for your device",
+      "low": "For weaker devices",
+      "medium": "Effects without blur",
+      "high": "Everything at full"
+    },
+    "deviceOnly": "Graphics apply to this device only; your other devices keep their own.",
+    "custom": "You are using your own mix. Graphics apply to this device only.",
+    "fx": "Effect detail",
+    "fxHint": "Particle count and extra battle effect layers.",
+    "res": "Effect resolution",
+    "resHint": "Lower helps phones with high-resolution screens the most.",
+    "blur": "Background blur",
+    "blurHint": "Blurs the view behind open windows. Windows open more smoothly with it off.",
+    "fps": "Show FPS",
+    "fpsHint": "Frames per second in the corner of the screen.",
+    "fullscreen": "Full screen or window: F11 or Alt + Enter.",
+    "levelFx": {
+      "auto": "Auto",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High"
+    }
+  }
 }

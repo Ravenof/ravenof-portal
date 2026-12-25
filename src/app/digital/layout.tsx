@@ -27,6 +27,8 @@ import { startMenuMusic, stopMusic } from '@/lib/game/musicManager'
 import { playUiClick } from '@/lib/ui-sound'
 import { loadDigitalSettings } from '@/lib/settings-sync'
 import { applyAccessibility } from '@/lib/settings'
+import { applyGraphics } from '@/lib/digital/graphics'
+import { FpsMeter } from '@/components/digital/FpsMeter'
 import { useAccount } from '@/lib/digital/accountStore'
 import { useUnlocks } from '@/lib/digital/unlocks'
 import { RouteFeatureGate } from '@/components/digital/ui/FeatureGate'
@@ -146,6 +148,7 @@ export default function DigitalLayout({ children }: { children: React.ReactNode 
 
   useEffect(() => {
     loadDigitalSettings(); startMenuMusic(); setNativeImmersive(true); installBugConsoleCapture()
+    applyGraphics() // fono suliejimas (Nustatymai → Grafika)
     applyAccessibility() // prieinamumas: reduced-motion atributas + UI mastelis
     void scheduleReturnReminders()
     void lockLandscape()
@@ -261,6 +264,8 @@ export default function DigitalLayout({ children }: { children: React.ReactNode 
         .rvn-skeleton { display: inline-block; background: linear-gradient(90deg, rgba(255,255,255,0.06) 25%, rgba(255,255,255,0.13) 50%, rgba(255,255,255,0.06) 75%); background-size: 200% 100%; animation: rvnSkel 1.3s ease-in-out infinite; }
         @media (prefers-reduced-motion: reduce) { .rvn-skeleton { animation: none; } }
         @keyframes rvnSkel { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+        /* Grafika: be suliejimo (937) */
+        html[data-rvn-noblur] *, html[data-rvn-noblur] *::before, html[data-rvn-noblur] *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
         /* Prieinamumas (audit #27): programinis „mažiau judesio" jungiklis — CSS
            animacijų/transition kill-switch (JS canvas FX valdomi atskirai) */
         body[data-rvn-reduced-motion="1"] *, body[data-rvn-reduced-motion="1"] *::before, body[data-rvn-reduced-motion="1"] *::after {
@@ -378,6 +383,7 @@ export default function DigitalLayout({ children }: { children: React.ReactNode 
       <GamepadLayer />
       <BugReportLayer />
       <NoNativeTooltips />
+      <FpsMeter />
 
       {settingsOpen && <SettingsModal profile={profile} onClose={() => setSettingsOpen(false)} />}
       {notifOpen && <NotificationsModal onClose={() => setNotifOpen(false)} onRead={() => {

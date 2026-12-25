@@ -1,9 +1,9 @@
 {
   "account": "Paskyra",
   "allDownloaded": "✓ Visas turinys atsisiųstas",
-  "autoSaved": "Nustatymai saugomi automatiškai ir sinchronizuojami tarp įrenginių.",
+  "autoSaved": "Išsaugoma iš karto.",
   "bgFx": "Fono efektai",
-  "bgFxHint": "Liepsnų fonas meniu. Išjunk, jei nori taupyti bateriją.",
+  "bgFxHint": "Liepsnos meniu, dalelės ir rūkas kovos fone.",
   "cat": {
     "accessibility": "Prieinamumas",
     "audio": "Garsas",
@@ -12,13 +12,13 @@
     "notif": "Pranešimai",
     "visual": "Vaizdo efektai"
   },
-  "cineSkill": "Čempiono skill",
-  "cineSummon": "Iškvietimo (Legendinis / Čempionas)",
-  "cinematics": "Kino pop-up",
-  "cinematicsHint": "Trumpas (2–3 s) kino pop-up iškviečiant Legendinį/Čempioną ar panaudojus Čempiono skill. Praleidžiamas bakstelėjus.",
+  "cineSkill": "Panaudojus čempiono gebėjimą",
+  "cineSummon": "Iškviečiant legendinę kortą ar čempioną",
+  "cinematics": "Kino intarpai",
+  "cinematicsHint": "Trumpas (2–3 s) intarpas svarbiausiems momentams. Bakstelėjus praleidžiamas.",
   "clearContent": "Išvalyti atsisiųstą turinį",
   "computing": "Skaičiuojama…",
-  "contentInfo": "Kortos, garsai ir video išsaugomi telefone — žaidimas veikia greitai ir be interneto. Atsisiųsta:",
+  "contentInfo": "Kortos, garsai ir video išsaugomi šiame įrenginyje – žaidimas veikia greitai ir be interneto. Atsisiųsta:",
   "contentTitle": "📥 Atsisiųsti žaidimo turinį",
   "deleteAccount": {
     "busy": "Trinama…",
@@ -36,7 +36,8 @@
     "keep": "Anoniminė žaidimo statistika (be nuorodos į tave) ir klaidų pranešimai lieka. Ištrynimas atliekamas iš karto – atkurti nebus įmanoma.",
     "title": "Ištrinti paskyrą",
     "typeWord": "Patvirtinimui įrašyk žodį {{word}}:",
-    "word": "IŠTRINTI"
+    "word": "IŠTRINTI",
+    "open": "Ištrinti…"
   },
   "dlAllVideo": "Viskas + video",
   "dlCardsSounds": "Kortos ir garsai",
@@ -46,15 +47,14 @@
   "filesCount_one": "{{count}} failas",
   "filesCount_other": "{{count}} failų",
   "language": "Kalba",
-  "languageHint": "Kalba išsaugoma paskyroje ir taikoma visuose įrenginiuose. Kortų tekstai, vaizdai ir įgarsinimas keičiasi kartu su sąsajos kalba.",
+  "languageHint": "Keičia ir kortų tekstus, paveikslus bei įgarsinimą.",
   "levelProgress": "Lygis {{level}} · {{pct}}% iki kito",
   "music": "Muzika",
   "reducedMotion": "Mažiau judesio",
-  "reducedMotionHint": "Sumažina animacijas ir perėjimus (nepriklauso nuo sistemos nustatymo)",
+  "reducedMotionHint": "Trumpesnės animacijos, be skrydžių ir purtymo.",
   "remainingDl": "liko {{size}}",
   "reminders": "Priminimai",
   "remindersHint": "Kasdienis priminimas apie dienos atlygį ir kovą, kad neprarastum serijos. Notifikacijos rodomos tik telefone.",
-  "resetDefaults": "Atstatyti numatytuosius",
   "sfx": "Garso efektai",
   "soundOff": "Garsas išjungtas",
   "soundOn": "Garsas įjungtas",
@@ -62,8 +62,8 @@
   "summonFx": "Iškvietimo efektai",
   "sceneFx": "Kovos scenos",
   "sceneFxHint": "ŽMK korta atskrenda iš kaladės prie taikinio; Kovos šūksnis, Paskutinis noras ir Trigeris rodomi kaip scenos prieš žalą.",
-  "summonFxHint": "Išjungus, kovose nerodomi padarų iškvietimo vizualiniai efektai (geriau silpnesniems įrenginiams).",
-  "title": "NUSTATYMAI",
+  "summonFxHint": "Efektas, kai padaras pasirodo lauke.",
+  "title": "Nustatymai",
   "turnOff": "IŠJUNGTI",
   "turnOn": "ĮJUNGTI",
   "uiScale": "Teksto ir UI dydis",
@@ -73,10 +73,11 @@
   "voice": {
     "auto": "Kaip sąsajos",
     "en": "English",
-    "fallback": "Nėra balso pasirinkta kalba → groti lietuvišką",
+    "fallback": "Trūkstamus balsus groti lietuviškai",
     "hint": "Kortų ir avatarų įgarsinimas. Jei kalbos balso nėra ir perjungiklis išjungtas – balsas tiesiog negrojamas (garso efektai lieka).",
     "lt": "Lietuvių",
-    "title": "Balsų kalba"
+    "title": "Balsų kalba",
+    "fallbackHint": "Kai pasirinkta kalba įrašo nėra. Išjungus tokia frazė praleidžiama."
   },
   "pad": {
     "title": "Valdiklio mygtukų ženklai",
@@ -88,5 +89,60 @@
     "cat": "Valdiklis"
   },
   "cardFinishFx": "Kortų efektai kovoje",
-  "cardFinishFxHint": "Sidabrinių, auksinių, holo ir kitų kortų blizgesys rankoje ir kovos lauke. Išjunk, jei kova stringa."
+  "cardFinishFxHint": "Sidabrinių, auksinių ir holo kortų blizgesys rankoje ir lauke.",
+  "voices": "Balsai",
+  "resetTab": "Atstatyti numatytuosius",
+  "tab": {
+    "gfx": "Grafika",
+    "audio": "Garsas",
+    "battle": "Kova",
+    "ui": "Sąsaja",
+    "content": "Turinys",
+    "account": "Paskyra"
+  },
+  "group": {
+    "volume": "Garsumas",
+    "voices": "Įgarsinimas",
+    "animations": "Kovos animacijos",
+    "cinematics": "Kino intarpai",
+    "readability": "Skaitomumas",
+    "controls": "Valdymas ir pranešimai",
+    "offline": "Žaidimo failai įrenginyje",
+    "signedIn": "Prisijungta kaip",
+    "help": "Pagalba",
+    "danger": "Paskyros trynimas"
+  },
+  "gfx": {
+    "preset": "Grafikos kokybė",
+    "detail": "Atskiri nustatymai",
+    "level": {
+      "auto": "Auto",
+      "low": "Žema",
+      "medium": "Vidutinė",
+      "high": "Aukšta"
+    },
+    "presetHint": {
+      "auto": "Parenkama pagal įrenginį",
+      "low": "Silpnesniam įrenginiui",
+      "medium": "Efektai be suliejimo",
+      "high": "Viskas pilnai"
+    },
+    "deviceOnly": "Grafika galioja tik šiame įrenginyje, kituose lieka savo.",
+    "custom": "Naudojamas tavo paties derinys. Grafika galioja tik šiame įrenginyje.",
+    "fx": "Efektų detalumas",
+    "fxHint": "Dalelių kiekis ir papildomi kovos efektų sluoksniai.",
+    "res": "Efektų raiška",
+    "resHint": "Žemesnė labiausiai padeda telefonams su didelės raiškos ekranu.",
+    "blur": "Fono suliejimas",
+    "blurHint": "Suliejamas vaizdas už atidarytų langų. Išjungus langai atsidaro sklandžiau.",
+    "fps": "Rodyti FPS",
+    "fpsHint": "Kadrų skaičius per sekundę ekrano kampe.",
+    "fullscreen": "Pilnas ekranas ar langas: F11 arba Alt + Enter.",
+    "levelFx": {
+      "auto": "Auto",
+      "low": "Žemas",
+      "medium": "Vidutinis",
+      "high": "Aukštas"
+    }
+  }
 }

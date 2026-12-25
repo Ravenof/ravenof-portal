@@ -7,6 +7,7 @@
 // Garsai kol kas sintetiniai (WebAudio) – failų dar nėra.
 
 import { getSfxVolume } from '@/lib/settings'
+import { forcedFx, fxDpr } from '@/lib/digital/graphics'
 import { isUiSoundEnabled } from '@/lib/ui-sound'
 
 export type ComicLevel = 'full' | 'medium' | 'short' | 'static'
@@ -130,7 +131,7 @@ const lin = (p: number) => p
 const eob = (p: number) => { const c = 2.2; return 1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2) }
 
 function isLow(): boolean {
-  try { const q = localStorage.getItem('rvn-vfx-quality'); if (q === 'low') return true; if (q === 'high') return false } catch { /* */ }
+  const q = forcedFx(); if (q) return q === 'low'
   const n = navigator as Navigator & { deviceMemory?: number }
   return (n.hardwareConcurrency ?? 8) <= 4 || (n.deviceMemory ?? 8) <= 4
 }
@@ -193,7 +194,7 @@ export function playComic(root: HTMLElement, spec: ComicSpec, onDone: () => void
   const low = isLow()
   const VW = root.clientWidth || window.innerWidth, VH = root.clientHeight || window.innerHeight
   const SW = Math.min(VW, VH * 16 / 9), SH = SW * 9 / 16, OX = (VW - SW) / 2, OY = (VH - SH) / 2
-  const DPR = low ? 1 : Math.min(2, window.devicePixelRatio || 1)
+  const DPR = fxDpr(low ? 1 : 2)
   const rgb = spec.rgb
   const kind: ComicKind = spec.kind ?? 'summon'
   const lvl = spec.level

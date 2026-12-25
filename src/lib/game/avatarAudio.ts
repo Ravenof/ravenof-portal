@@ -5,7 +5,7 @@
 // Weighted random klipas, rate-limit per įvykį, gerbia SFX volume, vienas balso
 // kanalas (be perkrovos), once-per-battle „defeat/fightStart/lowHp" ir t. t.
 
-import { getSfxVolume } from '@/lib/settings'
+import { getVoiceVolume } from '@/lib/settings'
 import { duckMusic } from './musicManager'
 import type { AvatarAudioMap, AvatarAudioEvent } from '@/lib/cosmetics'
 
@@ -36,7 +36,7 @@ const ONCE: AvatarAudioEvent[] = ['fightStart', 'defeat', 'victory', 'lowHp']
 
 function uiSoundOn(): boolean {
   if (typeof window === 'undefined') return false
-  return getSfxVolume() > 0
+  return getVoiceVolume() > 0
 }
 
 function warmLoad(url: string): void {
@@ -101,7 +101,7 @@ export function playAvatarAudio(avatarId: string | null | undefined, event: Avat
     const pool = clips.length > 1 && prev ? clips.filter((c) => c.url !== prev) : clips
     const url = pickWeighted(pool); lastUrl.set(key, url)
     const a = new Audio(url)
-    a.volume = Math.max(0, Math.min(1, (opts?.volume ?? 0.85) * getSfxVolume()))
+    a.volume = Math.max(0, Math.min(1, (opts?.volume ?? 0.85) * getVoiceVolume()))
     channel = a
     duckFor(a)
     void a.play().catch(() => { /* autoplay gali blokuoti */ })
@@ -129,7 +129,7 @@ export function playAvatarClip(avatarId: string | null | undefined, event: Avata
     seqToken++
     if (channel) { try { channel.pause() } catch { /* */ } }
     const a = new Audio(c.url)
-    a.volume = Math.max(0, Math.min(1, (opts?.volume ?? 0.85) * getSfxVolume()))
+    a.volume = Math.max(0, Math.min(1, (opts?.volume ?? 0.85) * getVoiceVolume()))
     channel = a
     duckFor(a)
     lastPlayed.set(avatarId + ':' + event, Date.now())
@@ -155,7 +155,7 @@ export function playAvatarSequence(urls: string[], opts?: { volume?: number; gap
     try {
       if (channel) { try { channel.pause() } catch { /* */ } }
       const a = new Audio(urls[i])
-      a.volume = Math.max(0, Math.min(1, (opts?.volume ?? 0.85) * getSfxVolume()))
+      a.volume = Math.max(0, Math.min(1, (opts?.volume ?? 0.85) * getVoiceVolume()))
       channel = a
       duckFor(a)
       const next = () => window.setTimeout(() => step(i + 1), opts?.gapMs ?? 280)

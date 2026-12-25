@@ -6,6 +6,7 @@
 // spinduliai/dalelės pagal retumą. Pabaigoje – ta pati karuselė ore.
 // Dalelės – vienas canvas (be DOM node'ų kiekvienai kibirkščiai).
 import { RavenofBannerButton } from '@/components/digital/ui/RavenofKit'
+import { fxDpr, forcedFx } from '@/lib/digital/graphics'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { animate, motion, useMotionValue, useTransform, type MotionValue } from 'framer-motion'
@@ -82,6 +83,8 @@ function fxBudget(): number {
   if (typeof window === 'undefined') return 0
   try { if (isReducedMotionEnabled()) return 0 } catch { /* */ }
   try { if (!isSummonFxEnabled()) return 0.3 } catch { /* */ }
+  const f = forcedFx()
+  if (f) return f === 'low' ? 0.3 : f === 'medium' ? 0.65 : 1
   const nav = navigator as Navigator & { deviceMemory?: number }
   const cores = nav.hardwareConcurrency ?? 4
   const mem = nav.deviceMemory ?? 4
@@ -127,7 +130,7 @@ function useParticles() {
     let vw = window.innerWidth, vh = window.innerHeight
     const resize = () => {
       vw = window.innerWidth; vh = window.innerHeight
-      const dpr = Math.min(1.5, window.devicePixelRatio || 1)
+      const dpr = fxDpr(1.5)
       cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr)
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     }

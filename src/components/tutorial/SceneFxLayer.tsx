@@ -17,6 +17,7 @@
 // dalelių biudžetas pagal įrenginį, reduced-motion → trumpas blyksnis.
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react'
+import { fxDpr, fxBudgetOr } from '@/lib/digital/graphics'
 import { KEYWORD_FX, KEYWORD_FX_COMPACT_SCALE, KEYWORD_FX_REDUCED_MS, ZMK_DRAW } from '@/lib/game/timing'
 import { playBattleSound } from '@/lib/game/soundManager'
 
@@ -429,7 +430,7 @@ export const SceneFxLayer = forwardRef<SceneFxHandle>(function SceneFxLayer(_pro
   }), [playKeyword, playZmk, cancel])
 
   useEffect(() => {
-    budget.current = fxBudget()
+    budget.current = fxBudgetOr(fxBudget)
     const cv = cvRef.current
     if (!cv) return
     const ctx = cv.getContext('2d')
@@ -438,7 +439,7 @@ export const SceneFxLayer = forwardRef<SceneFxHandle>(function SceneFxLayer(_pro
     const resize = () => {
       const vw = window.innerWidth, vh = window.innerHeight
       sizeRef.current = { w: vw, h: vh }
-      const dpr = Math.min(1.5, window.devicePixelRatio || 1)
+      const dpr = fxDpr(1.5)
       cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr)
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     }

@@ -11,6 +11,7 @@
 //    idle būsenos renderinamos deklaratyviai iš unit.statuses/flag'ų.
 //  • Garsai per esamą soundManager (gerbia SFX garsumą), su cooldown'u.
 // ══════════════════════════════════════════════════════════════════════════════
+import { isReducedMotionEnabled } from '@/lib/settings'
 import { playBattleSound } from '@/lib/game/soundManager'
 import { t } from '@/lib/i18n/core'
 import type { BattleSoundType } from '@/lib/game/types'
@@ -125,10 +126,8 @@ export function getVfxQuality(): VfxQuality {
 }
 export function setVfxQuality(q: VfxQuality) { try { localStorage.setItem('rvn-vfx-quality', q) } catch { /* */ } }
 
-export function prefersReducedMotion(): boolean {
-  if (typeof window === 'undefined') return false
-  try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches } catch { return false }
-}
+/** Nustatymas „Mažiau judesio“ arba sistemos nuostata (iki 937 – tik sistemos). */
+export function prefersReducedMotion(): boolean { return isReducedMotionEnabled() }
 
 // ── Įvykių magistralė (bus) ───────────────────────────────────────────────────
 type Listener = (e: StatusAnimationEvent) => void

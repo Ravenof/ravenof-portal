@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Volume2 } from 'lucide-react'
 import { useT, useLocale } from '@/lib/i18n/react'
-import { getSfxVolume } from '@/lib/settings'
+import { getVoiceVolume } from '@/lib/settings'
 import { packVoiceMap, approvedVoiceMap, avatarSlug, avatarFxFor } from '@/lib/game/avatarPacks'
 import { fetchVoState, applyVoOverrides } from '@/lib/game/avatarVoOverrides'
 import type { AvatarAudioEvent, AvatarEmotions } from '@/lib/cosmetics'
@@ -124,7 +124,7 @@ export function useAvatarVoicePreview(id: string | null, onState: (s: AvatarPrev
     calmAt(spoken)
     audio.current?.pause()
     const a = new Audio(clip.url)
-    a.volume = Math.max(0.2, Math.min(1, getSfxVolume()))
+    a.volume = Math.max(0.2, Math.min(1, getVoiceVolume()))
     audio.current = a
     a.onloadedmetadata = () => { if (audio.current === a && Number.isFinite(a.duration)) calmAt(Date.now() - started + Math.min(a.duration * 1000 + 200, spoken)) }
     a.onended = () => { if (audio.current === a) calm() }

@@ -19,6 +19,7 @@
 // neužstrigtų (žr. HANDOFF-BATTLECRY-REACTION.md, Part 3/4).
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react'
+import { fxDpr } from '@/lib/digital/graphics'
 import { playBattleSound } from '@/lib/game/soundManager'
 import { fxStage, fxV4, playReaction } from '@/lib/game/fxStage'
 import { duckMusic } from '@/lib/game/musicManager'
@@ -204,7 +205,7 @@ export const ReactionChainLayer = forwardRef<ReactionChainHandle>(function React
     const c = cvs.current
     if (!c) return
     const resize = () => {
-      const D = Math.min(window.devicePixelRatio || 1, 2); dprRef.current = D
+      const D = fxDpr(2); dprRef.current = D
       c.width = Math.floor(window.innerWidth * D); c.height = Math.floor(window.innerHeight * D)
     }
     resize(); window.addEventListener('resize', resize)

@@ -12,6 +12,7 @@
 // z-tvarka: art(0) < vfx idle(5) < vfx one-shot(6) < stat juosta(10) < ikonos(30)
 // ══════════════════════════════════════════════════════════════════════════════
 import { memo, useEffect, useRef, useState } from 'react'
+import { fxDpr } from '@/lib/digital/graphics'
 import { fxStage, fxV4, statusOn, isFxStatusId, type FxStatusId } from '@/lib/game/fxStage'
 import {
   STATUS_VFX_REGISTRY, subscribeStatusVfx, getVfxQuality, prefersReducedMotion, isStatusIdleHeld, subscribeIdleHold,
@@ -279,7 +280,7 @@ function IdleCanvas({ statuses }: { statuses: VfxStatusId[] }) {
     if (!ctx) return
     let alive = true
     let raf = 0
-    const D = Math.min(1.5, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1)
+    const D = fxDpr(1.5)
     const hi = getVfxQuality() === 'high'
     const states: Record<string, Record<string, unknown>> = {}
     const resize = () => {

@@ -12,6 +12,8 @@
 // mastelio `k` pagalba atvaizduojama į tikrą kortos vietą ekrane.
 // ═══════════════════════════════════════════════════════════════════════════
 import { drawCurseDemon } from './curseDemonFx'
+import { isReducedMotionEnabled } from '@/lib/settings'
+import { forcedFx, fxDpr } from '@/lib/digital/graphics'
 import { summonLandMs, skillCastMs, type FxProjId, type FxImpactId, type SummonFxId, type SkillFxId, type FxAoeId } from './fxCatalog'
 
 type Pt = { x: number; y: number }
@@ -708,17 +710,18 @@ function evolveCast(key: string, phase: number): number {
 // Vykdymas: canvas, scenos, DOM kortų adapteris, kadras
 // ═══════════════════════════════════════════════════════════════════════════
 function isLow(): boolean {
-  try { const q = localStorage.getItem('rvn-vfx-quality'); if (q === 'low') return true; if (q === 'high') return false } catch { /* */ }
+  const q = forcedFx(); if (q) return q === 'low'
   // 770: telefonai ir planšetės (lietimo ekranas) – visada taupus režimas. Anksčiau gulsčias telefonas (≥820 px, 8 branduoliai)
   // gaudavo pilną kokybę: viso ekrano drobė 2× tankiu = ~4× daugiau pikselių kiekvieną kadrą.
   let coarse = false; try { coarse = window.matchMedia('(pointer: coarse)').matches } catch { /* */ }
   return coarse || window.innerWidth < 820 || (navigator.hardwareConcurrency || 8) <= 4
 }
-function reducedMotion(): boolean { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches } catch { return false } }
+/** Nustatymas „Mažiau judesio“ arba sistemos nuostata (iki 937 – tik sistemos). */
+function reducedMotion(): boolean { return isReducedMotionEnabled() }
 
 function resize() {
   if (!cv) return
-  D = Math.min(window.devicePixelRatio || 1, LOW ? 1 : 2)
+  D = fxDpr(LOW ? 1 : 2)
   cv.width = Math.round((cv.clientWidth || window.innerWidth) * D); cv.height = Math.round((cv.clientHeight || window.innerHeight) * D)
 }
 function syncCanvasSpace() {
@@ -739,7 +742,7 @@ function ensureCanvas(root?: HTMLElement | null): boolean {
   Object.assign(el.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', zIndex: '127', pointerEvents: 'none' })
   const c = el.getContext('2d'); if (!c) return false
   host.appendChild(el); cv = el; ctx = c
-  LOW = isLow(); MAXP = LOW ? 350 : 700
+  LOW = isLow(); MAXP = LOW ? 350 : forcedFx() === 'medium' ? 500 : 700
   resize()
   if (!resizeBound) { resizeBound = true; window.addEventListener('resize', resize) }
   return true

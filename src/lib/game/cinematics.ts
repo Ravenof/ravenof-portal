@@ -85,10 +85,8 @@ export function factionTheme(factionName?: string | null): CinematicFrameTheme {
   return FACTION_THEME[factionName.trim().toLowerCase()] ?? 'default'
 }
 
-export function prefersReducedMotion(): boolean {
-  if (typeof window === 'undefined' || !window.matchMedia) return false
-  try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches } catch { return false }
-}
+/** Nustatymas „Mažiau judesio“ arba sistemos nuostata (iki 937 – tik sistemos). */
+export function prefersReducedMotion(): boolean { return isReducedMotionEnabled() }
 
 function clampDuration(ms: number | undefined, min: number, def: number): number {
   const n = typeof ms === 'number' && Number.isFinite(ms) ? ms : def

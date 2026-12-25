@@ -9,6 +9,7 @@
 // sigilo brėžiai). Vienas rAF, dalelės ~30–60 (LOW įrenginiuose ~pusė, DPR 1).
 
 import { useEffect, useRef } from 'react'
+import { forcedFx, fxDpr } from '@/lib/digital/graphics'
 import type { SummonEffectType } from '@/lib/game/types'
 
 const TAU = Math.PI * 2
@@ -41,10 +42,11 @@ export function SummonBurst({ type, x, y, effectKey, onDone }: {
   useEffect(() => {
     const cv = cvs.current; if (!cv) return
     const ctx = cv.getContext('2d'); if (!ctx) return
-    const LOW = window.innerWidth < 820
+    const f = forcedFx()
+    const LOW = f ? f === 'low' : window.innerWidth < 820
       || (typeof navigator !== 'undefined' && (navigator.hardwareConcurrency || 8) <= 4)
       || (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches)
-    const D = Math.min(window.devicePixelRatio || 1, LOW ? 1 : 2)
+    const D = fxDpr(LOW ? 1 : 2)
     cv.width = window.innerWidth * D; cv.height = window.innerHeight * D
     const dur = DUR[type] || 2300
     const tEnd = window.setTimeout(() => doneRef.current(), dur)

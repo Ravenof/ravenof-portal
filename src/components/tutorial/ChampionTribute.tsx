@@ -12,6 +12,7 @@
 // HTML prototipas: ravenof-cempiono-aukojimas-preview.html (projekto aplankas).
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { fxDpr } from '@/lib/digital/graphics'
 import { createPortal } from 'react-dom'
 import type { TutCard } from '@/lib/tutorial/engine'
 import { playBattleSound } from '@/lib/game/soundManager'
@@ -175,7 +176,7 @@ export function ChampionTribute(props: ChampionTributeProps) {
       // Altorius – visa vieta virš savų padarų eilės.
       aw = Math.min(W * 0.24, (top * 0.8) / RATIO); ax = W / 2; ay = top * 0.49
       sw = aw * 0.74; sd = aw * 1.14
-      const dpr = Math.min(1.5, window.devicePixelRatio || 1)
+      const dpr = fxDpr(1.5)
       for (const [c, g] of [[under, u], [over, o]] as const) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0) }
       const rg = ringRef.current
       if (rg) { rg.style.left = `${ax}px`; rg.style.top = `${ay}px`; rg.style.width = rg.style.height = `${aw * 1.82}px` }

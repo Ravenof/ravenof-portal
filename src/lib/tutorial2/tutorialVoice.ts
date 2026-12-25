@@ -15,7 +15,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 
 import { isUiSoundEnabled } from '@/lib/ui-sound'
-import { getSfxVolume } from '@/lib/settings'
+import { getVoiceVolume } from '@/lib/settings'
 import { cachedFetch } from '@/lib/game/mediaCache'
 import { duckMusic, restoreMusic } from '@/lib/game/musicManager'
 import { v4VoiceUrl } from '@/data/tutorialLessons/v4/voManifest'
@@ -190,7 +190,7 @@ export async function playTutorialVoice(voiceId: string | undefined, opts?: { vo
       const src = ctx.createBufferSource()
       src.buffer = buf
       const gain = ctx.createGain()
-      gain.gain.value = Math.max(0, Math.min(1, (opts?.volume ?? 0.95) * getSfxVolume()))
+      gain.gain.value = Math.max(0, Math.min(1, (opts?.volume ?? 0.95) * getVoiceVolume()))
       src.connect(gain); gain.connect(ctx.destination)
       const entry = { src, gain, done: finish }
       src.onended = () => { if (current?.src === src) current = null; restoreMusic(); finish() }

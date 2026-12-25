@@ -1,4 +1,4 @@
-import { getSfxVolume } from '@/lib/settings'
+import { getVoiceVolume } from '@/lib/settings'
 // ── Per-kortos „iškvietimo balsų" variklis ────────────────────────────────────
 // Kiekviena korta gali turėti kelis garso failus (cards.gameplay.voiceLines).
 // Iškviečiant kortą sugroja VIENĄ atsitiktinį. Suprojektuota taip, kad NEvalgytų
@@ -142,7 +142,7 @@ export async function playCardVoice(
     const src = ctx.createBufferSource()
     src.buffer = buf
     const gain = ctx.createGain()
-    gain.gain.value = Math.max(0, Math.min(1, (opts?.volume ?? 0.7) * getSfxVolume()))
+    gain.gain.value = Math.max(0, Math.min(1, (opts?.volume ?? 0.7) * getVoiceVolume()))
     src.connect(gain)
     gain.connect(ctx.destination)
     src.onended = () => { if (currentSource === src) currentSource = null }

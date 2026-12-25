@@ -15,6 +15,7 @@
 //   fx.current?.shakeBoard('soft'); fx.current?.shakeUnit(uid, 'normal')
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { fxDpr } from '@/lib/digital/graphics'
 import type { FxKind, FxIntensity } from '@/lib/game/effectAnimations'
 import { drawCurseDemon } from '@/lib/game/curseDemonFx'
 
@@ -461,7 +462,7 @@ export const BattleFxLayer = forwardRef<BattleFxHandle>(function BattleFxLayer(_
   useEffect(() => {
     const c = cvs.current; if (!c) return
     const resize = () => {
-      const D = Math.min(window.devicePixelRatio || 1, 2); dprRef.current = D
+      const D = fxDpr(2); dprRef.current = D
       c.width = Math.floor(window.innerWidth * D); c.height = Math.floor(window.innerHeight * D)
     }
     resize(); window.addEventListener('resize', resize)

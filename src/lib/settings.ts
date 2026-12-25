@@ -6,6 +6,7 @@
 
 const K_MUSIC = 'rvn-music-volume'
 const K_SFX = 'rvn-sfx-volume'
+const K_VOICE = 'rvn-voice-volume'
 const K_VOICE_LOCALE = 'rvn-voice-locale'      // 'auto' | 'lt' | 'en'
 const K_VOICE_FALLBACK = 'rvn-voice-fallback'  // ar groti LT balsą, kai kalbos balso nėra
 const K_SUMMON = 'rvn-summon-fx'
@@ -29,6 +30,7 @@ export type VoiceLocaleSetting = 'auto' | 'lt' | 'en'
 export type DigitalSettings = {
   musicVolume: number      // 0..1
   sfxVolume: number        // 0..1
+  voiceVolume?: number     // 0..1; nėra – kaip garso efektai (elgsena iki 937)
   voiceLocale: VoiceLocaleSetting          // balsų kalba ('auto' = UI kalba)
   voiceFallbackLt: boolean                 // nėra kalbos balso → groti LT (kitaip tyla)
   summonFxEnabled: boolean
@@ -42,6 +44,7 @@ export type DigitalSettings = {
 
 let _music: number | null = null
 let _sfx: number | null = null
+let _voice: number | null = null
 let _voiceLocale: VoiceLocaleSetting | null = null
 let _voiceFallback: boolean | null = null
 let _summon: boolean | null = null
@@ -62,6 +65,7 @@ function readNum(key: string, def: number): number {
   if (typeof window === 'undefined') return def
   try { const r = window.localStorage.getItem(key); return r === null ? def : clamp01(parseFloat(r)) } catch { return def }
 }
+function hasKey(key: string): boolean { try { return typeof window !== 'undefined' && window.localStorage.getItem(key) !== null } catch { return false } }
 function readBool(key: string, def: boolean): boolean {
   if (typeof window === 'undefined') return def
   try { const r = window.localStorage.getItem(key); return r === null ? def : r === '1' } catch { return def }
@@ -74,6 +78,16 @@ export function getMusicVolume(): number {
 export function getSfxVolume(): number {
   if (_sfx === null) _sfx = readNum(K_SFX, DEFAULT_SFX_VOLUME)
   return _sfx
+}
+/** Balsų (kortų, avatarų, mokymų pasakotojo) garsumas. Kol žaidėjas nepakeitė – lygus garso efektams. */
+export function getVoiceVolume(): number {
+  if (_voice === null) { const v = readNum(K_VOICE, -1); if (hasKey(K_VOICE)) _voice = v; else return getSfxVolume() }
+  return _voice
+}
+export function setVoiceVolume(v: number): void {
+  _voice = clamp01(v)
+  try { window.localStorage.setItem(K_VOICE, String(_voice)) } catch { /* */ }
+  notify()
 }
 /** Balsų kalba: 'auto' (UI kalba) | 'lt' | 'en'. */
 export function getVoiceLocale(): VoiceLocaleSetting {
@@ -183,11 +197,11 @@ export function applyAccessibility(): void {
 
 export function getSettings(): DigitalSettings {
   return {
-    musicVolume: getMusicVolume(), sfxVolume: getSfxVolume(), summonFxEnabled: isSummonFxEnabled(),
+    musicVolume: getMusicVolume(), sfxVolume: getSfxVolume(), ...(_voice !== null || hasKey(K_VOICE) ? { voiceVolume: getVoiceVolume() } : {}), summonFxEnabled: isSummonFxEnabled(),
     voiceLocale: getVoiceLocale(), voiceFallbackLt: isVoiceFallbackLtEnabled(),
     premiumCinematicsEnabled: isPremiumCinematicsEnabled(),
-    summonCinematicsEnabled: _cineSummon ?? DEFAULT_SUMMON_CINEMATICS,
-    championSkillCinematicsEnabled: _cineSkill ?? DEFAULT_SKILL_CINEMATICS,
+    summonCinematicsEnabled: _cineSummon ?? readBool(K_CINE_SUMMON, DEFAULT_SUMMON_CINEMATICS),
+    championSkillCinematicsEnabled: _cineSkill ?? readBool(K_CINE_SKILL, DEFAULT_SKILL_CINEMATICS),
     reducedMotion: _reducedMotion ?? readBool(K_REDUCED_MOTION, false),
     uiScale: getUiScale(),
     sceneFxEnabled: isSceneFxEnabled(),
@@ -235,6 +249,7 @@ export function hydrateSettings(s: Partial<DigitalSettings> | null | undefined):
   if (!s) return
   if (typeof s.musicVolume === 'number') { _music = clamp01(s.musicVolume); try { window.localStorage.setItem(K_MUSIC, String(_music)) } catch { /* */ } }
   if (typeof s.sfxVolume === 'number') { _sfx = clamp01(s.sfxVolume); try { window.localStorage.setItem(K_SFX, String(_sfx)) } catch { /* */ } }
+  if (typeof s.voiceVolume === 'number') { _voice = clamp01(s.voiceVolume); try { window.localStorage.setItem(K_VOICE, String(_voice)) } catch { /* */ } }
   if (typeof s.summonFxEnabled === 'boolean') { _summon = s.summonFxEnabled; try { window.localStorage.setItem(K_SUMMON, _summon ? '1' : '0') } catch { /* */ } }
   if (typeof s.premiumCinematicsEnabled === 'boolean') { _cine = s.premiumCinematicsEnabled; try { window.localStorage.setItem(K_CINE, _cine ? '1' : '0') } catch { /* */ } }
   if (typeof s.summonCinematicsEnabled === 'boolean') { _cineSummon = s.summonCinematicsEnabled; try { window.localStorage.setItem(K_CINE_SUMMON, _cineSummon ? '1' : '0') } catch { /* */ } }
