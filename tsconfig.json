@@ -35,6 +35,8 @@
     ".next/types/**/*.ts"
   ],
   "exclude": [
+    "_*",
+    "scripts/_*",
     "node_modules",
     "supabase/functions",
     "e2e",
