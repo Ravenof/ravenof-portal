@@ -138,8 +138,10 @@ async function planCard(card, c, side) {
   const texts = card.findAllWithCriteria({ types: ['TEXT'] }).filter((t) => visibleIn(t, card))
   const setText = (t, s, center) => plan.push(async () => {
     for (const f of t.getRangeAllFontNames(0, t.characters.length)) await figma.loadFontAsync(f)
-    const w = t.width; t.characters = s
-    if (center && Math.abs(t.width - w) > 0.01 && t.parent === card) t.x += (w - t.width) / 2
+    // Centras matuojamas pagal patį ženklą (ne teksto plotį) – kitaip 10 → 8 nuslysdavo į dešinę (943)
+    const mid = () => { const r = t.absoluteRenderBounds; return r ? r.x + r.width / 2 : null }
+    const m0 = center ? mid() : null; t.characters = s
+    const m1 = center ? mid() : null; if (m0 !== null && m1 !== null && t.parent === card) t.x += m0 - m1
   })
   // ataka (kairėje) ir gyvybės (dešinėje)
   for (const [key, left] of [['atk', true], ['hp', false]]) {

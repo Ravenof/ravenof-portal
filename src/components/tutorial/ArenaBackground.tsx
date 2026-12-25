@@ -10,6 +10,7 @@
 import { useEffect, useState } from 'react'
 import { isBgFxEnabled } from '@/lib/settings'
 import { HIDDEN_FACTION_SLUGS } from '@/lib/game/hiddenFactions'
+import { ArenaLive } from './ArenaLive'
 
 export type ArenaKey = 'crypt' | 'arcane' | 'cathedral' | 'citadel' | 'inferno' | 'scrapyard' | 'harbor' | 'dojo' | 'dock'
 export const ARENA_KEYS: ArenaKey[] = ['crypt', 'arcane', 'cathedral', 'citadel', 'inferno', 'scrapyard', 'harbor', 'dojo', 'dock']
@@ -141,6 +142,8 @@ export function ArenaBackground({ arena, overrideUrl = null, boardUrl = null }: 
       {/* FILE-FIRST tikras art (jei yra) */}
       <img src={arenaSrc(arena)} alt="" onLoad={() => setImgOk(true)} onError={() => setImgOk(false)}
         style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: imgOk ? 1 : 0, transition: 'opacity 0.4s' }} />
+      {/* 944: gyva arena – tik ta, kuri matoma (lentos išvaizda ar lauko korta ją uždengia) */}
+      {imgOk && !boardOk && !ovOk && <ArenaLive src={arenaSrc(arena)} />}
       {imgOk && <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse 78% 72% at 50% 52%, transparent 45%, rgba(2,1,6,0.6) 100%)' }} />}
 
       {/* LENTOS SKIN (kosmetika): uždengia areną, bet po LAUKO kortos fonu */}
@@ -159,6 +162,7 @@ export function ArenaBackground({ arena, overrideUrl = null, boardUrl = null }: 
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={overrideUrl} alt="" onLoad={() => setOvOk(true)} onError={() => setOvOk(false)}
             style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: ovOk ? 1 : 0, transition: 'opacity 1.6s ease' }} />
+          {ovOk && <ArenaLive src={overrideUrl} />}
           {ovOk && <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse 78% 72% at 50% 52%, transparent 45%, rgba(2,1,6,0.62) 100%)', transition: 'opacity 1.6s ease' }} />}
         </>
       )}

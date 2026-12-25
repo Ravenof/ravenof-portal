@@ -133,6 +133,8 @@
     "fxHint": "Dalelių kiekis ir papildomi kovos efektų sluoksniai.",
     "res": "Efektų raiška",
     "resHint": "Žemesnė labiausiai padeda telefonams su didelės raiškos ekranu.",
+    "arena": "Gyvos arenos",
+    "arenaHint": "Kovos fone dega ugnys, mirga šviesa, teka lava ir juda rūkas. Išjungus arena stovi vietoje.",
     "blur": "Fono suliejimas",
     "blurHint": "Suliejamas vaizdas už atidarytų langų. Išjungus langai atsidaro sklandžiau.",
     "fps": "Rodyti FPS",

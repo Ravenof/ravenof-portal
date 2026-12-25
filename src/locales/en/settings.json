@@ -132,6 +132,8 @@
     "fxHint": "Particle count and extra battle effect layers.",
     "res": "Effect resolution",
     "resHint": "Lower helps phones with high-resolution screens the most.",
+    "arena": "Living arenas",
+    "arenaHint": "Fires burn, light flickers, lava flows and mist drifts behind the battle. Turn off for a still arena.",
     "blur": "Background blur",
     "blurHint": "Blurs the view behind open windows. Windows open more smoothly with it off.",
     "fps": "Show FPS",

@@ -246,6 +246,7 @@ export function SettingsModal({ onClose, profile }: { onClose: () => void; profi
         <Choice label={t('settings.gfx.fx')} hint={t('settings.gfx.fxHint')} options={levels.map((o) => ({ ...o, label: t(`settings.gfx.levelFx.${o.key}`) }))} value={gfx.fx} onPick={(v) => local(() => setGfx({ fx: v }))} D={D} />
         <Choice label={t('settings.gfx.res')} hint={t('settings.gfx.resHint')} options={levels} value={gfx.res} onPick={(v) => local(() => setGfx({ res: v }))} D={D} />
         <Toggle label={t('settings.cardFinishFx')} hint={t('settings.cardFinishFxHint')} on={gfx.finish} onChange={(v) => local(() => setGfx({ finish: v }))} D={D} />
+        <Toggle label={t('settings.gfx.arena')} hint={t('settings.gfx.arenaHint')} on={gfx.arena} onChange={(v) => local(() => setGfx({ arena: v }))} D={D} />
         <Toggle label={t('settings.bgFx')} hint={t('settings.bgFxHint')} on={gfx.bg} onChange={(v) => local(() => setGfx({ bg: v }))} D={D} />
         <Toggle label={t('settings.gfx.blur')} hint={t('settings.gfx.blurHint')} on={gfx.blur} onChange={(v) => local(() => setGfx({ blur: v }))} D={D} />
         <Toggle label={t('settings.gfx.fps')} hint={t('settings.gfx.fpsHint')} on={isFpsShown()} onChange={(v) => local(() => setFpsShown(v))} D={D} />
