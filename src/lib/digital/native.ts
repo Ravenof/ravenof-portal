@@ -29,6 +29,8 @@ export function currentPlatform(): 'android' | 'ios' | 'desktop' | 'web' {
  * (pvz. PWA/naršyklė, kuri neleidžia uždaryti lango programiškai).
  */
 export async function exitNativeApp(): Promise<boolean> {
+  // Kompiuterio programa (Electron): langą uždaro pats window.close() – iki 936 čia visada buvo „nepavyko"
+  if (typeof window !== 'undefined' && (window as any).ravenofDesktop) { window.close(); return true }
   if (!isNativeApp()) return false
   try {
     const App = (window as any).Capacitor?.Plugins?.App
