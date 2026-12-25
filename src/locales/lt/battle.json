@@ -142,6 +142,8 @@
     "phaseN": "→ {{phase}} fazė",
     "pickReturnUnit": "Pasirink BET KURĮ padarą – jis grįš savo savininkui į ranką.",
     "pickSkill": "Pasirink gebėjimą (tik 1 per ėjimą)",
+    "pickOwnUnit": "Pasirink savo padarą",
+    "pickEnemyUnit": "Pasirink priešo padarą",
     "pickTarget": "Pasirink taikinį",
     "pileInspect": "Peržiūrėti ({{count}}) – vesk pele / palaikyk pirštą",
     "playAgain": "⚔ Žaisti dar kartą",
@@ -192,6 +194,7 @@
     "toastNeedPhase": "Reikia {{phase}} fazės Čempiono lauke (arba turėk žemesnę fazę kaladėje, kad pakeistum).",
     "toastNotEnoughGold": "Trūksta aukso: kaina {{cost}}, turi {{gold}}.",
     "toastPickEffectTarget": "Pasirink taikinį efektui (pažymėti padarai).",
+    "toastSplitHits": "Paskirstyk {{need}} šūvių – į tą patį taikinį gali šauti kelis kartus.",
     "toastPickNTargets": "Pasirink {{need}} taikinį(-ius).",
     "toastPickTargetFirst": "Pirma pasirink taikinį.",
     "oppChoosing": "Priešininkas renkasi…",
@@ -385,7 +388,15 @@
       }
     },
     "classicBadge": "KLASIKA · BE ŽMK",
-    "classicHint": "Klasikos formatas: žala lygi kortų vertėms, ŽMK netraukiamas"
+    "classicHint": "Klasikos formatas: žala lygi kortų vertėms, ŽMK netraukiamas",
+    "toDeckTitle": "Įmaišyti į kaladę",
+    "toDeckMark": "Pažymėk {{choose}} kortas, kurias įmaišyti atgal į kaladę ({{picked}}/{{choose}})",
+    "toDeckBtn": "Įmaišyti į kaladę",
+    "toastEffectTarget": "„{{card}}“: pasirink taikinį ({{need}})",
+    "effectTargets": "„{{card}}“: {{picked}}/{{need}}",
+    "arrangeTitleOwn": "Tavo kaladės viršus",
+    "arrangeHintOwn": "Nustatyk, kokia eile trauksi šias {{count}} kortas. 1 – bus traukiama pirma.",
+    "handRevealText": "Šias kortas priešininkas dabar turi rankoje."
   },
   "guided": {
     "discard-gold-tip": {
@@ -602,7 +613,8 @@
       "createRoom": "Klaida kuriant kambarį.",
       "joinFailed": "Nepavyko prisijungti.",
       "ownRoom": "Negali jungtis į savo kambarį.",
-      "roomTaken": "Kambarys nerastas arba užimtas."
+      "roomTaken": "Kambarys nerastas arba užimtas.",
+      "noShow": "Varžovas neprisijungė. Bandyk dar kartą."
     },
     "friendFallback": "Draugas",
     "friendly": "Draugiška",

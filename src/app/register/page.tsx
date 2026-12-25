@@ -88,7 +88,7 @@ export default function RegisterPage() {
     setTimeout(() => {
       // ?next= gerbiamas (pvz. /digital srautas); default lieka portalo kortų bazė
       const next = new URLSearchParams(window.location.search).get('next')
-      router.push(next && next.startsWith('/') ? next : '/cards')
+      router.push(next && /^\/(?![\/\\])/.test(next) ? next : '/cards')
       router.refresh()
     }, 1500)
   }

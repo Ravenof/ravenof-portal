@@ -1710,9 +1710,10 @@ export function GameplayConfigEditor({ initial, isField, isChampion = false, isC
                       <label className="flex items-center gap-1" title="Kas renka, kurios kortos metamos">
                         Renka:
                         <select value={m.discardChooser ?? 'random'}
-                          onChange={(e) => setMapping(i, { discardChooser: e.target.value === 'random' ? undefined : e.target.value as 'caster' | 'opponent' })}
+                          onChange={(e) => setMapping(i, { discardChooser: e.target.value === 'random' ? undefined : e.target.value as 'caster' | 'opponent' | 'blind' })}
                           style={{ ...inputStyle, width: 150 }}>
                           <option value="random">Automatiškai (pigiausia)</option>
+                          <option value="blind">Atsitiktinė (aklai)</option>
                           <option value="caster">Kortų savininkas</option>
                           <option value="opponent">Priešininkas (brangiausia)</option>
                         </select>

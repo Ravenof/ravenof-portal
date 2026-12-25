@@ -91,6 +91,9 @@ export type EffectType =
   | 'turnCostDiscount'
   | 'refreshAttacks'
   | 'attackDamageMod'
+  // 939: kortų tekstų patikra
+  | 'drawAndSummon' | 'revealHand' | 'handToDeck' | 'destroyCurse' | 'goldEmptyPenalty'
+  | 'extraAttacks' | 'capDamage' | 'coinStrikePlayer'
 
 export const EFFECT_TYPES: { value: EffectType; label: string; needsValue: boolean; group: string }[] = [
   // ── Kova ──
@@ -98,6 +101,9 @@ export const EFFECT_TYPES: { value: EffectType; label: string; needsValue: boole
   { value: 'destroy',             label: 'Sunaikinti',                 needsValue: false, group: 'Kova' },
   { value: 'reflectToAttacker',   label: 'Atspindėti puolėją: sunaikinti puolantį padarą + jo ATK į jo žaidėją (onAttacked)', needsValue: false, group: 'Kova' },
   { value: 'attackDamageMod',     label: 'Šios atakos žala ×N (onAttack; pvz. monetos pusėse: ×2 arba ×0,5 su puse sau)', needsValue: false, group: 'Kova' },
+  { value: 'extraAttacks',        label: 'Šį ėjimą gali pulti dar X kartų (galima: tik padarus, be atgalinės žalos)', needsValue: true, group: 'Kova' },
+  { value: 'capDamage',           label: 'Padaras vienu smūgiu patiria ne daugiau kaip X žalos, kol ši korta lauke (Seras Goldbergeris)', needsValue: true, group: 'Kova' },
+  { value: 'coinStrikePlayer',    label: 'Kiekvienam taikiniui moneta: žalia – smogia priešo žaidėjui, raudona – savo (Lignag\'as)', needsValue: false, group: 'Kova' },
   // ── Gydymas ──
   { value: 'heal',                label: 'Gydymas',                    needsValue: true,  group: 'Gydymas' },
   { value: 'revive',              label: 'Prikelti',                   needsValue: false, group: 'Gydymas' },
@@ -125,6 +131,9 @@ export const EFFECT_TYPES: { value: EffectType; label: string; needsValue: boole
   { value: 'peekDiscard',         label: 'Peržiūrėk N → pasirink K išmesti', needsValue: true, group: 'Kortų traukimas ir ranka' },
   { value: 'returnToHand',        label: 'Grąžinti į ranką',           needsValue: false, group: 'Kortų traukimas ir ranka' },
   { value: 'tutorToHand',         label: 'Į ranką: burtas/korta pagal tipą (deck/kapinynas)', needsValue: false, group: 'Kortų traukimas ir ranka' },
+  { value: 'drawAndSummon',       label: 'Traukti X: ištrauktus padarus iškviesti (arba išmesti), kitos kortos – į ranką / kaladę / kapinyną', needsValue: true, group: 'Kortų traukimas ir ranka' },
+  { value: 'handToDeck',          label: 'Pasirinktas X rankos kortų įmaišyti į kaladę (tada traukti Y)', needsValue: true, group: 'Kortų traukimas ir ranka' },
+  { value: 'revealHand',          label: 'Pažiūrėti žaidėjo rankos kortas', needsValue: false, group: 'Kortų traukimas ir ranka' },
   { value: 'selfToOwnHand',       label: 'Ši korta → tavo ranka (Paskutinis noras)', needsValue: false, group: 'Kortų traukimas ir ranka' },
   { value: 'selfToOwnDeck',       label: 'Ši korta → tavo kaladė, įmaišoma (Paskutinis noras)', needsValue: false, group: 'Kortų traukimas ir ranka' },
   { value: 'selfToEnemyHand',     label: 'Ši korta → priešo ranka (Paskutinis noras)', needsValue: false, group: 'Kortų traukimas ir ranka' },
@@ -146,7 +155,9 @@ export const EFFECT_TYPES: { value: EffectType; label: string; needsValue: boole
   { value: 'triggerZmk',          label: 'Traukti ŽMK',                needsValue: false, group: 'Kaladė ir kapinynas' },
   { value: 'removeZmkCard',       label: 'Pašalinti ŽMK kortą iš kaladės', needsValue: true, group: 'Kaladė ir kapinynas' },
   { value: 'forceCurseActivation', label: 'Priverstinai aktyvuoti atsitiktinį įmaišytą prakeiksmą (iš priešo kaladės; value = kiek)', needsValue: true, group: 'Kaladė ir kapinynas' },
+  { value: 'destroyCurse',        label: 'Sunaikinti X prakeiksmų priešo kaladėje („tada“ – tik jei pavyko)', needsValue: true, group: 'Kaladė ir kapinynas' },
   // ── Auksas ir kainos ──
+  { value: 'goldEmptyPenalty',    label: 'Jei žaidėjas šį ėjimą išleidžia visą auksą – jis patiria X žalos', needsValue: true, group: 'Auksas ir kainos' },
   { value: 'gainGold',            label: 'Gauti aukso',                needsValue: true,  group: 'Auksas ir kainos' },
   { value: 'loseGold',            label: 'Prarasti aukso',             needsValue: true,  group: 'Auksas ir kainos' },
   { value: 'loseGoldNextTurn',    label: 'Priešas praranda X aukso kito ėjimo pradžioje', needsValue: true, group: 'Auksas ir kainos' },
@@ -194,7 +205,7 @@ export type TriggerType =
   | 'onFieldEnter' | 'onFieldLeave'
   | 'onChampionSkill' | 'onArtifactActivated'
   | 'onAnyDeath' | 'onAnyAttack' | 'onAnySummon' | 'onAnyPlay'
-  | 'onAnyDamage' | 'onAnyHeal' | 'onAnyDraw' | 'onAnyDiscard' | 'onAnyStatus' | 'onAnyGold' | 'onAnyTurnStart' | 'onAnyTurnEnd'
+  | 'onAnyDamage' | 'onAnyHeal' | 'onAnyDraw' | 'onAnyDiscard' | 'onAnyStatus' | 'onAnyGold' | 'onAnyGoldLoss' | 'onAnyTurnStart' | 'onAnyTurnEnd'
   | 'onAnyCast' | 'onAnyArtifact' | 'onAnyChampion' | 'onAnyCurse'
   | 'onOpponentGoldEmpty'
   | 'custom'
@@ -234,6 +245,7 @@ export const TRIGGER_TYPES: { value: TriggerType; label: string }[] = [
   { value: 'onAnyDiscard',        label: 'Kai BET KAS išmeta į kapinyną (globalu)' },
   { value: 'onAnyStatus',         label: 'Kai BET KAM uždedama būsena (globalu)' },
   { value: 'onAnyGold',           label: 'Kai BET KAS gauna aukso (globalu)' },
+  { value: 'onAnyGoldLoss',       label: 'Kai iš BET KO atimama (pavagiama) aukso (globalu)' },
   { value: 'onAnyTurnStart',      label: 'Kiekvieno ėjimo pradžioje (abiejų žaidėjų)' },
   { value: 'onAnyTurnEnd',        label: 'Kiekvieno ėjimo pabaigoje (abiejų žaidėjų)' },
   { value: 'onAnyCurse',          label: 'Kai aktyvuojamas BET KURIS prakeiksmas (globalu)' },
@@ -292,6 +304,8 @@ export type MetricSource =
   | 'ownDeck' | 'enemyDeck'
   | 'ownHp' | 'enemyHp' | 'ownGold' | 'enemyGold' | 'turnNumber'
   | 'lastDamageDealt' | 'destroyedTargetsHp'
+  // 939
+  | 'destroyedTargetsAtk' | 'targetAtk' | 'targetsHit' | 'sourceAtk' | 'ownGraveyardUnits' | 'enemyDeckCurses'
 
 export const METRIC_SOURCES: { value: MetricSource; label: string }[] = [
   { value: 'ownUnits',          label: 'Tavo padarų sk.' },
@@ -314,6 +328,12 @@ export const METRIC_SOURCES: { value: MetricSource; label: string }[] = [
   { value: 'turnNumber',        label: 'Ėjimo nr.' },
   { value: 'lastDamageDealt',   label: 'Padaryta žala (grandinėje, šio efekto)' },
   { value: 'destroyedTargetsHp',label: 'Sunaikintų taikinių HP suma (grandinėje)' },
+  { value: 'destroyedTargetsAtk',label: 'Sunaikintų taikinių ATK suma (grandinėje)' },
+  { value: 'targetAtk',         label: 'Taikinio ATK prieš efektą (grandinėje)' },
+  { value: 'targetsHit',        label: 'Paveiktų taikinių sk. (grandinėje)' },
+  { value: 'sourceAtk',         label: 'Šios kortos ATK' },
+  { value: 'ownGraveyardUnits', label: 'Tavo kapinyno padarų sk.' },
+  { value: 'enemyDeckCurses',   label: 'Prakeiksmų priešo kaladėje sk.' },
 ]
 
 export type CompareOp = 'gte' | 'lte' | 'gt' | 'lt' | 'eq' | 'ne'
@@ -324,7 +344,8 @@ export const COMPARE_OPS: { value: CompareOp; label: string }[] = [
 ]
 
 /** Sąlyga: efektas vyksta tik jei metrika op value (kitaip mapping praleidžiamas). */
-export type EffectCondition = { source: MetricSource; op: CompareOp; value: number }
+/** 939: factionId / cardName – skaičiuojami tik šios frakcijos arba šio vardo padarai (sinergijos burtuose). */
+export type EffectCondition = { source: MetricSource; op: CompareOp; value: number; factionId?: number; cardName?: string }
 
 /** Dinaminė reikšmė: value = base + perEach * metrika (pvz. +3 už kiekvieną draugišką padarą). */
 /** factionId (933) – skaičiuojami tik šios frakcijos padarai (metrikos ownUnits / enemyUnits / allUnits), pvz. Vethagog’o Kalnas – tik demonai. */
@@ -378,6 +399,34 @@ export type EffectMapping = {
   /** Taikinio filtras pagal būseną/raktažodį: paveikiami tik tie, kurie ją turi (arba neturi). */
   targetHasStatus?: StatusOrKeyword
   targetStatusMode?: 'has' | 'hasNot'       // tik sužeisti padarai (hp < maxHp)
+  targetFactionMode?: 'has' | 'hasNot'      // 939: 'hasNot' – visi KITI (Prakeiktųjų šauksmas)
+  selectTies?: boolean              // 939: targetSelect – paveikti visus, kurių statas vienodas (Šnabždėjimas po oda)
+  /** 939: gretimi padarai (artimiausias iš kairės ir dešinės): 'also' – taikinys + gretimi, 'only' – tik gretimi. */
+  adjacent?: 'also' | 'only'
+  /** 939: onAttack / onAfterAttack / onAnyAttack – tik kai puolamas žaidėjas / padaras (čempionas – ne padaras). */
+  attackOn?: 'player' | 'unit'
+  /** 939: onAnyDeath – tik kai žuvo PUOLANTIS padaras (Kapitonas Arnulfas). */
+  triggerDiedAttacking?: boolean
+  /** 939: taikiniai = tie, į kuriuos taiko panaudotas burtas (onAnyCast; Eustachijus Silas). */
+  useSpellTargets?: boolean
+  /** 939: kartoti, kol žus bent vienas padaras (Strėlių lietus). */
+  repeatUntilKill?: boolean
+  /** 939: heal – už kiekvieną atstatytą gyvybę +1/+1 (Dieviškoji aušra). */
+  healThenBuff?: boolean
+  /** 939: returnToHand – kitą kartą iškviestas padaras gaus Magiškąjį skydą (Atsitraukimas). */
+  shieldNextSummon?: boolean
+  /** 939: summon* – kainos riba = brangiausio savo lauke esančio padaro kaina (Sielų pabudimas). */
+  summonCostRef?: 'highestOwnUnit'
+  /** 939: drawAndSummon – kur keliauja netikusios kortos; padarus iškviesti ar išmesti; tik su raktažodžiu. */
+  drawRest?: 'hand' | 'deck' | 'discard'
+  drawUnitTo?: 'summon' | 'discard'
+  drawSummonKeyword?: 'taunt' | 'shield' | 'stealth' | 'sprint'
+  drawAfter?: number                // 939: handToDeck – kiek kortų traukti po to
+  drawUntilType?: 'unit' | 'spell' | 'artifact' | 'field'  // 939: drawCards – traukti, kol ištraukiama šio tipo korta
+  drawFreeOne?: boolean             // 939: drawCards – vieną iš ištrauktų kortų šį ėjimą galima panaudoti nemokamai
+  extraAtkUnitsOnly?: boolean       // 939: extraAttacks – papildoma ataka tik į padarus
+  extraAtkNoRetaliation?: boolean   // 939: extraAttacks – šį ėjimą puldamas negauna atgalinės žalos
+  deckBottom?: boolean              // 939: returnGraveyardToDeck – į kaladės apačią, o ne įmaišyti
   targetSubtype?: string            // tik nurodyto potipio padarai (ZOMBIE/GOBLIN/DEMON)
   targetFaction?: number            // tik nurodytos frakcijos padarai (faction id)
   triggerSide?: 'own' | 'enemy' | 'any'  // globalus trigger: kieno įvykis aktyvuoja (savo/priešo/bet kuris)
@@ -450,7 +499,12 @@ export type EffectMapping = {
   drawAppliesTo?: 'caster' | 'opponent' | 'both'  // drawCards/drawUntilHand: kas traukia (numatyta caster = šaltinis)
   targetSummoned?: boolean          // then: taikinys = ką tik šio efekto iškviestas padaras (raktažodžiui suteikti)
   /** discard: KAS renka metamas kortas (default 'random' – pigiausios, kaip iki šiol). */
-  discardChooser?: 'caster' | 'opponent' | 'random'
+  /** discard: 'blind' – tikrai atsitiktinės kortos (939); 'random' – istoriškai pigiausia. */
+  discardChooser?: 'caster' | 'opponent' | 'random' | 'blind'
+  /** 939: hitCount smūgių galima skirti ir tam pačiam taikiniui kelis kartus (Patrankų salvė). */
+  repeatHits?: boolean
+  /** 939: buffAttack – ataka galioja TIK ginantis (atsikirtimui), iki kito savo ėjimo pradžios (Dorianos golemas). */
+  onlyDefending?: boolean
   /** remapZmkValue: kuri ŽMK reikšmė pakeičiama kuria (galioja iki ėjimo pabaigos). */
   zmkFrom?: ZmkValue
   zmkTo?: ZmkValue
@@ -474,6 +528,7 @@ export type FieldPassiveConfig = {
   unitsGuardPlayer?: boolean     // negalima pulti žaidėjo, kol jo pusėje yra bent vienas padaras
   globalSilence?: boolean        // visi padarai nutildyti, kol laukas aktyvus
   returnUnitAtTurnStart?: boolean // ėjimo pradžioje žaidėjas grąžina vieną SAVO padarą į ranką
+  recycleSpells?: boolean        // 939: panaudoti burtai ir reakcijos įmaišomi į kaladę, prakeiksmai – atgal į aukos kaladę
   noZmk?: boolean                // ŽMK traukimo nėra: žala lygi bazinei (be modifikatoriaus)
 }
 
@@ -515,6 +570,12 @@ export type PassiveAuraConfig = {
   advAttackSelfOnly?: boolean                 // advAttack taikomas TIK pačiai auros kortai puolant (ne visai pusei)
   advSpell?: 'advantage' | 'disadvantage'    // paveiktos pusės BURTŲ žalos ŽMK traukimas
   advSpellType?: SpellType                    // advSpell tik šio tipo burtams (kitaip – visiems)
+  // ── 939 ──
+  auraCostEnemyDelta?: number          // priešininko kortos kainuoja +X (kartu su auraCostReduction savoms; Kapitono Teleskopas)
+  auraPlayerAttackDoubleDoom?: boolean // savų padarų atakos į žaidėją – dviguba žala, po atakos padaras sunaikinamas (Sprogmenų dėžutė)
+  auraBuffSpellHurts?: boolean         // sustiprinimo burtai vietoj gyvybių daro žalą (Tamsos Altorius)
+  auraSpellTwiceType?: SpellType       // savų šio tipo burtų efektai suveikia 2 kartus (Šventasis raštas)
+  auraTankPlayer?: boolean             // savo žaidėjo gaunamą žalą perima ši korta (Velnio advokatas)
   // ── Burtų vampyrizmas (Gydūnė Džilė): burto žala pridedama prie žaidėjo HP ──
   spellLifestealScope?: 'friendly' | 'enemy' | 'all'  // kieno burtų žala gydo tos pusės žaidėją
   // ── Alchemikų fortas: sužaidus burtą – grąžinti jį į savininko kaladę ──
@@ -730,6 +791,7 @@ export type GameplayConfig = {
   }
   synergy?: {                             // veikia kai ŠIS ir partneris abu kovos lauke
     withNames?: string                    // partnerių kortų vardai (kableliais)
+    withAny?: boolean                     // 939: arba bet kuris kitas savas padaras (Bernardas Gynėjas)
     withFaction?: number                  // arba bet kuris šios frakcijos narys (faction id)
     buffAttack?: number                   // +ATK kol abu lauke
     buffHealth?: number                   // +HP kol abu lauke

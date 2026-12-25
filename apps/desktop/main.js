@@ -81,8 +81,9 @@ function createWindow() {
   win.on('leave-full-screen', () => { if (prefs.fullscreen !== false && !userToggled) setTimeout(() => { if (!win.isDestroyed() && !win.isFullScreen()) win.setFullScreen(true) }, 50) })
   win.on('enter-full-screen', () => { userToggled = false })
   // Išorinės nuorodos – sistemos naršyklėje; viduje lieka tik app:// ir Supabase auth redirect'ai.
-  win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' } })
-  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(`${SCHEME}://`)) { e.preventDefault(); shell.openExternal(url) } })
+  const openSafe = (u) => { if (/^(https?:\/\/|mailto:)/i.test(String(u))) shell.openExternal(String(u)) }   // file:, smb: ir kitų schemų sistemai neperduodam
+  win.webContents.setWindowOpenHandler(({ url }) => { openSafe(url); return { action: 'deny' } })
+  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(`${SCHEME}://`)) { e.preventDefault(); openSafe(url) } })
   win.loadURL(`${SCHEME}://ravenof/digital`)
   mainWin = win
   win.on('closed', () => { if (mainWin === win) mainWin = null })

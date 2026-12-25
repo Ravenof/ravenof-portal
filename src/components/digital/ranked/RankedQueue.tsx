@@ -1,7 +1,7 @@
 'use client'
 
 // ── Matchmaking eilė — laipsniškai plečia paiešką; krenta į botą. ───────────
-// 0–20 s: ±3 žingsniai · 20–40 s: ±10 · 40 s+: bet koks.
+// 0–20 s: ±3 žingsniai · 20–40 s: ±10 · 40 s+: ±30 (10 rangų; daugiau neleidžia ir serveris, 939).
 // Bot fallback NE fiksuotas (buvo lygiai 60 s – žaidėjai pastebi šabloną),
 // o ATSITIKTINIS 50–110 s kiekvienai paieškai atskirai.
 import { useEffect, useRef, useState } from 'react'
@@ -87,8 +87,9 @@ function QueueSpinner() {
   )
 }
 
-export function RankedQueue({ deckId, onMatch, onCancel }: {
+export function RankedQueue({ deckId, note = null, onMatch, onCancel }: {
   deckId: string
+  /** Kodėl ieškoma iš naujo (varžovas neprisijungė). */ note?: string | null
   onMatch: (opp: MatchedOpponent) => void
   onCancel: () => void
 }) {
@@ -99,7 +100,7 @@ export function RankedQueue({ deckId, onMatch, onCancel }: {
   // fallback'as pristabdytas; atmetus — tam formatui 30 s nebesiūloma.
   const [offer, setOffer] = useState<{ format: BattleFormat; waiting: number } | null>(null)
   const [offerBusy, setOfferBusy] = useState(false)
-  const [offerNote, setOfferNote] = useState<string | null>(null)
+  const [offerNote, setOfferNote] = useState<string | null>(note)
   const offerRef = useRef<{ format: BattleFormat; waiting: number } | null>(null)
   const dismissedUntilRef = useRef<Record<string, number>>({})
   const rangeRef = useRef(3)
@@ -180,7 +181,7 @@ export function RankedQueue({ deckId, onMatch, onCancel }: {
     const poll = setInterval(async () => {
       if (doneRef.current) return
       const sec = (Date.now() - startedAt) / 1000
-      const range = sec < 20 ? 3 : sec < 40 ? 10 : 999
+      const range = sec < 20 ? 3 : sec < 40 ? 10 : 30
       // Realių žaidėjų paieška
       rangeRef.current = range
       const r = await queuePoll(range)

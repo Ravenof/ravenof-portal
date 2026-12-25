@@ -23,7 +23,7 @@ export type GameApi = {
   drawAdvanced(g: GameState, s: Side, opts: { count: number; fromGraveyard?: boolean; cardType?: string; keep?: number }): void
   reviveCards(g: GameState, s: Side, cards: TutCard[], stats?: { atk?: number; hp?: number }): void
   reviveChoose(g: GameState, s: Side, cards: TutCard[], count: number): void
-  discardCards(g: GameState, s: Side, n: number, chooser?: 'caster' | 'opponent' | 'random'): void
+  discardCards(g: GameState, s: Side, n: number, chooser?: 'caster' | 'opponent' | 'random' | 'blind'): void
   discardHandAndDraw(g: GameState, s: Side): void
   /** Atstato atakas pusės padarams, kurie šį ėjimą jau puolė; grąžina paveiktų skaičių. */
   refreshAttacks(g: GameState, s: Side): number
@@ -52,7 +52,7 @@ export type GameApi = {
   addCardCostMod(g: GameState, s: Side, delta: number, cardType: string | null): void
   buffSpellDamage(g: GameState, s: Side, n: number): void
   tutorToHand(g: GameState, s: Side, opts: { zone?: 'deck' | 'discard' | 'both'; spellType?: string; cardType?: string; choose?: boolean }): void
-  chooseEffect(g: GameState, caster: Side, sourceName: string, branches: EffectMapping[][], labels: string[], chooser?: Side): void
+  chooseEffect(g: GameState, caster: Side, sourceName: string, branches: EffectMapping[][], labels: string[], chooser?: Side, sourceUid?: string): void
   millDeck(g: GameState, s: Side, n: number): void
   returnGraveyardToDeck(g: GameState, s: Side, n: number, opts?: { cardType?: string; choose?: boolean }): void
   peekDiscard(g: GameState, victim: Side, peekCount: number, choose: number, caster: Side): void
@@ -63,6 +63,18 @@ export type GameApi = {
   activateGraveyardLastwish(g: GameState, s: Side, sourceUid: string | undefined, sourceName: string, fromSide: 'own' | 'enemy' | 'any', repeatOnDeath: boolean, activateNow?: boolean): void
   takeControlUnit(g: GameState, newOwner: Side, owner: Side, u: BoardUnit, duration: 'permanent' | 'endOfTurn' | 'untilNextTurn', srcName: string): void
   forceCurseActivation(g: GameState, victim: Side, count: number, srcName: string): void
+  // 939
+  returnDeadToDeck(g: GameState, uid: string, bottom: boolean): boolean
+  drawAndSummon(g: GameState, s: Side, n: number, opts: { rest: 'hand' | 'deck' | 'discard'; unitTo: 'summon' | 'discard'; keyword?: 'taunt' | 'shield' | 'stealth' | 'sprint' }): void
+  revealHand(g: GameState, whose: Side, viewer: Side): void
+  handToDeck(g: GameState, s: Side, n: number, drawAfter: number): void
+  destroyCurses(g: GameState, victim: Side, n: number, srcName: string): number
+  setGoldEmptyPenalty(g: GameState, s: Side, dmg: number, srcName: string): void
+  drawUntilType(g: GameState, s: Side, type: string): void
+  drawFreeOne(g: GameState, s: Side, n: number, srcName: string): void
+  buffSpellHurts(g: GameState): boolean
+  /** Ėjimo pradžios „pasirinktam“ efektas atidedamas žaidėjo pasirinkimui; true – atidėta. */
+  queueTurnChoice(g: GameState, s: Side, cardName: string, m: EffectMapping, sourceUid?: string): boolean
   effectiveAtk(g: GameState, u: BoardUnit): number
   log(g: GameState, e: GameEvent): void
 }
@@ -82,6 +94,10 @@ export type ApplyCtx = {
   depth: number          // rekursijos apsauga follow-up trigger'iams
   chainDamage?: number       // #3: padaryta žala ankstesniame grandinės efekte
   chainDestroyedHp?: number  // #4: sunaikintų taikinių HP suma ankstesniame efekte
+  chainDestroyedAtk?: number   // 939: sunaikintų taikinių ATK suma
+  chainTargetAtk?: number      // 939: taikinių ATK prieš efektą
+  chainTargets?: number        // 939: kiek taikinių paveikta
+  spellTargets?: { kind: string; uid?: string }[]  // 939: kur taiko panaudotas burtas (onAnyCast)
   chainDestroyedCards?: TutCard[]  // #1: ankstesniame efekte sunaikintos kortos (prikėlimui)
   allMappings?: EffectMapping[]  // pilnas šaltinio kortos mapping sąrašas (onDestroy „kill kreditui")
   /** Reakcijos kontekstas: TIKSLI korta (runtime instancija), kurios veiksmas suaktyvino reakciją.
@@ -147,6 +163,7 @@ const NO_SELECT_EFFECTS = new Set<EffectType>([
   'coinFlip', 'loseGoldNextTurn', 'gainGoldNextTurn', 'remapZmkValue', 'discardHandAndDraw',
   'arrangeEnemyDeckTop', 'copyEffectFromGraveyard', 'castEffectFromGraveyard', 'forceCurseActivation',
   'activateLastwishFromGraveyard', 'turnCostDiscount', 'refreshAttacks', 'attackDamageMod',
+  'drawAndSummon', 'revealHand', 'handToDeck', 'destroyCurse', 'goldEmptyPenalty',
 ])
 
 /** 851: būsenos, kurias „atakuodamas“ padaras uždeda TIK atakuotam taikiniui (žr. applyMapping, combatBound). */
@@ -158,6 +175,7 @@ export function effectIntent(e: EffectType): 'harm' | 'help' {
 
 /** Ar mapping'ui reikia žaidėjo pasirinkti taikinį UI'juje? */
 export function mappingNeedsSelection(m: EffectMapping): boolean {
+  if (m.useSpellTargets) return false   // 939: taikinius jau parinko burtas
   if (m.useTriggerSource) return false  // reakcijos taikinys nustatytas automatiškai (trigerio šaltinis)
   if (m.chooseAlt && m.chooseAlt.length > 0) return false  // ARBA: pirmiau pop-up pasirinkimas, taikiniai auto
   if (m.target === 'castSpell' || (m.targetTypes?.includes('castSpell') ?? false)) return false
@@ -168,6 +186,9 @@ export function mappingNeedsSelection(m: EffectMapping): boolean {
   //    priverstų UI prašyti taikinio ten, kur jo iš principo nėra.
   //    a) efektas neturi lentos taikinio: veikia žaidėją, kaladę, ranką, pačią
   //       kortą arba pats renkasi kortą atskiru langu (iškvietimai – summonChoose)
+  //    938: čempiono gebėjimas „mesk monetą: žalia – žala PASIRINKTAM padarui“ – taikinys renkamas prieš metimą
+  //    (Skrag'as). Kitiems monetos efektams (iškvietimas, mirtis, ataka) rinktis ir toliau nėra ko.
+  if (m.effect === 'coinFlip' && m.trigger === 'onChampionSkill') return [...(m.coinGreen ?? []), ...(m.coinRed ?? [])].some(mappingNeedsSelection)
   if (NO_SELECT_EFFECTS.has(m.effect)) return false
   //    b) taikinio TIPAS jau reiškia „visi" (AoE): visi priešo padarai ir pan.
   if (isMultiTarget(m.target)) return false
@@ -247,10 +268,24 @@ function applyMappingInner(api: GameApi, g: GameState, caster: Side, m: EffectMa
         metric: `$t:battleLog.metric.${m.condition.source}`,
         op: `$t:battleLog.op.${m.condition.op}`,
         need: m.condition.value,
-        actual: metric(g, caster, m.condition.source),
+        actual: metric(g, caster, m.condition.source, m.condition.factionId, m.condition.cardName),
       },
     })
     return false
+  }
+
+  // 939: „kartoti, kol žus bent vienas padaras“ (Strėlių lietus) – visa dalis kartu su „tada“.
+  if (m.repeatUntilKill) {
+    const once: EffectMapping = { ...m, repeatUntilKill: undefined }
+    let ok = false
+    for (let i = 0; i < 20 && !g.winner; i++) {
+      const before = [...g.you.units, ...g.ai.units].filter((u): u is BoardUnit => !!u && !u.isChampion).map((u) => u.uid)
+      if (before.length === 0) break
+      ok = applyMappingInner(api, g, caster, once, ctx) || ok
+      const now = new Set([...g.you.units, ...g.ai.units].map((u) => u?.uid))
+      if (before.some((id) => !now.has(id))) break
+    }
+    return ok
   }
 
   // ARBA (chooseAlt): žaidėjas pop-up'e renkasi tarp PAGRINDINIO efekto ir alternatyvų.
@@ -260,7 +295,7 @@ function applyMappingInner(api: GameApi, g: GameState, caster: Side, m: EffectMa
     const branches: EffectMapping[][] = [[{ ...m, chooseAlt: undefined }], ...m.chooseAlt.map((a) => [{ ...a, chooseAlt: undefined }])]
     const labels = [lbl(m), ...m.chooseAlt.map(lbl)]
     const chooser: Side = m.chooseBy === 'opponent' ? (caster === 'you' ? 'ai' : 'you') : caster
-    api.chooseEffect(g, caster, ctx.sourceName, branches, labels, chooser)
+    api.chooseEffect(g, caster, ctx.sourceName, branches, labels, chooser, ctx.sourceUid)
     return true
   }
 
@@ -281,6 +316,10 @@ function applyMappingInner(api: GameApi, g: GameState, caster: Side, m: EffectMa
   const dvs = m.dynamicValue?.source
   const dvMetric = dvs === 'lastDamageDealt' ? (ctx.chainDamage ?? 0)
     : dvs === 'destroyedTargetsHp' ? (ctx.chainDestroyedHp ?? 0)
+    : dvs === 'destroyedTargetsAtk' ? (ctx.chainDestroyedAtk ?? 0)
+    : dvs === 'targetAtk' ? (ctx.chainTargetAtk ?? 0)
+    : dvs === 'targetsHit' ? (ctx.chainTargets ?? 0)
+    : dvs === 'sourceAtk' ? sourceAtkOf(api, g, ctx.sourceUid)
     : (dvs ? metric(g, caster, dvs, m.dynamicValue?.factionId) : 0)
   const v = m.dynamicValue
     ? Math.max(0, Math.round(m.dynamicValue.base + m.dynamicValue.perEach * dvMetric))
@@ -293,6 +332,8 @@ function applyMappingInner(api: GameApi, g: GameState, caster: Side, m: EffectMa
   // then-grandinėje po Sunaikinti arba onDestroy kill-kreditas). Lentos taikinių nerenkame:
   // anksčiau onDestroy + target enemyUnit ieškodavo KITO priešo padaro (jo dažnai nebūna →
   // „nėra taikinio"), o prikeliamų kortų sąrašas būdavo tuščias → efektas niekada neveikė.
+  const unitsBefore = m.trigger === 'onChampionSkill' ? new Set([...g.you.units, ...g.ai.units].map((u) => u?.uid)) : null
+  let manualRefs: ResolvedTarget[] = []
   const reviveDestroyed = !!m.reviveDestroyedTarget && (m.effect === 'revive' || m.effect === 'summonFromGraveyard')
   if (reviveDestroyed) {
     targets = []
@@ -301,6 +342,12 @@ function applyMappingInner(api: GameApi, g: GameState, caster: Side, m: EffectMa
     let t: ResolvedTarget | null = null
     if (uid) for (const sd of ['you', 'ai'] as Side[]) { const pp = sd === 'you' ? g.you : g.ai; if (pp.units.some((x) => x?.uid === uid)) { t = { kind: 'unit', side: sd, uid }; break } }
     targets = t ? [t] : []
+  } else if (m.useSpellTargets) {
+    targets = (ctx.spellTargets ?? []).flatMap((t): ResolvedTarget[] => {
+      for (const sd of ['you', 'ai'] as Side[]) if ((sd === 'you' ? g.you : g.ai).units.some((u) => u && !u.isChampion && u.uid === t.uid)) return [{ kind: 'unit', side: sd, uid: t.uid as string }]
+      return []
+    }).filter((t, i, a) => a.findIndex((x) => x.kind === 'unit' && t.kind === 'unit' && x.uid === t.uid) === i)
+    if (targets.length === 0) return false   // burtas taikė ne į padarą – tyliai
   } else if (m.useTriggerSource) {
     // Reakcija: taikinys = TIKSLIAI ta korta, kurios veiksmas suaktyvino reakciją.
     // Jokio rankinio pasirinkimo, jokio pertaikymo, jokio atsitiktinio taikinio.
@@ -359,7 +406,7 @@ function applyMappingInner(api: GameApi, g: GameState, caster: Side, m: EffectMa
       x.kind === t.kind
       && (('side' in x && 'side' in t) ? x.side === t.side : true)
       && (('uid' in x || 'uid' in t) ? ('uid' in x && 'uid' in t && x.uid === t.uid) : true))
-    const manualRefs = (!aoe && mappingNeedsSelection(m))
+    manualRefs = (!aoe && mappingNeedsSelection(m))
       ? ((ctx.chosenTargets && ctx.chosenTargets.length > 0) ? ctx.chosenTargets : (ctx.chosenTarget ? [ctx.chosenTarget] : [])).filter(inAll)
       : []
     if (manualRefs.length > 0) {
@@ -399,11 +446,18 @@ function applyMappingInner(api: GameApi, g: GameState, caster: Side, m: EffectMa
         targets = [combat]
       } else if (combatBound) {
         targets = []; combatSkip = true   // 851: kovos taikinys netinka → jokio pakaitinio taikinio
-      } else if (m.targetSelect) targets = pickNBySelect(g, all, m.targetSelect, n)
+      } else if (m.targetSelect) {
+        targets = pickNBySelect(g, all, m.targetSelect, n)
+        if (m.selectTies && targets.length === 1) targets = tiedWith(g, all, targets[0], m.targetSelect)
+      }
       else targets = autoPickN(g, caster, all, intent, n, m.allowRandomTarget)
+      // 939: salvė be rankinio paskirstymo (DI) – likę smūgiai dalijami tiems patiems taikiniams iš eilės
+      if (m.repeatHits && targets.length > 0) targets = Array.from({ length: n }, (_, k) => targets[k % targets.length])
     }
   }
-  if (targets.length === 0 && !reviveDestroyed && !['drawCards', 'drawUntilHand', 'gainGold', 'loseGold', 'discard', 'triggerCurse', 'triggerZmk', 'removeZmkCard', 'mill', 'returnGraveyardToDeck', 'peekDiscard', 'revealOwnDeck', 'revealEnemyDeck', 'selfToEnemyHand', 'selfToOwnHand', 'selfToOwnDeck', 'resurrectSelf', 'summonAdvanced', 'summonFromHand', 'summonFromDeck', 'summonFromGraveyard', 'chooseEffect', 'tutorToHand', 'spellDiscount', 'cardCostMod', 'buffSpellDamage', 'coinFlip', 'loseGoldNextTurn', 'gainGoldNextTurn', 'remapZmkValue', 'discardHandAndDraw', 'arrangeEnemyDeckTop', 'reflectToAttacker', 'forceCurseActivation', 'activateLastwishFromGraveyard', 'castEffectFromGraveyard', 'turnCostDiscount', 'refreshAttacks', 'attackDamageMod'].includes(m.effect) && !combatSkip) {
+  if (m.adjacent && targets.length > 0) targets = withAdjacent(g, targets, m.adjacent)
+  if (m.adjacent === 'only' && targets.length === 0) return false   // gretimų nėra – ne klaida
+  if (targets.length === 0 && !reviveDestroyed && !['drawCards', 'drawUntilHand', 'gainGold', 'loseGold', 'discard', 'triggerCurse', 'triggerZmk', 'removeZmkCard', 'mill', 'returnGraveyardToDeck', 'peekDiscard', 'revealOwnDeck', 'revealEnemyDeck', 'selfToEnemyHand', 'selfToOwnHand', 'selfToOwnDeck', 'resurrectSelf', 'summonAdvanced', 'summonFromHand', 'summonFromDeck', 'summonFromGraveyard', 'chooseEffect', 'tutorToHand', 'spellDiscount', 'cardCostMod', 'buffSpellDamage', 'coinFlip', 'loseGoldNextTurn', 'gainGoldNextTurn', 'remapZmkValue', 'discardHandAndDraw', 'arrangeEnemyDeckTop', 'reflectToAttacker', 'forceCurseActivation', 'activateLastwishFromGraveyard', 'castEffectFromGraveyard', 'turnCostDiscount', 'refreshAttacks', 'attackDamageMod', 'drawAndSummon', 'revealHand', 'handToDeck', 'destroyCurse', 'goldEmptyPenalty'].includes(m.effect) && !combatSkip) {
     // Fallback: „jei nėra taikinio – padaryk kitą efektą" (noTargetThen)
     if (m.noTargetThen && m.noTargetThen.length > 0) {
       api.log(g, { t: 'battlecry', side: caster, key: 'battleLog.noTargetFallback', params: { src: ctx.sourceName } })
@@ -428,6 +482,13 @@ function applyMappingInner(api: GameApi, g: GameState, caster: Side, m: EffectMa
   let applied = true
   let chainDamage = 0        // #3
   let chainDestroyedHp = 0   // #4
+  // 939: taikinių ATK prieš efektą (atgalinei žalai – sušaldytas neatsikerta) ir sunaikintų ATK suma
+  const targetAtks = new Map<string, number>()
+  for (const t of targets) { const f = findUnit(g, t); if (f) targetAtks.set(f.u.uid, f.u.isChampion ? 0 : api.effectiveAtk(g, f.u)) }
+  const chainTargetAtk = targets.reduce((n, t) => { const f = findUnit(g, t); return n + (f && !f.u.statuses.frozen ? targetAtks.get(f.u.uid) ?? 0 : 0) }, 0)
+  let chainDestroyedAtk = 0
+  // 939 (Tamsos Altorius): sustiprinimo burtas vietoj gyvybių daro žalą
+  const hurtsInstead = (m.effect === 'heal' || m.effect === 'buffHealth') && g.rollContext?.kind === 'spell' && g.rollContext.spellType === 'buff' && !ctx.sourceUid && api.buffSpellHurts(g)
   const chainDestroyedCards: TutCard[] = []  // #1
 
   // FX: ne žalos efektas VISAI zonai (sustiprinti / užšaldyti / apsvaiginti visus ir pan.) → zonos choreografija vietoj
@@ -437,7 +498,14 @@ function applyMappingInner(api: GameApi, g: GameState, caster: Side, m: EffectMa
     const uids: string[] = []; for (const t of targets) if (t.kind === 'unit' && t.uid) uids.push(t.uid)
     if (fxA && uids.length >= 2) api.log(g, { t: 'fxSource', side: caster, aoeKind: m.effect, aoeFx: fxA, aoeUids: uids, cardName: ctx.sourceName, src: ctx.sourceUid ? { side: caster, uid: ctx.sourceUid } : undefined })
   }
-  switch (m.effect) {
+  if (hurtsInstead) {
+    for (const t of targets) {
+      if (t.kind === 'player') api.dealToPlayer(g, t.side, v, caster, true)
+      else { const f = findUnit(g, t); if (f) api.dealToUnit(g, f.u, f.owner, v, caster, true, false) }
+      chainDamage += v
+      if (g.winner) return true
+    }
+  } else switch (m.effect) {
     case 'damage': {
       const useZmk = m.triggersZmk !== false
       // FX: tikras AoE = mapping'as taiko VISĄ zoną (allEnemyUnits/allUnits/...) → zoninis efektas.
@@ -488,12 +556,20 @@ function applyMappingInner(api: GameApi, g: GameState, caster: Side, m: EffectMa
       }
       for (const t of targets) {
         if (t.kind === 'player') api.healPlayer(g, t.side, v)
-        else { const f = findUnit(g, t); if (f) api.healUnit(g, f.owner, f.u, v) }
+        else {
+          const f = findUnit(g, t)
+          if (f) {
+            const hp0 = f.u.hp
+            api.healUnit(g, f.owner, f.u, v)
+            const got = f.u.hp - hp0
+            if (m.healThenBuff && got > 0 && findUnit(g, t)) api.buffUnit(g, f.owner, f.u, got, got, m.buffDuration)
+          }
+        }
       }
       break
     case 'destroy':
       for (const t of targets) {
-        if (t.kind === 'unit') { const f = findUnit(g, t); if (f) { chainDestroyedHp += Math.max(0, f.u.hp); chainDestroyedCards.push(f.u.card); api.killUnit(g, f.owner, f.u) } }
+        if (t.kind === 'unit') { const f = findUnit(g, t); if (f) { chainDestroyedHp += Math.max(0, f.u.hp); chainDestroyedAtk += targetAtks.get(f.u.uid) ?? 0; chainDestroyedCards.push(f.u.card); api.killUnit(g, f.owner, f.u) } }
         else if (t.kind === 'artifact') api.destroyArtifact(g, t.side, t.uid)
       }
       break
@@ -543,6 +619,10 @@ function applyMappingInner(api: GameApi, g: GameState, caster: Side, m: EffectMa
       for (const t of targets) {
         const f = findUnit(g, t)
         if (!f) continue
+        // 939: „iki kito savo ėjimo pradžios“ – įsimenam tik tai, ko padaras dar neturėjo (įgimto raktažodžio nenuimam)
+        if (m.buffDuration === 'untilNextTurn' && !(m.effect === 'shield' ? f.u.shield : m.effect === 'stealth' ? f.u.stealth : f.u.card.keywords.includes(m.effect as 'taunt' | 'sprint'))) {
+          (f.u.tempKw ??= []).push({ kw: m.effect as 'taunt' | 'stealth' | 'shield' | 'sprint', turn: (f.owner === 'you' ? g.you : g.ai).turnNumber })
+        }
         if (m.effect === 'shield') f.u.shield = true
         else if (m.effect === 'stealth') f.u.stealth = true
         else if (m.effect === 'sprint') { if (!f.u.card.keywords.includes('sprint')) f.u.card.keywords.push('sprint') }
@@ -554,6 +634,14 @@ function applyMappingInner(api: GameApi, g: GameState, caster: Side, m: EffectMa
       }
       break
     case 'buffAttack':
+      if (m.onlyDefending) {
+        for (const t of targets) {
+          const f = findUnit(g, t); if (!f) continue
+          f.u.guardAtk = { atk: v, turn: (f.owner === 'you' ? g.you : g.ai).turnNumber }
+          api.log(g, { t: 'buff', side: f.owner, cardName: f.u.card.name, src: { side: f.owner, uid: f.u.uid }, key: 'battleLog.guardAtk', params: { card: f.u.card.name, atk: v } })
+        }
+        break
+      }
       for (const t of targets) { const f = findUnit(g, t); if (f) api.buffUnit(g, f.owner, f.u, v, 0, m.buffDuration) }
       break
     case 'buffHealth':
@@ -566,6 +654,8 @@ function applyMappingInner(api: GameApi, g: GameState, caster: Side, m: EffectMa
       for (const t of targets) { const f = findUnit(g, t); if (f) api.buffUnit(g, f.owner, f.u, 0, -v, m.buffDuration) }
       break
     case 'drawCards': {
+      if (m.drawUntilType) { api.drawUntilType(g, caster, m.drawUntilType); break }
+      if (m.drawFreeOne) { api.drawFreeOne(g, caster, v, ctx.sourceName); break }
       const sides: Side[] = m.drawAppliesTo === 'opponent' ? [foe] : m.drawAppliesTo === 'both' ? [caster, foe] : [caster]
       for (const sd of sides) {
         if (m.drawFromGraveyard || m.drawCardType || m.drawKeep != null) api.drawAdvanced(g, sd, { count: v, fromGraveyard: m.drawFromGraveyard, cardType: m.drawCardType, keep: m.drawKeep })
@@ -584,8 +674,8 @@ function applyMappingInner(api: GameApi, g: GameState, caster: Side, m: EffectMa
     case 'gainGold': api.gainGold(g, m.goldAppliesTo === 'opponent' ? foe : m.goldAppliesTo === 'caster' ? caster : (targets[0]?.kind === 'player' ? targets[0].side : caster), v, ctx.sourceName); break
     case 'loseGold': api.loseGold(g, m.goldAppliesTo === 'caster' ? caster : m.goldAppliesTo === 'opponent' ? foe : (targets[0]?.kind === 'player' ? targets[0].side : foe), v, ctx.sourceName); break
     case 'cardCostMod': api.addCardCostMod(g, m.costModAppliesTo === 'opponent' ? foe : caster, m.costModDelta ?? v, (m.costModCardType && m.costModCardType !== 'any') ? m.costModCardType : null); break
-    case 'summonFromHand': m.summonChoose ? api.summonAdvanced(g, caster, { zones: ['hand'], costMax: m.summonCostMax, subtype: m.summonSubtype, factionId: m.summonFaction, count: m.summonCount, choose: true }) : api.summonFromZone(g, caster, 'hand', { costMax: m.summonCostMax, subtype: m.summonSubtype, factionId: m.summonFaction, count: m.summonCount }); break
-    case 'summonFromDeck': m.summonChoose ? api.summonAdvanced(g, caster, { zones: ['deck'], costMax: m.summonCostMax, subtype: m.summonSubtype, factionId: m.summonFaction, count: m.summonCount, choose: true }) : api.summonFromZone(g, caster, 'deck', { costMax: m.summonCostMax, subtype: m.summonSubtype, factionId: m.summonFaction, count: m.summonCount }); break
+    case 'summonFromHand': m.summonChoose ? api.summonAdvanced(g, caster, { zones: ['hand'], costMax: summonCostMaxOf(g, caster, m), subtype: m.summonSubtype, factionId: m.summonFaction, count: m.summonCount, choose: true }) : api.summonFromZone(g, caster, 'hand', { costMax: summonCostMaxOf(g, caster, m), subtype: m.summonSubtype, factionId: m.summonFaction, count: m.summonCount }); break
+    case 'summonFromDeck': m.summonChoose ? api.summonAdvanced(g, caster, { zones: ['deck'], costMax: summonCostMaxOf(g, caster, m), subtype: m.summonSubtype, factionId: m.summonFaction, count: m.summonCount, choose: true }) : api.summonFromZone(g, caster, 'deck', { costMax: summonCostMaxOf(g, caster, m), subtype: m.summonSubtype, factionId: m.summonFaction, count: m.summonCount }); break
     case 'summonFromGraveyard': case 'revive': {
       const reviveSide: Side = m.reviveToSide === 'enemy' ? foe : caster
       if (m.reviveDestroyedTarget) {
@@ -595,20 +685,21 @@ function applyMappingInner(api: GameApi, g: GameState, caster: Side, m: EffectMa
         if (m.summonChoose) api.reviveChoose(g, reviveSide, cards, Math.max(1, m.summonCount ?? 1))
         else api.reviveCards(g, reviveSide, cards, { atk: m.reviveAtk, hp: m.reviveHp })
       }
-      else if (m.summonChoose) api.summonAdvanced(g, caster, { zones: ['discard'], costMax: m.summonCostMax, subtype: m.summonSubtype, factionId: m.summonFaction, count: m.summonCount, choose: true })
-      else api.summonFromZone(g, caster, 'discard', { costMax: m.summonCostMax, subtype: m.summonSubtype, factionId: m.summonFaction, count: m.summonCount })
+      else if (m.summonChoose) api.summonAdvanced(g, caster, { zones: ['discard'], costMax: summonCostMaxOf(g, caster, m), subtype: m.summonSubtype, factionId: m.summonFaction, count: m.summonCount, choose: true })
+      else api.summonFromZone(g, caster, 'discard', { costMax: summonCostMaxOf(g, caster, m), subtype: m.summonSubtype, factionId: m.summonFaction, count: m.summonCount })
       break
     }
     case 'mill': api.millDeck(g, targets[0]?.kind === 'player' ? targets[0].side : caster, v); break
-    case 'returnGraveyardToDeck': api.returnGraveyardToDeck(g, targets[0]?.kind === 'player' ? targets[0].side : caster, v, { cardType: m.tutorCardType, choose: m.tutorChoose }); break
+    // 939: „sunaikintas padaras keliauja ne į kapinyną, o į kaladę“ – būtent ta korta, ir į savo šeimininko kaladę
+    case 'returnGraveyardToDeck': if (m.trigger === 'onAnyDeath') { const dead = (g as unknown as { __lastDeadUid?: string }).__lastDeadUid; applied = !!dead && api.returnDeadToDeck(g, dead, !!m.deckBottom); break } api.returnGraveyardToDeck(g, targets[0]?.kind === 'player' ? targets[0].side : caster, v, { cardType: m.tutorCardType, choose: m.tutorChoose }); break
     case 'peekDiscard': api.peekDiscard(g, targets[0]?.kind === 'player' ? targets[0].side : foe, m.peekCount ?? v * 2, v, caster); break
     case 'revealOwnDeck': api.revealDeck(g, caster, v, caster); break
     case 'revealEnemyDeck': api.revealDeck(g, foe, v, caster); break
-    case 'summonAdvanced': api.summonAdvanced(g, caster, { zones: m.summonZones, costMin: m.summonCostMin, costMax: m.summonCostMax, subtype: m.summonSubtype, factionId: m.summonFaction, count: m.summonCount, choose: m.summonChoose, names: m.summonNames }); break
+    case 'summonAdvanced': api.summonAdvanced(g, caster, { zones: m.summonZones, costMin: m.summonCostMin, costMax: summonCostMaxOf(g, caster, m), subtype: m.summonSubtype, factionId: m.summonFaction, count: m.summonCount, choose: m.summonChoose, names: m.summonNames }); break
     case 'selfToEnemyHand': case 'selfToOwnHand': case 'selfToOwnDeck': break  // apdorojama killUnit (onDeath reroute)
     case 'resurrectSelf': break  // apdorojama killUnit (prisikėlimas vietoje mirties)
     case 'returnToHand':
-      for (const t of targets) { const f = findUnit(g, t); if (f) api.returnUnitToHand(g, f.owner, f.u) }
+      for (const t of targets) { const f = findUnit(g, t); if (f && m.shieldNextSummon) f.u.card.nextSummonShield = true; if (f) api.returnUnitToHand(g, f.owner, f.u) }
       break
     case 'moveToGraveyard':
       for (const t of targets) { const f = findUnit(g, t); if (f) { chainDestroyedHp += Math.max(0, f.u.hp); chainDestroyedCards.push(f.u.card); api.killUnit(g, f.owner, f.u) } }
@@ -642,7 +733,8 @@ function applyMappingInner(api: GameApi, g: GameState, caster: Side, m: EffectMa
     case 'attackDamageMod': {
       // 851: tik puolėjo onAttack kelyje (ctx.sourceUid = puolantis padaras); kitur – nieko.
       const mult = typeof m.attackMult === 'number' && m.attackMult >= 0 ? m.attackMult : 1
-      api.setAttackMod(g, caster, ctx.sourceUid, mult, !!m.attackSplitSelf, ctx.sourceName)
+      // 939: reakcijoje (Gynybinė aura) keičiama PUOLĖJO, suaktyvinusio reakciją, atakos žala
+      api.setAttackMod(g, caster, ctx.triggerSource?.kind === 'unit' ? ctx.triggerSource.uid : ctx.sourceUid, mult, !!m.attackSplitSelf, ctx.sourceName)
       break
     }
     case 'coinFlip': {
@@ -659,7 +751,7 @@ function applyMappingInner(api: GameApi, g: GameState, caster: Side, m: EffectMa
       const opts = m.chooseOne ?? []
       if (opts.length > 0) {
         const chooser: Side = m.chooseBy === 'opponent' ? (caster === 'you' ? 'ai' : 'you') : caster
-        api.chooseEffect(g, caster, ctx.sourceName, opts.map((x) => x.mappings), opts.map((x) => x.label), chooser)
+        api.chooseEffect(g, caster, ctx.sourceName, opts.map((x) => x.mappings), opts.map((x) => x.label), chooser, ctx.sourceUid)
       }
       break
     }
@@ -677,7 +769,7 @@ function applyMappingInner(api: GameApi, g: GameState, caster: Side, m: EffectMa
     case 'reflectToAttacker': {
       // onAttacked reakcijai (su „efektas į atakuotoją" / useAttackTarget): sunaikina puolantį padarą
       // ir atspindi jo ATK į jo žaidėją.
-      const atkRef = ctx.chosenTarget
+      const atkRef = ctx.chosenTarget ?? ctx.triggerSource   // 939: ir reakcijoms (Atgalinis smūgis)
       if (atkRef && atkRef.kind === 'unit') {
         const f = findUnit(g, atkRef)
         if (f) {
@@ -696,6 +788,39 @@ function applyMappingInner(api: GameApi, g: GameState, caster: Side, m: EffectMa
       api.forceCurseActivation(g, who, v, ctx.sourceName)
       break
     }
+    // ── 939 ──
+    case 'drawAndSummon': api.drawAndSummon(g, caster, v, { rest: m.drawRest ?? 'hand', unitTo: m.drawUnitTo ?? 'summon', keyword: m.drawSummonKeyword }); break
+    case 'revealHand': api.revealHand(g, targets[0]?.kind === 'player' ? targets[0].side : foe, caster); break
+    case 'handToDeck': api.handToDeck(g, caster, v, m.drawAfter ?? 0); break
+    case 'destroyCurse': applied = api.destroyCurses(g, foe, v, ctx.sourceName) > 0; break
+    case 'goldEmptyPenalty': api.setGoldEmptyPenalty(g, targets[0]?.kind === 'player' ? targets[0].side : foe, v, ctx.sourceName); break
+    case 'extraAttacks':
+      for (const t of targets) {
+        const f = findUnit(g, t)
+        if (!f || f.u.isChampion) continue
+        f.u.bonusAttacks = { n: v, turn: g.globalTurn, unitsOnly: !!m.extraAtkUnitsOnly, noRetaliation: !!m.extraAtkNoRetaliation }
+        api.log(g, { t: 'buff', side: f.owner, cardName: f.u.card.name, src: { side: f.owner, uid: f.u.uid }, key: m.extraAtkNoRetaliation ? 'battleLog.extraAttacksSafe' : 'battleLog.extraAttacks', params: { card: f.u.card.name, n: v + 1 } })
+      }
+      break
+    case 'capDamage':
+      for (const t of targets) {
+        const f = findUnit(g, t)
+        if (!f || !ctx.sourceUid) continue
+        f.u.dmgCap = { max: v, src: ctx.sourceUid }
+        api.log(g, { t: 'buff', side: f.owner, cardName: f.u.card.name, src: { side: f.owner, uid: f.u.uid }, key: 'battleLog.dmgCap', params: { card: f.u.card.name, n: v } })
+      }
+      break
+    case 'coinStrikePlayer':
+      for (const t of targets) {
+        const f = findUnit(g, t)
+        if (!f || g.winner) continue
+        const green = rng() < 0.5
+        const atk = api.effectiveAtk(g, f.u)
+        api.log(g, { t: 'coin', side: caster, cardName: f.u.card.name, coin: green ? 'green' : 'red', key: green ? 'battleLog.coin.green' : 'battleLog.coin.red' })
+        api.log(g, { t: 'fxSource', side: f.owner, cardName: f.u.card.name, src: { side: f.owner, uid: f.u.uid } })
+        if (atk > 0) api.dealToPlayer(g, green ? foe : caster, atk, caster, true)
+      }
+      break
     case 'takeControl':
       // Perimti priešo padarą: perkeliamas į kerėtojo pusę. Trukmė – buffDuration
       // (permanent / endOfTurn / untilNextTurn; grąžinimą tvarko engine ėjimo ribose).
@@ -733,7 +858,13 @@ function applyMappingInner(api: GameApi, g: GameState, caster: Side, m: EffectMa
   // sameTarget – naudoti tą patį taikinį; kitaip taikinys atsirenkamas savarankiškai.
   if (applied && m.then && m.then.length > 0 && !g.winner) {
     const singleUnit = (targets.length === 1 && targets[0].kind === 'unit') ? targets[0] : null
-    const lastTargetDied = singleUnit ? !findUnit(g, singleUnit) : false
+    const singleArt = (targets.length === 1 && targets[0].kind === 'artifact') ? targets[0] : null
+    const lastTargetDied = singleUnit ? !findUnit(g, singleUnit) : singleArt ? !(singleArt.side === 'you' ? g.you : g.ai).artifacts.some((a) => a?.uid === singleArt.uid) : false
+    // 939: „tas pats taikinys“ = tai, ką paveikė ŠI dalis. Čempiono gebėjimas gali turėti du skirtingus pasirinkimus
+    // (Galdrianas: savas ir priešo padaras) arba būti parinktas DI – tada bendras sąrašas netiktų.
+    // Taip pat ir kitoms kortoms: DI burto „+2 ATK ir Sprintas“ antroji dalis galėdavo tekti kitam padarui.
+    const own = manualRefs.length > 0 ? manualRefs : targets.filter((t) => t.kind !== 'field')
+    const keepRefs = own.length > 0 || m.trigger === 'onChampionSkill' ? own : ctx.chosenTargets
     for (const next of m.then) {
       if (next.onlyIfTargetDied && !lastTargetDied && !(next.reviveDestroyedTarget && chainDestroyedCards.length > 0)) continue
       // 933: žaidėjas dar tik renkasi, ką iškviesti – „iškviestam padarui“ skirtas efektas palaukia pasirinkimo
@@ -745,20 +876,66 @@ function applyMappingInner(api: GameApi, g: GameState, caster: Side, m: EffectMa
       }
       // 933: šis efektas nieko neiškvietė – „iškviestam padarui“ nėra kam (anksčiau kliūdavo seniau iškviestam padarui)
       if (next.targetSummoned && !m.targetSummoned && m.trigger !== 'onAnySummon' && lastSummonedOf() === summonedBefore) continue
+      // 939: čempiono gebėjimas iškvietė kelis iš karto (DI nesirenka lange) – „iškviestiems“ skirta dalis tenka VISIEMS, ne tik paskutiniam
+      if (next.targetSummoned && unitsBefore) {
+        const fresh = [...g.you.units, ...g.ai.units].flatMap((u) => (u && !unitsBefore.has(u.uid) ? [u.uid] : []))
+        const last = (g as unknown as { __lastSummonedUid?: string }).__lastSummonedUid
+        for (const uid of fresh) if (uid !== last) {
+          ;(g as unknown as { __lastSummonedUid?: string }).__lastSummonedUid = uid
+          applyMapping(api, g, caster, next, { ...ctx, chosenTarget: undefined, chosenTargets: undefined, depth: ctx.depth + 1 })
+        }
+        ;(g as unknown as { __lastSummonedUid?: string }).__lastSummonedUid = last
+      }
       const keep = !!next.sameTarget
       applyMapping(api, g, caster, next, {
         ...ctx,
         chosenTarget: keep ? ctx.chosenTarget : undefined,
-        chosenTargets: keep ? ctx.chosenTargets : undefined,
+        chosenTargets: keep ? keepRefs : undefined,
         depth: ctx.depth + 1,
         chainDamage,
         chainDestroyedHp,
+        chainDestroyedAtk,
+        chainTargetAtk,
+        chainTargets: targets.length,
         chainDestroyedCards,
       })
       if (g.winner) break
     }
   }
   return applied
+}
+
+/** 939: iškvietimo kainos riba – fiksuota arba brangiausio savo padaro kaina (be savo padarų – niekas netinka). */
+function summonCostMaxOf(g: GameState, s: Side, m: EffectMapping): number | undefined {
+  if (m.summonCostRef !== 'highestOwnUnit') return m.summonCostMax
+  return Math.max(-1, ...(s === 'you' ? g.you : g.ai).units.filter((u): u is BoardUnit => !!u && !u.isChampion).map((u) => u.card.gold ?? 0))
+}
+
+/** 939: šaltinio padaro dabartinė ATK. */
+function sourceAtkOf(api: GameApi, g: GameState, uid?: string): number {
+  const u = [...g.you.units, ...g.ai.units].find((x) => x && x.uid === uid)
+  return u ? api.effectiveAtk(g, u) : 0
+}
+
+/** 939: artimiausi padarai iš abiejų pusių (čempionas – ne padaras). */
+function withAdjacent(g: GameState, targets: ResolvedTarget[], mode: 'also' | 'only'): ResolvedTarget[] {
+  const out: ResolvedTarget[] = mode === 'also' ? [...targets] : []
+  for (const t of targets) {
+    if (t.kind !== 'unit') continue
+    const us = (t.side === 'you' ? g.you : g.ai).units
+    const i = us.findIndex((u) => u?.uid === t.uid)
+    if (i === -1) continue
+    const near = [us.slice(0, i).reverse(), us.slice(i + 1)].map((list) => list.find((u) => u && !u.isChampion && u.hp > 0))
+    for (const u of near) if (u && !out.some((x) => x.kind === 'unit' && x.uid === u.uid) && !(mode === 'only' && targets.some((x) => x.kind === 'unit' && x.uid === u.uid))) out.push({ kind: 'unit', side: t.side, uid: u.uid })
+  }
+  return out
+}
+
+/** 939: visi padarai, kurių parinkimo statas toks pat kaip parinktojo. */
+function tiedWith(g: GameState, all: ResolvedTarget[], pick: ResolvedTarget, sel: NonNullable<EffectMapping['targetSelect']>): ResolvedTarget[] {
+  const stat = (t: ResolvedTarget) => { const f = findUnit(g, t); return f ? (sel.endsWith('Hp') ? f.u.hp : sel.endsWith('Atk') ? f.u.atk : f.u.card.gold) : null }
+  const v = stat(pick)
+  return v == null ? [pick] : all.filter((t) => stat(t) === v)
 }
 
 function resolveCurseTarget(g: GameState, caster: Side, appliesTo: string, chosen?: ResolvedTarget, allowRandom?: boolean): Side {
@@ -778,6 +955,7 @@ export function applyMappings(api: GameApi, g: GameState, caster: Side, mappings
   if (!ctx.allMappings) ctx = { ...ctx, allMappings: mappings }
   for (const m of mappings) {
     if (m.trigger !== trigger) continue
+    if ((trigger === 'onTurnStart' || trigger === 'onDestroy') && api.queueTurnChoice(g, caster, ctx.sourceName, m, ctx.sourceUid)) continue   // 939
     applyMapping(api, g, caster, m, ctx)
     if (g.winner) return
   }

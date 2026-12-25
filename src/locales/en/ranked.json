@@ -2,6 +2,16 @@
   "aroundMe": "Around me",
   "backHome": "Home",
   "bestRank": "Best:",
+  "confirm": {
+    "title": "Checking the result",
+    "body": "Waiting for your opponent to confirm. You can leave – the result will be saved without you.",
+    "leave": "Don't wait",
+    "pending": "The result will be saved once your opponent confirms it.",
+    "disputed": "The results did not match – your rank has not changed.",
+    "limited": "You have already beaten this opponent 5 times today – your rank has not changed.",
+    "cancelled": "The match was cancelled – your rank has not changed.",
+    "noShow": "Your opponent did not connect. Looking for another one."
+  },
   "createDeck": "Create a deck",
   "deckInvalidChange": "Your active deck isn't eligible for ranked — change it via “Change”.",
   "deckNotEligible": "This deck isn't eligible for ranked — pick another.",
@@ -21,7 +31,7 @@
   "player": "Player",
   "ptsShort": "pts",
   "queue": {
-    "any": "Searching for an opponent of any rank…",
+    "any": "Searching a wider range of ranks…",
     "similar": "Searching for an opponent of similar rank…",
     "unknown": "Unknown",
     "waitingFor": "Waiting: {{sec}}s",

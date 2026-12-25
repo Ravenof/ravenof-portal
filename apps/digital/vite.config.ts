@@ -66,7 +66,7 @@ function webFiles() {
       { source: '/index.html', headers: noCache },
       { source: '/version.json', headers: noCache },
       { source: '/play.webmanifest', headers: [{ key: 'Content-Type', value: 'application/manifest+json' }, ...noCache] },
-      { source: '/(.*)', headers: [{ key: 'X-Content-Type-Options', value: 'nosniff' }, { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' }] },
+      { source: '/(.*)', headers: [{ key: 'X-Content-Type-Options', value: 'nosniff' }, { key: 'X-Frame-Options', value: 'SAMEORIGIN' }, { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' }] },
     ],
   }
   return {

@@ -35,7 +35,9 @@ async function getAccessToken(sa: { client_email: string; private_key: string })
 Deno.serve(async (req) => {
   try {
     const secret = Deno.env.get('SEND_PUSH_SECRET')
-    if (secret && req.headers.get('authorization') !== `Bearer ${secret}`) return new Response('forbidden', { status: 403 })
+    // 939: be nustatyto slaptazodzio funkcija nieko nesiuncia (iki siol tada priimdavo bet kieno uzklausas)
+    if (!secret) return new Response('SEND_PUSH_SECRET missing', { status: 500 })
+    if (req.headers.get('authorization') !== `Bearer ${secret}`) return new Response('forbidden', { status: 403 })
     const { userId, title, body, link } = await req.json()
     if (!userId) return new Response('userId required', { status: 400 })
 

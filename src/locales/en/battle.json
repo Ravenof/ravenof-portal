@@ -142,6 +142,8 @@
     "phaseN": "→ phase {{phase}}",
     "pickReturnUnit": "Choose ANY creature – it returns to its owner's hand.",
     "pickSkill": "Choose a skill (only 1 per turn)",
+    "pickOwnUnit": "Choose your creature",
+    "pickEnemyUnit": "Choose an enemy creature",
     "pickTarget": "Choose a target",
     "pileInspect": "Inspect ({{count}}) – hover / hold",
     "playAgain": "⚔ Play again",
@@ -192,6 +194,7 @@
     "toastNeedPhase": "You need a phase {{phase}} Champion on the board (or hold a lower phase in your deck to swap).",
     "toastNotEnoughGold": "Not enough gold: cost {{cost}}, you have {{gold}}.",
     "toastPickEffectTarget": "Choose a target for the effect (highlighted creatures).",
+    "toastSplitHits": "Assign {{need}} shots – you can hit the same target more than once.",
     "toastPickNTargets": "Choose {{need}} target(s).",
     "toastPickTargetFirst": "Choose a target first.",
     "oppChoosing": "Opponent is choosing…",
@@ -385,7 +388,15 @@
       }
     },
     "classicBadge": "CLASSIC · NO DMD",
-    "classicHint": "Classic format: damage equals card values, no DMD draw"
+    "classicHint": "Classic format: damage equals card values, no DMD draw",
+    "toDeckTitle": "Shuffle into your deck",
+    "toDeckMark": "Pick {{choose}} cards to shuffle back into your deck ({{picked}}/{{choose}})",
+    "toDeckBtn": "Shuffle into deck",
+    "toastEffectTarget": "\"{{card}}\": choose a target ({{need}})",
+    "effectTargets": "\"{{card}}\": {{picked}}/{{need}}",
+    "arrangeTitleOwn": "Top of your deck",
+    "arrangeHintOwn": "Set the order in which you will draw these {{count}} cards. 1 is drawn first.",
+    "handRevealText": "These are the cards your opponent is holding."
   },
   "guided": {
     "discard-gold-tip": {
@@ -602,7 +613,8 @@
       "createRoom": "Error creating the room.",
       "joinFailed": "Could not join.",
       "ownRoom": "You can't join your own room.",
-      "roomTaken": "Room not found or already taken."
+      "roomTaken": "Room not found or already taken.",
+      "noShow": "Your opponent did not connect. Try again."
     },
     "friendFallback": "Friend",
     "friendly": "Friendly",

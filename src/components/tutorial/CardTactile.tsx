@@ -49,6 +49,8 @@ const CSS = `
 [data-tgt="no"] { filter: grayscale(0.9) brightness(0.42); }
 @keyframes rvnTgtPing { 0%, 60% { filter: none; } 20%, 80% { filter: brightness(1.45) drop-shadow(0 0 12px rgba(255,214,102,0.95)); } }
 .rvn-tgt-ping { animation: rvnTgtPing 1000ms ease-out; }
+[data-hits] { position: relative; }
+[data-hits]::after { content: attr(data-hits); position: absolute; left: 50%; top: 38%; transform: translate(-50%,-50%); z-index: 40; pointer-events: none; padding: 2px 10px; background: rgba(12,10,18,.88); border: 2px solid #E2B958; color: #ffe39a; font: 800 22px/1.2 var(--rvn-font-display); }
 .rvn-notgt { position: fixed; inset: 0; z-index: 300; pointer-events: none; animation: rvnNoTgtOut 260ms ease-in 1640ms forwards; }
 .rvn-notgt-sign { position: absolute; transform: translate(-50%, -50%); filter: drop-shadow(0 0 14px rgba(255,60,60,0.75)); animation: rvnNoTgtIn 380ms cubic-bezier(.2,1.7,.4,1); }
 .rvn-notgt-sign svg { width: 100%; height: 100%; display: block; }

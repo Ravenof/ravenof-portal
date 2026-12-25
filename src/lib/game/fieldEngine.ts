@@ -39,6 +39,11 @@ export function attackLimit(g: GameState, s: Side): number {
   return passive(g, s)?.attackLimitPerTurn ?? Infinity
 }
 
+/** 939: panaudoti burtai / reakcijos / prakeiksmai grįžta į kaladę (Didžioji Aelotės menė). */
+export function recycleSpells(g: GameState, s: Side): boolean {
+  return !!passive(g, s)?.recycleSpells
+}
+
 /** Papildomas auksas ėjimo pradžioje. */
 export function fieldGoldBonus(g: GameState, s: Side): number {
   return passive(g, s)?.goldBonusPerTurn ?? 0

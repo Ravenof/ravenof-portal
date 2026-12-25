@@ -47,7 +47,7 @@ export default function ResetPasswordPage() {
 
     setDone(true)
     const raw = new URLSearchParams(window.location.search).get('next')
-    const next = raw && decodeURIComponent(raw).startsWith('/') ? decodeURIComponent(raw) : '/login'
+    const next = raw && /^\/(?![\/\\])/.test(decodeURIComponent(raw)) ? decodeURIComponent(raw) : '/login'
     setTimeout(() => router.push(next), 2500)
   }
 

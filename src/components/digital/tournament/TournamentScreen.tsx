@@ -23,6 +23,8 @@ import { placeBucket } from '@/lib/tournament/bracket'
 
 const TutorialGame = dynamic(() => import('@/components/tutorial/TutorialGame').then((m) => m.TutorialGame), { ssr: false })
 const TURN_SECONDS = 60
+/** Kovos bandymas: ginčijama kova kartojama (939) su nauju pvp_match_id, tad vien eilutės id neužtenka. */
+const runKey = (m: TMatch) => m.id + ':' + (m.pvp_match_id ?? '')
 
 export function TournamentScreen({ id, userId, desktop: D, onExit }: { id: string; userId: string; desktop: boolean; onExit: () => void }) {
   const t = useT()
@@ -49,8 +51,8 @@ export function TournamentScreen({ id, userId, desktop: D, onExit }: { id: strin
 
   // Mano kova tapo „live" → paleidžiam (vieną kartą per kovą)
   useEffect(() => {
-    if (!myMatch || myMatch.status !== 'live' || launchedRef.current.has(myMatch.id) || reportedRef.current.has(myMatch.id)) return
-    launchedRef.current.add(myMatch.id)
+    if (!myMatch || myMatch.status !== 'live' || launchedRef.current.has(runKey(myMatch)) || reportedRef.current.has(runKey(myMatch))) return
+    launchedRef.current.add(runKey(myMatch))
     setSpectate(null)
     setPlay(myMatch.id)
   }, [myMatch])
@@ -70,8 +72,8 @@ export function TournamentScreen({ id, userId, desktop: D, onExit }: { id: strin
   }
 
   const report = (m: TMatch, winner: string) => {
-    if (reportedRef.current.has(m.id)) return
-    reportedRef.current.add(m.id)
+    if (reportedRef.current.has(runKey(m))) return
+    reportedRef.current.add(runKey(m))
     void tourneyReport(m.id, winner).then(() => reload())
   }
 
@@ -83,7 +85,7 @@ export function TournamentScreen({ id, userId, desktop: D, onExit }: { id: strin
     if (opp) {
       const onEnd = (won: boolean) => report(playMatch, won ? me.id : opp.id)
       // Uždarius kovą be rezultato (pasidavimas / išėjimas) – techninis pralaimėjimas
-      const close = () => { if (!reportedRef.current.has(playMatch.id) && playMatch.status === 'live') report(playMatch, opp.id); setPlay(null) }
+      const close = () => { if (!reportedRef.current.has(runKey(playMatch)) && playMatch.status === 'live') report(playMatch, opp.id); setPlay(null) }
       const deckName = t('battle.tournament.title')
       if (opp.bot_slug) {
         const b = RANKED_BOT_BY_SLUG.get(opp.bot_slug)
@@ -92,7 +94,7 @@ export function TournamentScreen({ id, userId, desktop: D, onExit }: { id: strin
           rewardMode="unranked" format={tour.format} turnSeconds={TURN_SECONDS} onMatchEnd={onEnd} onClose={close} />
       }
       if (playMatch.pvp_match_id) {
-        return <TutorialGame key={playMatch.id} deckId={me.deck_id ?? ''} deckName={deckName} opponentDeckId={mineA ? opp.deck_id : null} opponentName={opp.name}
+        return <TutorialGame key={runKey(playMatch)} deckId={me.deck_id ?? ''} deckName={deckName} opponentDeckId={mineA ? opp.deck_id : null} opponentName={opp.name}
           net={{ isHost: mineA, mySide: mineA ? 'you' : 'ai', matchId: playMatch.pvp_match_id, opponentId: opp.user_id ?? undefined }}
           format={tour.format} turnSeconds={TURN_SECONDS} onMatchEnd={onEnd} onClose={close} />
       }
@@ -227,7 +229,7 @@ export function TournamentScreen({ id, userId, desktop: D, onExit }: { id: strin
           {t('battle.tournament.yourReward')}: <RewardLine t={t} items={me.reward.items} />
         </span>
       )}
-      {myMatch?.status === 'live' && !play && !reportedRef.current.has(myMatch.id) && (
+      {myMatch?.status === 'live' && !play && !reportedRef.current.has(runKey(myMatch)) && (
         <button className="ravenof-btn ravenof-btn-primary" onClick={() => { playUiClick(); setPlay(myMatch.id) }}>{t('battle.tournament.rejoin')}</button>
       )}
       {(tour.status === 'finished' || me?.status !== 'active') && <button className="ravenof-btn ravenof-btn-secondary" onClick={() => { playUiClick(); onExit() }}>{t('battle.tournament.backToFriendly')}</button>}

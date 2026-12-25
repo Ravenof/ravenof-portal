@@ -1,3 +1,5 @@
-play.ravenof.lt {
+# TLS prieš PvP serverį. DNS: A įrašas pvp.ravenof.lt → VPS IP.
+# Kliente: NEXT_PUBLIC_PVP_SERVER_URL=https://pvp.ravenof.lt
+pvp.ravenof.lt {
     reverse_proxy localhost:8080
 }

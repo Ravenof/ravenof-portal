@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { pvpJoin, pvpUnjoin, PVP_CLIENT } from '@/lib/pvp/link'
 import { createClient } from '@/lib/supabase/client'
 import { playUiClick, playError } from '@/lib/ui-sound'
 import { ActiveDeckSelectorModal } from '@/components/digital/ActiveDeckSelectorModal'
@@ -212,7 +213,8 @@ export function DigitalPvP() {
     if (!userId) return null
     setBusy(true)
     const supabase = createClient()
-    const { data, error } = await supabase.from('pvp_matches').insert({ code, is_public: isPublic, status: 'waiting', host_id: userId, host_deck_id: battleDeckRef.current, host_name: userName, format: fmt }).select('*').single()
+    let { data, error } = await supabase.from('pvp_matches').insert({ code, is_public: isPublic, status: 'waiting', host_id: userId, host_deck_id: battleDeckRef.current, host_name: userName, format: fmt, host_client: PVP_CLIENT }).select('*').single()
+    if (error && /host_client/.test(error.message)) ({ data, error } = await supabase.from('pvp_matches').insert({ code, is_public: isPublic, status: 'waiting', host_id: userId, host_deck_id: battleDeckRef.current, host_name: userName, format: fmt }).select('*').single())   // DB dar be 20261225
     setBusy(false)
     if (error || !data) { playError(); setStatus(t('battle.pvp.err.createRoom')); return null }
     return data as Match
@@ -225,8 +227,7 @@ export function DigitalPvP() {
     const { data: open } = await supabase.from('pvp_matches').select('*').eq('is_public', true).eq('status', 'waiting').eq('format', fmt).is('guest_id', null).neq('host_id', userId).order('created_at', { ascending: true }).limit(1)
     const m = (open as Match[] | null)?.[0]
     if (m) {
-      const { error } = await supabase.from('pvp_matches').update({ guest_id: userId, guest_deck_id: battleDeckRef.current, guest_name: userName, status: 'ready' }).eq('id', m.id).is('guest_id', null)
-      if (!error) { setBusy(false); setLaunch({ net: { isHost: false, mySide: 'ai', matchId: m.id, opponentId: m.host_id }, deckId: battleDeckRef.current, opponentDeckId: null, opponentName: m.host_name || t('battle.opponentFallback'), format: m.format ?? 'zmk' }); return }
+      if (await pvpJoin(m.id, userId, battleDeckRef.current, userName)) { setBusy(false); setLaunch({ net: { isHost: false, mySide: 'ai', matchId: m.id, opponentId: m.host_id }, deckId: battleDeckRef.current, opponentDeckId: null, opponentName: m.host_name || t('battle.opponentFallback'), format: m.format ?? 'zmk' }); return }
     }
     const created = await createPrivate(true, null)
     if (created) { setRoom(created); setStatus(t('battle.pvp.status.waitingRandom')); waitForGuest(created.id, true) }
@@ -259,9 +260,9 @@ export function DigitalPvP() {
     const m = found as Match | null
     if (!m) { setBusy(false); playError(); setStatus(t('battle.pvp.err.roomTaken')); return }
     if (m.host_id === userId) { setBusy(false); playError(); setStatus(t('battle.pvp.err.ownRoom')); return }
-    const { error } = await supabase.from('pvp_matches').update({ guest_id: userId, guest_deck_id: battleDeckRef.current, guest_name: userName, status: 'ready' }).eq('id', m.id).is('guest_id', null)
+    const joined = await pvpJoin(m.id, userId, battleDeckRef.current, userName)
     setBusy(false)
-    if (error) { playError(); setStatus(t('battle.pvp.err.joinFailed')); return }
+    if (!joined) { playError(); setStatus(t('battle.pvp.err.joinFailed')); return }
     setLaunch({ net: { isHost: false, mySide: 'ai', matchId: m.id, opponentId: m.host_id }, deckId: battleDeckRef.current, opponentDeckId: null, opponentName: m.host_name || t('battle.opponentFallback'), format: m.format ?? 'zmk' })
   }
 
@@ -272,10 +273,7 @@ export function DigitalPvP() {
     if (!target || !userId || offerBusy) return
     setOfferBusy(true)
     const supabase = createClient()
-    const { data: joined } = await supabase.from('pvp_matches')
-      .update({ guest_id: userId, guest_deck_id: battleDeckRef.current, guest_name: userName, status: 'ready' })
-      .eq('id', target.id).is('guest_id', null).select('id')
-    if (!joined || joined.length === 0) {
+    if (!(await pvpJoin(target.id, userId, battleDeckRef.current, userName))) {
       setOfferBusy(false); offerRef.current = null; setOffer(null); dismissedRoomsRef.current.add(target.id)
       setStatus(t('battle.crossFormat.gone')); return
     }
@@ -285,7 +283,7 @@ export function DigitalPvP() {
       stillHost = !del || del.length === 0     // mano kambarys jau turi svečią — pirmenybė jam
     }
     if (stillHost) {
-      await supabase.from('pvp_matches').update({ guest_id: null, guest_deck_id: null, guest_name: null, status: 'waiting' }).eq('id', target.id).eq('guest_id', userId)
+      await pvpUnjoin(target.id)
       setOfferBusy(false); offerRef.current = null; setOffer(null)
       return   // waitForGuest poll'as tuoj paleis kovą kaip host'ui
     }
@@ -316,7 +314,7 @@ export function DigitalPvP() {
         difficulty={launch.bot.difficulty} aiStrategy={b ? strategyWeights(b) : undefined}
         botChat={{ name: launch.opponentName }} opponentAvatar={launch.bot.avatar} rewardMode="unranked" format={launch.format ?? 'zmk'} onClose={close} />
     }
-    return <TutorialGame deckId={launch.deckId} deckName={deck?.name ?? t('battle.pvp.deckFallback')} opponentDeckId={launch.opponentDeckId ?? null} opponentName={launch.opponentName} net={launch.net} format={launch.format ?? 'zmk'} onClose={close} />
+    return <TutorialGame deckId={launch.deckId} deckName={deck?.name ?? t('battle.pvp.deckFallback')} opponentDeckId={launch.opponentDeckId ?? null} opponentName={launch.opponentName} net={launch.net} format={launch.format ?? 'zmk'} onNoShow={() => { close(); setStatus(t('battle.pvp.err.noShow')) }} onClose={close} />
   }
 
   if (tourneyId && userId) {

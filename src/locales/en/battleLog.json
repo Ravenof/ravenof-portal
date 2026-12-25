@@ -7,15 +7,19 @@
   "attackSplitSelf": "“{{card}}” takes {{dmg}} damage itself ({{hp}}/{{maxHp}}).",
   "alchemistFort": "🏰 Alchemists' Fort: \"{{card}}\" is returned to {{owner}} deck.",
   "castSpellBackHand": "✨ \"{{card}}\" returns to {{owner}} hand.",
-  "doomMark": "\ud83d\udc80 \"{{card}}\" is doomed \u2014 it will be destroyed at the end of its owner\u0027s turn.",
-  "doomDeath": "\ud83d\udc80 \"{{card}}\" is destroyed at end of turn (doomed).",
+  "doomMark": "💀 \"{{card}}\" is doomed — it will be destroyed at the end of its owner's turn.",
+  "doomDeath": "💀 \"{{card}}\" is destroyed at end of turn (doomed).",
   "arrangeDeckDone": {
     "foe": "Opponent reordered {{count}} of your cards",
-    "me": "You reordered {{count}} cards"
+    "me": "You reordered {{count}} cards",
+    "you": "You put {{count}} cards in a new order",
+    "ai": "The opponent put {{count}} cards in a new order"
   },
   "arrangeDeckTop": {
     "foe": "Opponent looks at {{count}} cards from the top of your deck",
-    "me": "You look at {{count}} cards from the top of the opponent's deck"
+    "me": "You look at {{count}} cards from the top of the opponent's deck",
+    "you": "You look at the top {{count}} cards of the deck",
+    "ai": "The opponent looks at the top {{count}} cards of the deck"
   },
   "artifactDamage": "The artifact \"{{card}}\" takes {{dmg}} damage.",
   "artifactDestroyed": "The artifact \"{{card}}\" is destroyed.",
@@ -135,7 +139,9 @@
   },
   "discardHandRedraw": {
     "foe": "Opponent discarded their whole hand and drew {{count}} cards",
-    "me": "You discarded your whole hand and drew {{count}} cards"
+    "me": "You discarded your whole hand and drew {{count}} cards",
+    "you": "You discarded your whole hand and drew {{count}} cards",
+    "ai": "Opponent discarded their whole hand and drew {{count}} cards"
   },
   "draw": {
     "ai": "The opponent draws a card.",
@@ -208,11 +214,15 @@
   "glwRepeatSaved": "🕯 \"{{card}}\" Last Wish will now repeat \"{{from}}\" effect!",
   "goldBonusNext": {
     "foe": "Opponent gains {{gold}} gold ({{left}} left)",
-    "me": "You gain {{gold}} gold ({{left}} left)"
+    "me": "You gain {{gold}} gold ({{left}} left)",
+    "you": "You gain {{gold}} gold ({{left}} left)",
+    "ai": "Opponent gains {{gold}} gold ({{left}} left)"
   },
   "goldBonusNextSet": {
     "foe": "{{src}}: opponent will gain {{gold}} gold next turn",
-    "me": "{{src}}: you will gain {{gold}} gold next turn"
+    "me": "{{src}}: you will gain {{gold}} gold next turn",
+    "you": "{{src}}: you will gain {{gold}} gold next turn",
+    "ai": "{{src}}: opponent will gain {{gold}} gold next turn"
   },
   "goldCost": "{{gold}} gold",
   "goldGain": {
@@ -241,6 +251,7 @@
   "handFullStayGrave": "Hand is full – \"{{card}}\" stays in the graveyard.",
   "handFullToGrave": "Hand is full – \"{{card}}\" goes to the graveyard.",
   "handLimitBurn": "Hand limit is 10 – \"{{card}}\" goes to the graveyard.",
+  "guardAtk": "\"{{card}}\" will defend with {{atk}} attack.",
   "keywordGained": "\"{{card}}\" gains: {{keyword}}.",
   "killEffect": "☠ \"{{card}}\" destroyed \"{{victim}}\" — its effect triggers!",
   "lastWish": "🕯 \"{{card}}\" Last Wish triggers!",
@@ -337,7 +348,9 @@
   "resurrectZoneFull": "The creature zone is full — \"{{card}}\" is not resurrected (it stays in the graveyard).",
   "retreatToHand": {
     "foe": "Opponent's {{card}} retreats to hand at {{hp}} HP",
-    "me": "{{card}} retreats to your hand at {{hp}} HP"
+    "me": "{{card}} retreats to your hand at {{hp}} HP",
+    "you": "{{card}} retreats to your hand at {{hp}} HP",
+    "ai": "Opponent's {{card}} retreats to hand at {{hp}} HP"
   },
   "returnHand": "\"{{card}}\" is returned to hand.",
   "revealOther": "{{caster}} looks at the top {{n}} cards of {{owner}} deck.",
@@ -474,7 +487,13 @@
     "ownHp": "your HP",
     "ownUnits": "your creature count",
     "ownWoundedUnits": "your wounded creatures",
-    "turnNumber": "turn number"
+    "turnNumber": "turn number",
+    "destroyedTargetsAtk": "attack of destroyed targets",
+    "targetAtk": "target's attack",
+    "targetsHit": "targets hit",
+    "sourceAtk": "this card's attack",
+    "ownGraveyardUnits": "creatures in your graveyard",
+    "enemyDeckCurses": "curses in the enemy deck"
   },
   "op": {
     "gte": "≥",
@@ -484,5 +503,29 @@
     "eq": "=",
     "ne": "≠"
   },
-  "frozenNoRetaliate": "❄ \"{{card}}\" is frozen – no counterattack."
+  "frozenNoRetaliate": "❄ \"{{card}}\" is frozen – no counterattack.",
+  "extraAttacks": "\"{{card}}\" can attack {{n}} times this turn",
+  "extraAttacksSafe": "\"{{card}}\" can attack {{n}} times this turn and takes no damage back",
+  "dmgCap": "\"{{card}}\" takes at most {{n}} damage per hit",
+  "dmgCapped": "\"{{card}}\" is protected: {{before}} damage reduced to {{dmg}}",
+  "tankAbsorb": "\"{{card}}\" takes {{dmg}} damage meant for the player",
+  "goldEmptyWarn": "{{card}}: spend all your gold this turn and take {{dmg}} damage",
+  "goldEmptyHit": "{{card}}: all gold spent – {{dmg}} damage",
+  "spellTwice": "\"{{card}}\" takes effect again",
+  "recycledToDeck": "\"{{card}}\" is shuffled into {{owner}} deck",
+  "dynamiteDeath": "\"{{card}}\" is destroyed after the explosive attack",
+  "handToDeck": {
+    "you": "Cards shuffled into your deck: {{n}}",
+    "ai": "Cards shuffled into the opponent's deck: {{n}}"
+  },
+  "handToDeckChoose": "Choose {{n}} cards to shuffle into your deck",
+  "deadToDeckBottom": "\"{{card}}\" goes to the bottom of the deck",
+  "revealHandEmpty": "{{owner}} hand is empty",
+  "revealTitleHand": "Cards in {{owner}} hand",
+  "revealHand": "{{caster}} looks at {{owner}} hand ({{n}})",
+  "curseDestroyed": "\"{{src}}\" destroys the curse \"{{card}}\" in the deck",
+  "freeOne": {
+    "you": "\"{{src}}\": you may play one of the {{n}} drawn cards for free this turn",
+    "ai": "\"{{src}}\": the opponent may play one of the {{n}} drawn cards for free"
+  }
 }

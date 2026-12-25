@@ -27,6 +27,8 @@ function units(g: GameState, s: Side, opts?: { includeStealth?: boolean; champio
     // Be šito „paskutinio noro" AoE pataikydavo į patį mirštantį padarą ir
     // kartodavo mirties grandinę (Gaggar'o glitch'as).
     if (u.hp <= 0) return false
+    // 939: tas pats, kai miršta sunaikintas (HP dar teigiamas) – Dulvydas grąžindavo į ranką ir save
+    if ((g as unknown as { __dyingUids?: string[] }).__dyingUids?.includes(u.uid)) return false
     if (opts?.championOnly) return u.isChampion
     // PAGAL TAISYKLES: Čempionas NĖRA padaras — generiniai „padaro“ taikinių
     // tipai (ownUnit/enemyUnit/anyUnit/all*Units) čempionų NEapima. Čempionas
@@ -150,9 +152,14 @@ function woundedCount(p: { units: (BoardUnit | null)[] }): number {
 }
 
 /** Apskaičiuoja skaitinę metriką žaidimo būsenoje (caster perspektyva). */
-export function metric(g: GameState, caster: Side, src: MetricSource, factionId?: number): number {
+export function metric(g: GameState, caster: Side, src: MetricSource, factionId?: number, cardName?: string): number {
   const me = P(g, caster)
   const foe = P(g, other(caster))
+  if (cardName && (src === 'ownUnits' || src === 'enemyUnits' || src === 'allUnits')) {
+    const want = cardName.trim().toLowerCase()
+    const n = (p: { units: (BoardUnit | null)[] }) => p.units.filter((u) => !!u && u.card.name.trim().toLowerCase() === want).length
+    return src === 'ownUnits' ? n(me) : src === 'enemyUnits' ? n(foe) : n(me) + n(foe)
+  }
   // 933: padarų skaičius pagal frakciją („už kiekvieną demonų tipo padarą“)
   if (factionId && (src === 'ownUnits' || src === 'enemyUnits' || src === 'allUnits')) {
     const n = (p: { units: (BoardUnit | null)[] }) => p.units.filter((u) => !!u && u.card.factionId === factionId).length
@@ -179,11 +186,14 @@ export function metric(g: GameState, caster: Side, src: MetricSource, factionId?
     case 'turnNumber':        return me.turnNumber
     case 'lastDamageDealt':   return 0   // skaičiuojama efektų grandinėje (effectEngine ctx)
     case 'destroyedTargetsHp':return 0   // skaičiuojama efektų grandinėje (effectEngine ctx)
+    case 'destroyedTargetsAtk': case 'targetAtk': case 'targetsHit': case 'sourceAtk': return 0   // 939: ten pat
+    case 'ownGraveyardUnits': return me.discard.filter((c) => c.type === 'unit').length
+    case 'enemyDeckCurses':   return foe.deck.filter((c) => c.type === 'curse').length
   }
 }
 
 export function evalCondition(g: GameState, caster: Side, c: EffectCondition): boolean {
-  const m = metric(g, caster, c.source)
+  const m = metric(g, caster, c.source, c.factionId, c.cardName)
   switch (c.op) {
     case 'gte': return m >= c.value
     case 'lte': return m <= c.value
@@ -301,13 +311,16 @@ export function filterStatus(g: GameState, candidates: ResolvedTarget[], st: Sta
  */
 export function applyTargetFilters(
   g: GameState,
-  m: Pick<EffectMapping, 'targetWoundedOnly' | 'targetSubtype' | 'targetFaction' | 'targetHasStatus' | 'targetStatusMode'>,
+  m: Pick<EffectMapping, 'targetWoundedOnly' | 'targetSubtype' | 'targetFaction' | 'targetFactionMode' | 'targetHasStatus' | 'targetStatusMode'>,
   list: ResolvedTarget[],
 ): ResolvedTarget[] {
   let out = list
   if (m.targetWoundedOnly) out = filterWounded(g, out)
   if (m.targetSubtype) out = filterSubtype(g, out, m.targetSubtype)
-  if (m.targetFaction) out = filterFaction(g, out, m.targetFaction)
+  if (m.targetFaction) {
+    const hit = filterFaction(g, out, m.targetFaction)
+    out = m.targetFactionMode === 'hasNot' ? out.filter((t) => !hit.includes(t)) : hit
+  }
   if (m.targetHasStatus) out = filterStatus(g, out, m.targetHasStatus, m.targetStatusMode ?? 'has')
   return out
 }

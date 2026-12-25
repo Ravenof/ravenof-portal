@@ -9,9 +9,9 @@ const ENTRIES: Entry[] = [
   { re: /galdrian/i, key: 'nefilimas-galdrianas', count: 3, names: ['Dviguba prigimtis', 'Sparnų šešėlis', 'Pakilimas'] },
   { re: /prazar/i, key: 'prazaras-pirmasis', count: 3, names: ['Mirties dvelksmas', 'Kaulų šauksmas', 'Lavonų siena'] },
   { re: /zertahul/i, key: 'zertahulas-paskutinysis', count: 3, names: ['Prakeiksmas', 'Impų palyda', 'Teismo diena'] },
-  { re: /dorianos golem/i, key: 'dorianos-golemas', count: 1, names: ['Smūgis'] },
+  { re: /dorianos golem/i, key: 'dorianos-golemas', count: 1, names: ['Smūgis', 'Akmeninė oda', 'Dorianos įsakymas'] },
   { re: /juodasmakr/i, key: 'kapitonas-juodasmakris', count: 3, names: ['Plėšimas', 'Pirmyn!', 'Patrankų salvė'] },
-  { re: /skrag/i, key: 'inzinierius-skragas', count: 1, names: ['Nestabili bomba'] },
+  { re: /skrag/i, key: 'inzinierius-skragas', count: 1, names: ['Nestabili bomba', 'Parakas visiems', 'Bombų lietus'] },
   { re: /^korvo /i, key: 'korvas', count: 3, names: ['Šešėlio strėlė', 'Varno sparnas', 'Korvo teismas'] },
   { re: /aldar/i, key: 'mokytojas-aldaras', count: 3, names: ['Žaibo smūgis', 'Šviesos pliūpsnis', 'Teisingumo kirtis'] },
 ]

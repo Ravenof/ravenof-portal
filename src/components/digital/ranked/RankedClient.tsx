@@ -8,7 +8,7 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { playUiClick } from '@/lib/ui-sound'
 import { awardGold, RANKED_WIN_REWARD, RANKED_LOSS_REWARD } from '@/lib/economy'
-import { claimRankedReward, getFactionIdMap, getRankedDecks, getRankedOverview, getRankedTop, lockDeck, reportMatch, type RankedOverview, type ReportMatchInput, type TopRow } from '@/lib/ranked/client'
+import { claimRankedReward, getFactionIdMap, getRankedDecks, getRankedOverview, getRankedTop, lockDeck, reportMatch, settleRanked, type RankedOverview, type ReportMatchInput, type ReportStatus, type TopRow } from '@/lib/ranked/client'
 import type { MatchReportResult, PlayerMatchStats } from '@/lib/ranked/types'
 import { RANKED_BOT_BY_SLUG } from '@/lib/ranked/bots'
 import { strategyWeights } from '@/lib/ranked/aiStrategy'
@@ -39,7 +39,7 @@ import { RankedLog } from './RankedLog'
 const TutorialGame = dynamic(() => import('@/components/tutorial/TutorialGame').then((m) => m.TutorialGame), { ssr: false })
 
 type View = 'battle' | 'path' | 'top' | 'log'
-type Flow = 'idle' | 'queue' | 'found' | 'playing' | 'result'
+type Flow = 'idle' | 'queue' | 'found' | 'playing' | 'confirm' | 'result'
 
 type Deck = { id: string; name: string; faction: string | null; factionIcon: string | null; factionColor: string | null }
 
@@ -65,8 +65,11 @@ export function RankedClient() {
   const [covers, setCovers] = useState<Record<number, string>>({})
   const router = useRouter()
   const matchIdRef = useRef<string>('')
+  const confirmRef = useRef(0)
+  useEffect(() => () => { confirmRef.current = -1 }, [])
 
   const load = useCallback(async () => {
+    await settleRanked()
     const r = await getRankedOverview()
     if ('error' in r) { setFailed(r.error); return }
     setFailed(null); setData(r)
@@ -111,7 +114,9 @@ export function RankedClient() {
   const battleDeck = rankedEligible ? (decks?.find((d) => d.id === globalDeck!.id) ?? null) : null
   const selDeckObj = battleDeck
 
-  const startQueue = async () => {
+  const [queueNote, setQueueNote] = useState<string | null>(null)
+  const startQueue = async (note: string | null = null) => {
+    setQueueNote(note)
     if (!battleDeck) { setToast(t('ranked.deckInvalidChange')); return }
     playUiClick()
     await lockDeck(battleDeck.id)
@@ -138,7 +143,21 @@ export function RankedClient() {
     // ekrano chip'ai rodytų visą gautą sumą (flat + RPC bonusas už naują rangą).
     const flatGold = r.result === 'win' ? RANKED_WIN_REWARD : RANKED_LOSS_REWARD
     void awardGold(r.result === 'win' ? 'ranked_win' : 'ranked_loss', flatGold)
-    const res = await reportMatch(input)
+    let res = await reportMatch(input)
+    // 939: prieš žmogų rezultatas galioja, kai jį patvirtina ir varžovas (arba serveris nustato, kad jis pabėgo)
+    if ('status' in res && res.status === 'pending') {
+      const token = ++confirmRef.current
+      const until = Date.now() + 120_000
+      setFlow('confirm')
+      while ('status' in res && res.status === 'pending' && Date.now() < until) {
+        await new Promise((r) => setTimeout(r, 3000))
+        if (confirmRef.current !== token) return               // žaidėjas nebelaukė – serveris užbaigs pats
+        const next = await reportMatch(input)
+        if (confirmRef.current !== token) return
+        if (!('error' in next)) res = next
+      }
+    }
+    if ('status' in res) { setToast(t(`ranked.confirm.${(res as ReportStatus).status}`)); setFlow('idle'); await load(); return }
     if ('error' in res) { setToast(t('ranked.reportFailed', { msg: res.error })); setFlow('idle'); await load(); return }
     setResult({ ...res, goldGained: res.goldGained + flatGold, won: r.result === 'win' })
     setFlow('result')
@@ -147,7 +166,7 @@ export function RankedClient() {
 
   // ── Srauto overlay'ai ──────────────────────────────────────────────────────
   if (flow === 'queue') {
-    return <RankedQueue deckId={battleDeck?.id ?? ''} onCancel={() => setFlow('idle')}
+    return <RankedQueue deckId={battleDeck?.id ?? ''} note={queueNote} onCancel={() => setFlow('idle')}
       onMatch={(o) => { setOpp(o); setFlow('found') }} />
   }
   if (flow === 'found' && opp) {
@@ -168,6 +187,7 @@ export function RankedClient() {
           opponentDeckId={opp.opponentDeckId ?? null}
           opponentName={opp.name}
           onRankedResult={handleResult}
+          onNoShow={() => { void startQueue(t('ranked.confirm.noShow')) }}
           onClose={() => { if (flow === 'playing') { setFlow('idle'); load() } }}
         />
       )
@@ -188,6 +208,18 @@ export function RankedClient() {
         onRankedResult={handleResult}
         onClose={() => { if (flow === 'playing') { setFlow('idle'); load() } }}
       />
+    )
+  }
+  if (flow === 'confirm') {
+    return (
+      <div className="ravenof-body fixed inset-0 z-[160] flex items-center justify-center p-4" data-testid="ranked-confirm" style={{ background: 'radial-gradient(120% 100% at 50% 45%, #100c14 0%, #07060A 70%)' }}>
+        <div role="status" className="w-[min(420px,94vw)] px-6 py-8 text-center" style={{ background: 'var(--ravenof-bg-surface)', border: '1px solid var(--ravenof-border-strong)' }}>
+          <span className="ravenof-spinner" style={{ width: 48, height: 48, display: 'inline-block' }} />
+          <p style={{ font: '700 16px var(--ravenof-font-display)', color: 'var(--ravenof-text-primary)', margin: '18px 0 6px' }}>{t('ranked.confirm.title')}</p>
+          <p style={{ font: '400 14px/1.5 var(--ravenof-font-body)', color: 'var(--ravenof-text-secondary)', margin: '0 0 20px' }}>{t('ranked.confirm.body')}</p>
+          <button type="button" className="ravenof-btn ravenof-btn-secondary mx-auto" style={{ minHeight: 44, minWidth: 160 }} onClick={() => { playUiClick(); confirmRef.current++; setToast(t('ranked.confirm.pending')); setFlow('idle'); void load() }}>{t('ranked.confirm.leave')}</button>
+        </div>
+      </div>
     )
   }
   if (flow === 'result' && result) {

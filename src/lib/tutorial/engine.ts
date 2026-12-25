@@ -84,6 +84,8 @@ export type TutCard = {
   needsMapping?: boolean
   /** resurrectSelf su oncePerGame: ar prisikėlimas jau panaudotas šiame žaidime */
   _resurrectUsed?: boolean
+  /** 939 (Atsitraukimas): kitą kartą iškviestas gaus Magiškąjį skydą. */
+  nextSummonShield?: boolean
   /** Kosmetinis kortos efektas (silver/gold/reverse/holo/prism) – taisyklių NEVEIKIA; keliauja su korta per PvP state. */
   finish?: 'silver' | 'gold' | 'reverse' | 'holo' | 'prism'
 }
@@ -119,7 +121,13 @@ export type BoardUnit = {
   auraStatusApplied?: TutStatus[] // auros uždėtos būsenos (strip'inamos perskaičiuojant auras)
   summonedFrom?: 'play' | 'hand' | 'deck' | 'graveyard'  // iš kur padaras pateko į lauką (aurų „tik iš kapinyno" filtrui)
   tempBuffs?: { atk: number; hp: number; kind: 'endOfTurn' | 'untilNextTurn' | 'thisAttack'; turn: number }[]  // laikini buff'ai (nuiminėjami ėjimo riboje / po atakos)
+  tempKw?: { kw: 'taunt' | 'stealth' | 'shield' | 'sprint'; turn: number }[]  // 939: raktažodžiai iki kito savo ėjimo pradžios
+  guardAtk?: { atk: number; turn: number }  // 939: ataka tik ginantis, iki kito savo ėjimo pradžios
   control?: { from: Side; kind: 'endOfTurn' | 'untilNextTurn'; turn: number }  // laikinai perimta kontrolė (takeControl); from = kam grąžinti, turn = valdytojo turnNumber
+  /** 939: papildomos atakos ŠĮ ėjimą (Kontrpuolimas, Ugninė valia); turn = globalTurn. */
+  bonusAttacks?: { n: number; turn: number; unitsOnly: boolean; noRetaliation: boolean }
+  /** 939: vienu smūgiu patiria ne daugiau kaip max, kol lauke yra src (Seras Goldbergeris). */
+  dmgCap?: { max: number; src: string }
   /** secondAttackVsShield: kurį SAVO ėjimo numerį jau buvo grąžinta ataka (1×/ėjimą). */
   extraShieldAttackTurn?: number
   /** oncePerTurn mapping'ai: raktas (trigeris:indeksas) → globalTurn, kada paskutinį kartą suveikė. */
@@ -173,6 +181,10 @@ export type PlayerState = {
   nextCardCostMods: { delta: number; cardType: string | null }[]
   /** Šio ėjimo visų kortų nuolaida (turnCostDiscount): kaina −amount, bet ne žemiau floor. Nuimama ėjimo pabaigoje. */
   turnCostDiscount?: { amount: number; floor: number }
+  /** 939 (Nekromanto žvilgsnis): vieną iš šių kortų šį ėjimą galima panaudoti nemokamai. */
+  freeOne?: string[]
+  /** 939 (Kraujo duoklė): jei šį ėjimą išleis visą auksą – gaus žalos. */
+  goldEmptyPenalty?: { dmg: number; src: string }[]
 }
 
 export type GameEventType =
@@ -289,7 +301,7 @@ export type GameState = {
   // paspaudus renkamasi taikinys (resolveBattlecry). idx = mapping indeksai kortoje.
   pendingBattlecry?: { side: Side; uid: string; rounds: number; idx: number[] } | null
   /** Paskutinis noras, kuriam žaidėjas renkasi taikinį(-ius) (mappings vykdomi po vieną per resolveLastwish). */
-  pendingLastwish?: { side: Side; cardName: string; mappings: EffectMapping[] } | null
+  pendingLastwish?: { side: Side; cardName: string; mappings: EffectMapping[]; /** 939: kieno efektas (eilė atitinka mappings); turn – ėjimo pradžios / sunaikinimo efektas, ne Paskutinis noras */ names?: { card: string; turn?: boolean; uid?: string }[] } | null
   /** Trumpalaikis ŽMK traukimo kontekstas (nevalomas tarp veiksmų – išvalomas kiekvieno veiksmo pradžioje) */
   rollContext?: RollContext | null
   /** Paskutinis mill (UI animacijai: kortos iš kaladės į kapinyną) */
@@ -314,7 +326,7 @@ export type GameState = {
   winnerTeam?: TeamId | null
 }
 
-export type PendingPeek = { caster: Side; victim: Side; choose: number; cards: TutCard[]; toHand?: boolean }
+export type PendingPeek = { caster: Side; victim: Side; choose: number; cards: TutCard[]; toHand?: boolean; /** 939: pasirinktos – į kaladę, tada traukti N */ toDeck?: { draw: number } }
 /** Laukiantis priešo kaladės viršaus pertvarkymas: žaidėjas nustato eilę. */
 export type PendingArrange = { caster: Side; victim: Side; cards: TutCard[] }
 /** title/titleParams = i18n raktas + parametrai (tekstas gimsta render'e per ltext()). */
@@ -335,6 +347,8 @@ export type PendingChoice = {
   title: string
   titleParams?: Record<string, string | number>
   kind: 'effect' | 'tutorHand'
+  /** 939: kortos, kuri siūlo pasirinkimą, uid („šis padaras gauna …“). */
+  sourceUid?: string
   /** tutorHand: kur keliauja pasirinkta korta (numatyta – ranka). 'deck' = iš kapinyno į kaladę (Elvira Melvija). */
   dest?: 'hand' | 'deck'
   /** dest='deck': kiek kortų dar liko pasirinkti (įskaitant šią). */
@@ -994,7 +1008,13 @@ function absorbsReducedDamage(card: TutCard): boolean {
 }
 /** Žalos mažinimo aura padarui. Grąžina likusią žalą; sugertą dalį iškart gauna ją sugėręs artefaktas
  *  (be ŽMK ir burtų priedų – jie jau įskaičiuoti į pradinę žalą). */
-function reduceDamageByAura(g: GameState, owner: Side, target: BoardUnit, dmg0: number): number {
+function reduceDamageByAura(g: GameState, owner: Side, target: BoardUnit, dmgIn: number): number {
+  let dmg0 = dmgIn
+  const cap = target.dmgCap
+  if (cap && dmg0 > cap.max && allSeats(g).some((sd) => P(g, sd).units.some((u) => u && u.uid === cap.src && u.hp > 0 && !u.statuses.silenced))) {
+    log(g, { t: 'damage', side: owner, cardName: target.card.name, value: cap.max, key: 'battleLog.dmgCapped', params: { card: target.card.name, before: dmg0, dmg: cap.max } })
+    dmg0 = cap.max
+  }
   const redPct = auraDamageReductionPctFor(g, owner, target.uid)
   if (redPct <= 0 || dmg0 <= 0) return dmg0
   const dmg = Math.max(0, Math.round(dmg0 * (1 - redPct / 100)))
@@ -1117,6 +1137,15 @@ function dealToPlayer(g: GameState, target: Side, base: number, actor: Side, use
   if (heroDamageDoubleActive(g)) {
     dmg *= 2
     log(g, { t: 'damage', side: target, key: 'battleLog.auraDoublePlayerDmg', params: { dmg } })
+  }
+  // 939 (Velnio advokatas): savo žaidėjo žalą perima padaras. Žala jau suskaičiuota, todėl be ŽMK ir burtų priedų.
+  const tank = P(g, target).units.find((u) => u && u.hp > 0 && !u.statuses.silenced && u.card.gameplay?.passiveAura?.auraTankPlayer)
+  if (tank) {
+    log(g, { t: 'buff', side: target, cardName: tank.card.name, key: 'battleLog.tankAbsorb', params: { card: tank.card.name, dmg }, src: { side: target, uid: tank.uid } })
+    const rc = g.rollContext; g.rollContext = null
+    try { dealToUnit(g, tank, target, dmg, actor, false) } finally { g.rollContext = rc }
+    checkWin(g)
+    return
   }
   const hpBeforePlayer = playerHpOf(g, target)
   const left = applyPlayerDamage(g, target, dmg)
@@ -1334,7 +1363,8 @@ export function recomputeAuras(g: GameState) {
       const fac = syn.withFaction ?? 0
       const hasPartner = units.some((x) => x.uid !== u.uid && (
         (names.length > 0 && names.includes(x.card.name.trim().toLowerCase())) ||
-        (fac > 0 && x.card.factionId === fac)
+        (fac > 0 && x.card.factionId === fac) ||
+        (!!syn.withAny && !x.isChampion)
       ))
       if (!hasPartner) continue
       if (syn.buffAttack) { u.atk = Math.max(0, u.atk + syn.buffAttack); u.auraAtk = (u.auraAtk ?? 0) + syn.buffAttack }
@@ -1452,6 +1482,7 @@ function killUnitInner(g: GameState, owner: Side, u: BoardUnit) {
     log(g, { t: 'status', side: owner, cardName: u.card.name, key: 'battleLog.cannotDie', params: { card: u.card.name }, src: { side: owner, uid: u.uid } })
     return
   }
+  const deadKw = (['taunt', 'shield', 'stealth', 'sprint'] as const).filter((k) => unitHasKw(u, k))   // 939: trigerio filtrui
   // Paskutinis noras / onDeath mapping'ai – prieš kortai keliaujant į kapinyną
   if (!u.statuses.silenced) {
     const deathMappings = (u.card.mappings ?? []).filter((m) => m.trigger === 'onDeath')
@@ -1519,7 +1550,8 @@ function killUnitInner(g: GameState, owner: Side, u: BoardUnit) {
         uid: u.card.uid + '-res' + g.globalTurn + '-' + idx, card: u.card,
         atk: Math.max(0, (u.card.attack ?? 0) + resAtkMod),
         hp: Math.max(1, resBaseHp + resHpMod),
-        maxHp: Math.max(1, Math.max(u.card.health ?? 1, resBaseHp + resHpMod)),
+        // 939: „grįžta su −2/−2“ – mažesnis ir maksimumas (Maro juokdarys), o ne sužeistas pilno dydžio padaras
+        maxHp: Math.max(1, !m.resurrectHp1 && resHpMod < 0 ? resBaseHp + resHpMod : Math.max(u.card.health ?? 1, resBaseHp + resHpMod)),
         shield: u.card.keywords.includes('shield'),
         stealth: u.card.keywords.includes('stealth'),
         statuses: {}, summonedOnTurn: g.globalTurn, attacksUsed: 0,
@@ -1546,8 +1578,12 @@ function killUnitInner(g: GameState, owner: Side, u: BoardUnit) {
     }
   }
   if (inSlot()) p.units[idx] = null
-  let exiledOrRerouted = !!reroute || toDeck
-  if (toDeck && !reroute) {
+  // 939: paskutinis noras jau grąžino pačią kortą į ranką (Nepailstantysis Zird’as) – antros kopijos į kapinyną nededam
+  const alreadyMoved = allSeats(g).some((sd) => P(g, sd).hand.some((c) => c.uid === u.card.uid))
+  let exiledOrRerouted = !!reroute || toDeck || alreadyMoved
+  if (alreadyMoved) {
+    log(g, { t: 'death', side: owner, cardName: u.card.name, key: 'battleLog.deathToHand.self', params: { card: u.card.name }, sound: 'death', src: { side: owner, uid: u.uid } })
+  } else if (toDeck && !reroute) {
     // Laikinai perimtas padaras grįžta į TIKROJO šeimininko kaladę
     const dp = u.control ? P(g, u.control.from) : p
     dp.deck = shuffle([...dp.deck, u.card])
@@ -1566,7 +1602,10 @@ function killUnitInner(g: GameState, owner: Side, u: BoardUnit) {
     graveOwner.discard.push(u.card)
     log(g, { t: 'death', side: owner, cardName: u.card.name, key: 'battleLog.deathGrave', params: { card: u.card.name }, sound: 'death', src: { side: owner, uid: u.uid } })
   }
-  fireGlobalListeners(g, 'onAnyDeath', { side: owner, subtype: u.card.subtype, faction: u.card.factionId, srcRef: killerRef(g), srcName: unitNameOf(g, killerRef(g)) })
+  // 939: „keliauja ne į kapinyną, o į kaladę“ grąžina BŪTENT šią kortą (jei ji tikrai kapinyne)
+  ;(g as unknown as { __lastDeadUid?: string }).__lastDeadUid = exiledOrRerouted ? undefined : u.card.uid
+  fireGlobalListeners(g, 'onAnyDeath', { side: owner, subtype: u.card.subtype, faction: u.card.factionId, srcRef: killerRef(g), srcName: unitNameOf(g, killerRef(g)), keywords: deadKw, diedAttacking: combatAttacker?.uid === u.uid })
+  ;(g as unknown as { __lastDeadUid?: string }).__lastDeadUid = undefined
   recomputeAuras(g)
   fireOnDestroyCredit(g, u.card.name, exiledOrRerouted ? undefined : u.card)
 }
@@ -1787,6 +1826,23 @@ function expireTempBuffs(g: GameState, s: Side, phase: 'beginTurn' | 'endTurn') 
   }
 }
 
+/** 939: „iki kito savo ėjimo pradžios“ – laikini raktažodžiai ir gynybinė ataka. */
+function expireGuard(g: GameState, s: Side) {
+  const p = P(g, s)
+  for (const u of p.units) {
+    if (!u) continue
+    if (u.guardAtk && u.guardAtk.turn < p.turnNumber) delete u.guardAtk
+    if (!u.tempKw?.length) continue
+    for (const k of u.tempKw.filter((x) => x.turn < p.turnNumber)) {
+      if (k.kw === 'shield') u.shield = false
+      else if (k.kw === 'stealth') u.stealth = false
+      else u.card.keywords = u.card.keywords.filter((x) => x !== k.kw)
+      log(g, { t: 'buff', side: s, cardName: u.card.name, key: 'battleLog.tempBuffEnd', params: { card: u.card.name } })
+    }
+    u.tempKw = u.tempKw.filter((x) => x.turn >= p.turnNumber)
+  }
+}
+
 // „Tik šios atakos metu" buff'ų nuėmimas – kviečiama atakai pasibaigus.
 function expireThisAttackBuffs(g: GameState, s: Side, u: BoardUnit) {
   if (!u.tempBuffs?.length) return
@@ -1857,13 +1913,14 @@ function expireControl(g: GameState, s: Side, phase: 'beginTurn' | 'endTurn') {
   if (moved) recomputeAuras(g)
 }
 
-function discardCardsPrim(g: GameState, s: Side, n: number, chooser: 'caster' | 'opponent' | 'random' = 'random') {
+function discardCardsPrim(g: GameState, s: Side, n: number, chooser: 'caster' | 'opponent' | 'random' | 'blind' = 'random') {
   const p = P(g, s)
   for (let i = 0; i < n && p.hand.length > 0; i++) {
     // 'random'  – pigiausia korta (deterministinis, kaip iki šiol)
     // 'caster'  – kortos savininkas metą pigiausią (jam palankiausia)
     // 'opponent'– priešininkas renka BRANGIAUSIĄ (jam palankiausia)
-    const idx = chooser === 'opponent'
+    // 'blind'   – tikrai atsitiktinė (939)
+    const idx = chooser === 'blind' ? Math.floor(rng() * p.hand.length) : chooser === 'opponent'
       ? p.hand.reduce((best, c, ci) => (c.gold > p.hand[best].gold ? ci : best), 0)
       : p.hand.reduce((best, c, ci) => (c.gold < p.hand[best].gold ? ci : best), 0)
     const [c] = p.hand.splice(idx, 1)
@@ -2425,7 +2482,10 @@ function reviveCardsPrim(g: GameState, s: Side, cards: TutCard[], stats?: { atk?
     const slot = freeUnitSlot(g, p)
     if (slot === -1) { log(g, { t: 'blocked', side: s, key: 'battleLog.zoneFullRaise' }); return }
     // pašalinam iš bet kurio kapinyno (mirus korta nukeliavo į savininko kapinyną)
-    for (const sd of ['you', 'ai'] as Side[]) { const dp = P(g, sd); const j = dp.discard.findIndex((c) => c.uid === card.uid); if (j !== -1) { dp.discard.splice(j, 1); break } }
+    // 939: jei kortos kapinyne jau nėra (grįžo į kaladę ar ranką) – prikelti nėra ko (anksčiau atsirasdavo antra kopija)
+    const grave = allSeats(g).map((sd) => P(g, sd)).find((dp) => dp.discard.some((c) => c.uid === card.uid))
+    if (!grave) { log(g, { t: 'blocked', side: s, key: 'battleLog.noSummonTarget' }); continue }
+    grave.discard = grave.discard.filter((c) => c.uid !== card.uid)
     if (!placeUnit(g, p, card, '-rev' + g.globalTurn + '-' + slot, 'graveyard')) return
     // Fiksuoti prikelto padaro statai (pvz. Valkirija: 1/1)
     if (stats && (stats.atk != null || stats.hp != null)) {
@@ -2548,12 +2608,135 @@ export function resolvePeekDiscard(g: GameState, chosenUids: string[]): { ok: bo
   const pk = g.pendingPeek
   if (!pk) return { ok: true }
   const vp = P(g, pk.victim)
+  if (pk.toDeck) {   // 939 (Magiški atradimai): pasirinktos – į kaladę, tada traukiama
+    const p = P(g, pk.caster)
+    const pick = new Set((chosenUids.length ? chosenUids : pk.cards.map((c) => c.uid)).slice(0, pk.choose))
+    g.pendingPeek = null
+    putHandToDeck(g, pk.caster, p.hand.filter((c) => pick.has(c.uid)), pk.toDeck.draw)
+    return { ok: true }
+  }
   const chosen = new Set(chosenUids.slice(0, pk.choose))
   for (const c of pk.cards) if (chosen.has(c.uid)) vp.discard.push(c)
   for (const c of pk.cards) if (!chosen.has(c.uid)) { if (pk.toHand) { if (vp.hand.length < 10) vp.hand.push(c); else vp.discard.push(c) } else vp.deck.push(c) }
   log(g, { t: 'play', side: pk.caster, key: pk.toHand ? 'battleLog.peekResultHand' : 'battleLog.peekResultDiscard', params: { kept: pk.cards.length - chosen.size, n: chosen.size, victim: tref(`battleLog.sideGen.${SK(pk.victim)}`) } })
   g.pendingPeek = null
   return { ok: true }
+}
+
+// ── 939: kortų tekstų patikros efektai ───────────────────────────────────────
+function putHandToDeck(g: GameState, s: Side, cards: TutCard[], draw: number) {
+  const p = P(g, s)
+  const ids = new Set(cards.map((c) => c.uid))
+  p.hand = p.hand.filter((c) => !ids.has(c.uid))
+  p.deck = shuffle([...p.deck, ...cards])
+  log(g, { t: 'zmkReshuffle', side: s, key: `battleLog.handToDeck.${SK(s)}`, params: { n: cards.length } })
+  if (draw > 0) drawCards(g, s, draw)
+}
+function handToDeckPrim(g: GameState, s: Side, n: number, draw: number) {
+  const p = P(g, s)
+  const k = Math.min(n, p.hand.length)
+  if (k > 0 && k < p.hand.length && human(g, s)) {
+    g.pendingPeek = { caster: s, victim: s, choose: k, cards: [...p.hand], toDeck: { draw } }
+    log(g, { t: 'play', side: s, key: 'battleLog.handToDeckChoose', params: { n: k } })
+    return
+  }
+  putHandToDeck(g, s, [...p.hand].sort((a, b) => (b.gold ?? 0) - (a.gold ?? 0)).slice(0, k), draw)   // DI: brangiausios (dar neįperkamos)
+}
+function returnDeadToDeckPrim(g: GameState, uid: string, bottom: boolean): boolean {
+  for (const sd of allSeats(g)) {
+    const p = P(g, sd)
+    const i = p.discard.findIndex((c) => c.uid === uid)
+    if (i === -1) continue
+    const [c] = p.discard.splice(i, 1)
+    p.deck = bottom ? [c, ...p.deck] : shuffle([...p.deck, c])   // kaladės galas = viršus
+    log(g, { t: 'zmkReshuffle', side: sd, cardName: c.name, key: bottom ? 'battleLog.deadToDeckBottom' : 'battleLog.deathToDeck', params: { card: c.name } })
+    return true
+  }
+  return false
+}
+/** Traukia po vieną (su prakeiksmais, nuovargiu ir trigeriais); ištrauktas padaras iškart iškviečiamas arba išmetamas. */
+function drawAndSummonPrim(g: GameState, s: Side, n: number, opts: { rest: 'hand' | 'deck' | 'discard'; unitTo: 'summon' | 'discard'; keyword?: TutKeyword }) {
+  const p = P(g, s)
+  const back: TutCard[] = []
+  for (let i = 0; i < n && !g.winner; i++) {
+    const before = new Set(p.hand.map((c) => c.uid))
+    drawCards(g, s, 1)
+    const c = p.hand.find((x) => !before.has(x.uid))
+    if (!c) continue
+    const isUnit = c.type === 'unit' && (!opts.keyword || c.keywords.includes(opts.keyword))
+    const take = () => { p.hand = p.hand.filter((x) => x.uid !== c.uid) }
+    if (isUnit && opts.unitTo === 'discard') { take(); p.discard.push(c); log(g, { t: 'discardGold', side: s, cardName: c.name, key: `battleLog.discard.${SK(s)}`, params: { card: c.name } }); continue }
+    if (isUnit && freeUnitSlot(g, p) !== -1) {
+      take()
+      placeUnit(g, p, c, '-ds' + g.globalTurn + '-' + nextSummonSeq(g), 'deck')
+      log(g, { t: 'play', side: s, cardName: c.name, key: 'battleLog.summonByEffect', params: { card: c.name }, sound: 'summon', fromZone: 'deck' })
+      afterSummon(g, s, c, 'deck')
+      continue
+    }
+    if (opts.rest === 'hand') continue
+    take()
+    if (opts.rest === 'discard') p.discard.push(c)
+    else back.push(c)
+  }
+  if (back.length > 0) { p.deck = shuffle([...p.deck, ...back]); log(g, { t: 'zmkReshuffle', side: s, key: `battleLog.handToDeck.${SK(s)}`, params: { n: back.length } }) }
+}
+function revealHandPrim(g: GameState, whose: Side, viewer: Side) {
+  const cards = [...P(g, whose).hand]
+  const owner = tref(`battleLog.sideGen.${SK(whose)}`)
+  if (cards.length === 0) { log(g, { t: 'blocked', side: viewer, key: 'battleLog.revealHandEmpty', params: { owner } }); return }
+  if (human(g, viewer)) g.pendingReveal = { caster: viewer, whoseDeck: whose, title: 'battleLog.revealTitleHand', titleParams: { owner }, cards }
+  log(g, { t: 'play', side: viewer, key: 'battleLog.revealHand', params: { caster: tref(`battleLog.side.${SK(viewer)}`), owner, n: cards.length } })
+}
+function destroyCursesPrim(g: GameState, victim: Side, n: number, srcName: string): number {
+  const p = P(g, victim)
+  let k = 0
+  for (let i = 0; i < n; i++) {
+    const ix = p.deck.findIndex((c) => c.type === 'curse')
+    if (ix === -1) break
+    const [c] = p.deck.splice(ix, 1)
+    k++
+    log(g, { t: 'curse', side: victim, cardName: c.name, key: 'battleLog.curseDestroyed', params: { src: srcName, card: c.name } })
+  }
+  return k
+}
+function setGoldEmptyPenaltyPrim(g: GameState, s: Side, dmg: number, srcName: string) {
+  (P(g, s).goldEmptyPenalty ??= []).push({ dmg, src: srcName })
+  log(g, { t: 'curse', side: s, cardName: srcName, key: 'battleLog.goldEmptyWarn', params: { card: srcName, dmg } })
+}
+/** Traukia, kol ištraukiama nurodyto tipo korta (visos ištrauktos lieka rankoje). */
+function drawUntilTypePrim(g: GameState, s: Side, type: string) {
+  const p = P(g, s)
+  if (!p.deck.some((c) => c.type === type)) { log(g, { t: 'blocked', side: s, key: 'battleLog.deckNoDraw' }); return }
+  for (let i = 0; i < 40 && !g.winner && p.deck.length > 0 && p.hand.length < 10; i++) {
+    const before = new Set(p.hand.map((c) => c.uid))
+    drawCards(g, s, 1)
+    if (p.hand.some((c) => !before.has(c.uid) && c.type === type)) return
+  }
+}
+function drawFreeOnePrim(g: GameState, s: Side, n: number, srcName: string) {
+  const p = P(g, s)
+  const before = new Set(p.hand.map((c) => c.uid))
+  drawCards(g, s, n)
+  const fresh = p.hand.filter((c) => !before.has(c.uid)).map((c) => c.uid)
+  if (fresh.length === 0 || g.winner) return
+  p.freeOne = fresh
+  log(g, { t: 'gold', side: s, key: `battleLog.freeOne.${SK(s)}`, params: { src: srcName, n: fresh.length } })
+}
+function buffSpellHurtsNow(g: GameState): boolean {
+  return allSeats(g).some((sd) => ownAuras(g, sd).some((a) => a.auraBuffSpellHurts))
+}
+/** Ėjimo pradžios efektas „pasirinktam …“: žaidėjas renkasi pats (tas pats langas kaip Paskutiniam norui). */
+function queueTurnChoicePrim(g: GameState, s: Side, cardName: string, m: EffectMapping, sourceUid?: string): boolean {
+  if (!human(g, s) || g.winner || !mappingNeedsSelection(m)) return false
+  if (!(m.targetTypes?.length) && ['self', 'selfUnit', 'ownPlayer', 'enemyPlayer'].includes(m.target)) return false
+  if (m.condition || selectableTargetCount(g, s, m) === 0) return false
+  if (g.pendingLastwish && g.pendingLastwish.side !== s) flushPendingLastwish(g)
+  const q = g.pendingLastwish ?? (g.pendingLastwish = { side: s, cardName, mappings: [] })
+  while ((q.names ??= []).length < q.mappings.length) q.names.push({ card: q.cardName })
+  q.mappings.push({ ...m })
+  q.names.push({ card: cardName, turn: true, uid: sourceUid })
+  log(g, { t: 'battlecry', side: s, cardName, key: 'battleLog.battlecryAwaitTarget', params: { card: cardName } })
+  return true
 }
 
 // Parodo kaladės viršutines `count` kortas (tik skaitymui, nepašalina).
@@ -2650,7 +2833,8 @@ let combatAttacker: { side: Side; uid: string } | null = null
 let pendingAttackMod: { uid: string; mult: number; split: boolean } | null = null
 function setAttackModPrim(g: GameState, s: Side, uid: string | undefined, mult: number, splitSelf: boolean, srcName: string) {
   if (!uid || !combatAttackPending || combatAttackPending !== uid) return   // ne atakos metu – nieko
-  pendingAttackMod = { uid, mult, split: splitSelf }
+  const prev = pendingAttackMod?.uid === uid ? pendingAttackMod : null
+  pendingAttackMod = { uid, mult: mult * (prev?.mult ?? 1), split: splitSelf || !!prev?.split }
   log(g, { t: 'buff', side: s, cardName: srcName, src: { side: s, uid }, key: splitSelf ? 'battleLog.attackMod.split' : mult >= 1 ? 'battleLog.attackMod.up' : 'battleLog.attackMod.down', params: { card: srcName, mult: String(mult).replace('.', ',') } })
 }
 /** 851: puolančio padaro uid, kol vykdomi jo onAttack efektai (kad attackDamageMod galiotų tik tada). */
@@ -2671,7 +2855,7 @@ function autoTriggerSource(g: GameState, trigger: string): TargetRef | undefined
   return undefined
 }
 
-function fireGlobalListeners(g: GameState, trigger: 'onAnyDeath' | 'onAnyAttack' | 'onAnySummon' | 'onAnyPlay' | 'onAnyDamage' | 'onAnyHeal' | 'onAnyDraw' | 'onAnyDiscard' | 'onAnyStatus' | 'onAnyGold' | 'onAnyTurnStart' | 'onAnyTurnEnd' | 'onAnyCast' | 'onAnyArtifact' | 'onAnyChampion' | 'onAnyCurse' | 'onOpponentGoldEmpty', ctx?: { side?: Side; subtype?: string | null; source?: SummonSource; spellType?: SpellType; faction?: number | null; status?: StatusOrKeyword; srcRef?: TargetRef; srcName?: string; spellTargets?: { kind: string; uid?: string }[]; hitUid?: string }) {
+function fireGlobalListeners(g: GameState, trigger: 'onAnyDeath' | 'onAnyAttack' | 'onAnySummon' | 'onAnyPlay' | 'onAnyDamage' | 'onAnyHeal' | 'onAnyDraw' | 'onAnyDiscard' | 'onAnyStatus' | 'onAnyGold' | 'onAnyGoldLoss' | 'onAnyTurnStart' | 'onAnyTurnEnd' | 'onAnyCast' | 'onAnyArtifact' | 'onAnyChampion' | 'onAnyCurse' | 'onOpponentGoldEmpty', ctx?: { attack?: { kind: 'player' | 'unit' | 'other'; uid?: string }; keywords?: readonly string[]; diedAttacking?: boolean; side?: Side; subtype?: string | null; source?: SummonSource; spellType?: SpellType; faction?: number | null; status?: StatusOrKeyword; srcRef?: TargetRef; srcName?: string; spellTargets?: { kind: string; uid?: string }[]; hitUid?: string }) {
   if (firingGlobal || g.winner) return
   firingGlobal = true
   // Reakcijų kontekstas: TIKSLI korta (runtime uid), kurios veiksmas suaktyvino
@@ -2697,6 +2881,14 @@ function fireGlobalListeners(g: GameState, trigger: 'onAnyDeath' | 'onAnyAttack'
         const has = kw === 'shield' ? !!su.shield : kw === 'stealth' ? !!su.stealth : (su.card.keywords.includes(kw) || !!su.auraKw?.includes(kw))
         if (!has) return false
       }
+      // 939: raktažodis žuvusiam (onAnyDeath) arba puolamam (onAnyAttack) padarui
+      if (m.triggerKeyword && trigger === 'onAnyDeath' && !ctx?.keywords?.includes(m.triggerKeyword)) return false
+      if (m.triggerKeyword && trigger === 'onAnyAttack') {
+        const du = ctx?.attack?.uid ? allSeats(g).flatMap((x) => P(g, x).units).find((x) => x?.uid === ctx.attack?.uid) : null
+        if (!du || !unitHasKw(du, m.triggerKeyword)) return false
+      }
+      if (m.triggerDiedAttacking && !ctx?.diedAttacking) return false
+      if (m.attackOn && trigger === 'onAnyAttack' && ctx?.attack?.kind !== m.attackOn) return false
       // onAnyStatus: filtras pagal konkrečią būseną / raktažodį
       if (m.triggerStatus && trigger === 'onAnyStatus' && ctx?.status !== m.triggerStatus) return false
       if (m.triggerSpellType && trigger === 'onAnyCast' && m.triggerSpellType !== ctx?.spellType) return false
@@ -2738,7 +2930,7 @@ function fireGlobalListeners(g: GameState, trigger: 'onAnyDeath' | 'onAnyAttack'
             if (fired[k] === g.globalTurn) continue
             fired[k] = g.globalTurn
           }
-          applyMapping(gameApi, g, sd, m, { sourceName: c.card.name, sourceUid: c.uid, depth: 2 })
+          applyMapping(gameApi, g, sd, m, { sourceName: c.card.name, sourceUid: c.uid, depth: 2, spellTargets: ctx?.spellTargets })
           if (g.winner) return
         }
       }
@@ -2767,7 +2959,7 @@ function fireGlobalListeners(g: GameState, trigger: 'onAnyDeath' | 'onAnyAttack'
         })
         // Sunaudojam reakciją prieš taikant efektą (kad netriggerintų savęs rekursyviai)
         pp.reactions[ri] = null
-        pp.discard.push(r.card)
+        if (!recycleSpell(g, sd, r.card)) pp.discard.push(r.card)
         beginTargetCapture(r.uid)   // renkam TIK šios reakcijos taikinius
         reactionFxDepth++          // šių efektų log'ai gaus `viaReaction` (be antro projektilo)
         let capturedTargets: TargetRef[] = []
@@ -2803,7 +2995,7 @@ function fireGlobalListeners(g: GameState, trigger: 'onAnyDeath' | 'onAnyAttack'
  */
 function activateCurseCard(g: GameState, victim: Side, c: TutCard, via: 'drawn' | 'forced') {
   const p = P(g, victim)
-  p.discard.push(c)
+  if (!recycleSpell(g, victim, c)) p.discard.push(c)
   log(g, { t: 'curse', side: victim, cardName: c.name, key: via === 'drawn' ? `battleLog.curseDrawn.${SK(victim)}` : 'battleLog.curseForced',
     params: { card: c.name, owner: tref(`battleLog.sideGen.${SK(victim)}`) }, sound: 'curse' })
   const curseCaster: Side = other(victim)
@@ -2885,6 +3077,14 @@ function fieldKillLastwishSummon(g: GameState, s: Side, card: TutCard) {
 
 /** Iškvietimo (padaro įėjimo į lauką) globalus trigeris. source = iš kur atsirado. */
 function afterSummon(g: GameState, s: Side, card: TutCard, source: SummonSource = 'play') {
+  if (card.nextSummonShield) {
+    delete card.nextSummonShield
+    const nu = P(g, s).units.find((x) => x?.uid === (g as unknown as { __lastSummonedUid?: string }).__lastSummonedUid)
+    if (nu && nu.card === card && !nu.shield) {
+      nu.shield = true
+      log(g, { t: 'buff', side: s, cardName: card.name, statusEvt: 'apply', statusId: 'shield', src: { side: s, uid: nu.uid }, key: 'battleLog.keywordGained', params: { card: card.name, keyword: tref('statusEffects.shield.name') } })
+    }
+  }
   recomputeAuras(g)
   // visi iskvietimai (suzaidus ir efektais) eina per cia - tinkama vieta zymeti frakcija
   if (card.factionId != null && !P(g, s).summonedFactionsThisTurn.includes(card.factionId)) {
@@ -2939,8 +3139,8 @@ function flushPendingLastwish(g: GameState) {
   const pl = g.pendingLastwish
   if (!pl) return
   g.pendingLastwish = null
-  for (const m of pl.mappings) {
-    applyMapping(gameApi, g, pl.side, m, { sourceName: pl.cardName, depth: 0 })
+  for (const [i, m] of pl.mappings.entries()) {
+    applyMapping(gameApi, g, pl.side, m, { sourceName: pl.names?.[i]?.card ?? pl.cardName, sourceUid: pl.names?.[i]?.uid, depth: 0 })
     if (g.winner) break
   }
   checkWin(g)
@@ -2952,12 +3152,15 @@ export function resolvePendingLastwish(g: GameState, targets: TargetRef[]): { ok
   if (!pl) return { ok: true }
   // Netinkamas taikinys → atmetam ir paliekam laukimą (mapping'as NEnuimamas iš eilės)
   if (pl.mappings[0] && !chosenTargetsLegal(g, pl.side, [pl.mappings[0]], { targets })) return { ok: false, reason: 'battleLog.err.invalidTarget' }
+  // 939: Kovos šūksnio „savo padarą“ – ne pačią kortą
+  { const id = pl.names?.[0]?.uid; if (id && pl.mappings[0]?.trigger === 'onSummon' && targets.some((x) => 'uid' in x && x.uid === id)) return { ok: false, reason: 'battleLog.err.invalidTarget' } }
   const m = pl.mappings.shift()
+  const src = pl.names?.shift()
   if (!pl.mappings.length) g.pendingLastwish = null
   if (m) {
     const resolved = targets.map(toResolved)
     applyMapping(gameApi, g, pl.side, m, {
-      sourceName: pl.cardName, depth: 0,
+      sourceName: src?.card ?? pl.cardName, sourceUid: src?.uid, depth: 0,
       chosenTarget: resolved.length === 1 ? resolved[0] : undefined,
       chosenTargets: resolved.length > 1 ? resolved : undefined,
     })
@@ -3090,8 +3293,10 @@ function gainGoldPrim(g: GameState, s: Side, n: number, srcName: string) {
 
 function loseGoldPrim(g: GameState, s: Side, n: number, srcName: string) {
   const p = P(g, s)
+  const had = p.gold
   p.gold = Math.max(0, p.gold - n)
   log(g, { t: 'gold', side: s, value: -n, key: `battleLog.goldLose.${SK(s)}`, params: { gold: n, src: srcName } })
+  if (p.gold < had) fireGlobalListeners(g, 'onAnyGoldLoss', { side: s })
 }
 
 /**
@@ -3309,13 +3514,13 @@ function tutorToHandPrim(g: GameState, caster: Side, opts: { zone?: 'deck' | 'di
 }
 
 // ── chooseEffect: žaidėjas renkasi 1 iš variantų (pop-up); AI auto 1-as ───────
-function chooseEffectPrim(g: GameState, caster: Side, sourceName: string, branches: EffectMapping[][], labels: string[], chooser?: Side) {
+function chooseEffectPrim(g: GameState, caster: Side, sourceName: string, branches: EffectMapping[][], labels: string[], chooser?: Side, sourceUid?: string) {
   if (branches.length === 0) return
   const who: Side = chooser ?? caster
   if (human(g, who)) {
     // Pop-up rodomas tam, kas renkasi (chooser). Efektai vykdomi kerėtojo (caster) vardu.
     g.pendingChoice = {
-      caster, chooser: who, sourceName, kind: 'effect',
+      caster, chooser: who, sourceName, sourceUid, kind: 'effect',
       title: 'battleLog.chooseEffect',
       titleParams: { src: sourceName },
       options: branches.map((_, i) => ({ label: labels[i] || t('battleLog.variant', { n: i + 1 }) })),
@@ -3325,7 +3530,7 @@ function chooseEffectPrim(g: GameState, caster: Side, sourceName: string, branch
   }
   // AI renkasi – paprastas euristinis: 1-as variantas (vykdomas caster vardu)
   for (const m of branches[0]) {
-    applyMapping(gameApi, g, caster, m, { sourceName, depth: 1 })
+    applyMapping(gameApi, g, caster, m, { sourceName, sourceUid, depth: 1 })
     if (g.winner) return
   }
 }
@@ -3345,7 +3550,7 @@ export function resolveChoice(g: GameState, index: number): { ok: boolean; reaso
       // AI/svečiui (caster 'ai') — auto-pick, kaip ir pendingBattlecry kanone.
       if (human(g, pc.caster) && mappingNeedsSelection(m)
         && applyTargetFilters(g, m, resolveMappingTargets(g, pc.caster, m)).length > 0) { manual.push(m); continue }
-      applyMapping(gameApi, g, pc.caster, m, { sourceName: pc.sourceName, depth: 1 })
+      applyMapping(gameApi, g, pc.caster, m, { sourceName: pc.sourceName, sourceUid: pc.sourceUid, depth: 1 })
       if (g.winner) break
     }
     if (manual.length > 0 && !g.winner) {
@@ -3423,6 +3628,16 @@ export const gameApi: GameApi = {
   castEffectFromGraveyard: (g, s, sourceUid, sourceName, fromSide, filter) => castGraveyardEffectPrim(g, s, sourceUid, sourceName, fromSide, filter),
   takeControlUnit: takeControlUnitPrim,
   forceCurseActivation: forceCurseActivationPrim,
+  returnDeadToDeck: returnDeadToDeckPrim,
+  drawAndSummon: drawAndSummonPrim,
+  revealHand: revealHandPrim,
+  handToDeck: handToDeckPrim,
+  destroyCurses: destroyCursesPrim,
+  setGoldEmptyPenalty: setGoldEmptyPenaltyPrim,
+  drawUntilType: drawUntilTypePrim,
+  drawFreeOne: drawFreeOnePrim,
+  buffSpellHurts: buffSpellHurtsNow,
+  queueTurnChoice: queueTurnChoicePrim,
   drawZmkVisual: drawZmkVisualPrim,
   removeZmkCard: removeZmkCardPrim,
   setSpellDiscount: setSpellDiscountPrim,
@@ -3438,6 +3653,7 @@ export const gameApi: GameApi = {
 
 /** Reali kortos kaina su lauko pasyvais (burtai/padarai gali kainuoti kitaip). */
 export function effectiveCost(g: GameState, s: Side, card: TutCard): number {
+  if (P(g, s).freeOne?.includes(card.uid)) return 0   // 939: „vieną iš jų iškart panaudokite nemokamai“
   let cost = card.gold
   if (card.type === 'spell') cost += fieldEngine.spellCostDelta(g, s) - P(g, s).spellDiscountNext
   if (card.type === 'unit') cost += fieldEngine.unitCostDelta(g, s)
@@ -3475,6 +3691,8 @@ function auraCostReductionFor(g: GameState, s: Side, card: TutCard): number {
     ]
     for (const c of srcs) {
       const cfg = c.card.gameplay?.passiveAura
+      // 939: priešininko kortoms – brangiau (Kapitono Teleskopas: savo padarams −100, priešo +100)
+      if (cfg?.auraCostEnemyDelta && !sameTeam(g, sd, s) && (!cfg.auraCostCardType || card.type === cfg.auraCostCardType)) red -= cfg.auraCostEnemyDelta
       if (!cfg?.auraCostReduction) continue
       const scope = cfg.auraScope ?? 'friendly'
       const sideMatch = scope === 'all' || (scope === 'friendly' ? sameTeam(g, sd, s) : !sameTeam(g, sd, s))
@@ -3539,14 +3757,15 @@ function resolvePendingResurrect(g: GameState, s: Side, phase: 'endOfTurn' | 'st
       continue                                  // korta lieka kapinyne
     }
     const di = p.discard.findIndex((c) => c.uid === pr.card.uid)
-    if (di !== -1) p.discard.splice(di, 1)
+    if (di === -1) continue   // 939: kortos kapinyne nebėra (jau prikelta ar grįžo į kaladę)
+    p.discard.splice(di, 1)
 
     const prBaseHp = pr.hp1 ? 1 : (pr.card.health ?? 1)
     const nu: BoardUnit = {
       uid: pr.card.uid + '-res' + g.globalTurn + '-' + slot, card: pr.card,
       atk: Math.max(0, (pr.card.attack ?? 0) + (pr.atkMod ?? 0)),
       hp: Math.max(1, prBaseHp + (pr.hpMod ?? 0)),
-      maxHp: Math.max(1, Math.max(pr.card.health ?? 1, prBaseHp + (pr.hpMod ?? 0))),
+      maxHp: Math.max(1, !pr.hp1 && (pr.hpMod ?? 0) < 0 ? prBaseHp + (pr.hpMod ?? 0) : Math.max(pr.card.health ?? 1, prBaseHp + (pr.hpMod ?? 0))),
       shield: pr.card.keywords.includes('shield'),
       stealth: pr.card.keywords.includes('stealth'),
       statuses: {}, summonedOnTurn: g.globalTurn, attacksUsed: 0,
@@ -3594,6 +3813,7 @@ function seatBeginTurn(g: GameState, s: Side): GameState {
     }
   }
   expireTempBuffs(g, s, 'beginTurn')
+  expireGuard(g, s)
   expireControl(g, s, 'beginTurn')
   // Lauko pasyvas: ėjimo pradžioje aktyvus žaidėjas grąžina VIENĄ padarą iš lauko
   // (savo ARBA priešo – korta grįžta jos savininkui į ranką).
@@ -3679,6 +3899,7 @@ function seatBeginTurn(g: GameState, s: Side): GameState {
     p.gold -= pen
     log(g, { t: 'gold', side: s, value: -pen, key: `battleLog.goldPenalty.${SK(s)}`, params: { gold: pen, left: p.gold } })
     p.goldPenaltyNextTurn = 0
+    if (pen > 0) fireGlobalListeners(g, 'onAnyGoldLoss', { side: s })
   }
   return g
 }
@@ -3701,6 +3922,8 @@ function seatEndTurn(g: GameState, s: Side): GameState {
   if (g.pendingReturn?.side === s) g.pendingReturn = null  // nespėjo pasirinkti – praleidžiama
   if (g.pendingBattlecry?.side === s) flushPendingBattlecry(g)  // nepasirinko taikinio → auto
   if (g.pendingLastwish?.side === s) flushPendingLastwish(g)     // nepasirinko Paskutinio noro taikinio → auto
+  p.freeOne = undefined
+  p.goldEmptyPenalty = undefined
   p.turnCostDiscount = undefined  // „šį ėjimą kortos kainuoja X pigiau" baigiasi
   p.zmkRemap = undefined          // ŽMK reikšmių pakeitimai galioja tik šį ėjimą
   // Priešo uždėtos būsenos (until x.5): kaustė visą šį ėjimą — nuimamos jo pabaigoje,
@@ -3794,14 +4017,40 @@ export function discardForGold(g: GameState, s: Side, uid: string): PlayResult {
   return { ok: true }
 }
 
+/** 939: savos pusės veikiančių (nenutildytų) kortų auros. */
+function ownAuras(g: GameState, s: Side): NonNullable<PassiveAura>[] {
+  const p = P(g, s)
+  return [...p.units.filter((u) => u && !u.statuses.silenced), ...p.artifacts].flatMap((c) => (c?.card.gameplay?.passiveAura ? [c.card.gameplay.passiveAura] : []))
+}
+/** 939 (Didžioji Aelotės menė): panaudotas burtas / reakcija – į savininko kaladę, prakeiksmas – į aukos kaladę. */
+function recycleSpell(g: GameState, owner: Side, card: TutCard): boolean {
+  if (!fieldEngine.recycleSpells(g, owner)) return false
+  const p = P(g, owner)
+  p.deck = shuffle([...p.deck, card])
+  log(g, { t: 'field', side: owner, cardName: g.field?.card.name, key: 'battleLog.recycledToDeck', params: { card: card.name, owner: tref(`battleLog.sideGen.${SK(owner)}`) } })
+  return true
+}
+
 export function playCard(g: GameState, s: Side, uid: string, opts?: { target?: TargetRef; targets?: TargetRef[]; sacrificeUid?: string; tributeHandUid?: string; tributeHandUids?: string[]; slot?: number }): PlayResult {
   combatAttacker = null
   if (g.summonChain?.length) flushSummonChain(g)  // saugiklis: grandinė niekada nepasimeta
   const pp = P(g, s)
   const playedCard = pp.hand.find((c) => c.uid === uid)
   const goldBefore = pp.gold
+  const free = pp.freeOne
   const r = playCardInner(g, s, uid, opts)
   if (r.ok && playedCard) consumeCardCostMods(g, s, playedCard)
+  if (r.ok && free?.includes(uid) && pp.freeOne === free) pp.freeOne = undefined   // nemokama – tik viena
+  // 939 (Kraujo duoklė): auka šį ėjimą išleido visą auksą
+  if (r.ok && goldBefore > 0 && pp.gold === 0 && !g.winner && pp.goldEmptyPenalty?.length) {
+    const list = pp.goldEmptyPenalty
+    pp.goldEmptyPenalty = undefined
+    g.rollContext = null
+    for (const x of list) if (!g.winner) {
+      log(g, { t: 'curse', side: s, cardName: x.src, key: 'battleLog.goldEmptyHit', params: { card: x.src, dmg: x.dmg }, sound: 'curse' })
+      dealToPlayer(g, s, x.dmg, other(s), true)
+    }
+  }
   // „Kai priešininkas išnaudoja visą auksą" – fire'inam priešo kortoms (jos reaguoja į TAVO 0 aukso).
   if (r.ok && goldBefore > 0 && pp.gold === 0 && !g.winner) fireGlobalListeners(g, 'onOpponentGoldEmpty', { side: s })
   return r
@@ -3846,7 +4095,12 @@ function playCardInner(g: GameState, s: Side, uid: string, opts?: { target?: Tar
       log(g, { t: 'play', side: s, cardName: card.name, value: cost, key: `battleLog.${card.keywords.includes('sprint') ? 'playUnitSprint' : 'playUnit'}.${SK(s)}`, params: { card: card.name, cost }, src: { side: s, uid: u.uid }, sound: 'summon' })
       afterSummon(g, s, card, 'play')
       afterPlay(g, s, card)
-      const summonMappings = (card.mappings ?? []).filter((m) => m.trigger === 'onSummon' || m.trigger === 'onPlay')
+      const allSummon = (card.mappings ?? []).filter((m) => m.trigger === 'onSummon' || m.trigger === 'onPlay')
+      // 939: antras „pasirinktas“ taikinys (Doriana: priešo ir savo padaras) – pirmajam skirtas taikinys jam netinka,
+      // todėl po Kovos šūksnio žaidėjas pasirenka ir jį (anksčiau parinkdavo žaidimas).
+      const late = human(g, s) && opts?.target && allSummon.length > 1
+        ? allSummon.filter((m) => mappingNeedsSelection(m) && !isLegalChosenTarget(g, s, m, opts.target!) && selectableTargetCount(g, s, m, u.uid) > 0) : []
+      const summonMappings = allSummon.filter((m) => !late.includes(m))
       // Lauko pasyvas: Kovos šūksniai suveikia 2 kartus
       const bcRounds = fieldEngine.battlecryTwice(g, s) ? 2 : 1
       if (summonMappings.length > 0) {
@@ -3871,6 +4125,7 @@ function playCardInner(g: GameState, s: Side, uid: string, opts?: { target?: Tar
           else applyAutoEffect(g, s, card.effect, card.name)
         }
       }
+      for (const m of late) queueTurnChoicePrim(g, s, card.name, m, u.uid)
       // lauko onSummon trigger'iai
       fireTrigger(gameApi, g, s, 'onSummon', 1)
       // Lauko pasyvas: padaras su Paskutiniu noru žūsta iškart (po battlecry)
@@ -3926,20 +4181,25 @@ function playCardInner(g: GameState, s: Side, uid: string, opts?: { target?: Tar
       if (g.spellCountered) {
         g.spellCountered = false
         log(g, { t: 'spell', side: s, cardName: card.name, key: 'battleLog.spellCountered', params: { card: card.name } })
-        p.discard.push(card)
+        if (!recycleSpell(g, s, card)) p.discard.push(card)
         afterPlay(g, s, card)
         return { ok: true }
       }
       if (spellMappings.length > 0) {
-        for (const m of spellMappings) {
-          applyMapping(gameApi, g, s, m, { sourceName: card.name, chosenTarget: opts?.target ? toResolved(opts.target) : undefined, chosenTargets: opts?.targets?.map(toResolved), depth: 0 })
-          if (g.winner) break
+        // 939 (Šventasis raštas): savo sustiprinimo burtų efektai suveikia 2 kartus
+        const twice = !!card.gameplay?.spellType && ownAuras(g, s).some((a) => a.auraSpellTwiceType === card.gameplay?.spellType)
+        for (let round = 0; round < (twice ? 2 : 1) && !g.winner; round++) {
+          if (round > 0) log(g, { t: 'spell', side: s, cardName: card.name, key: 'battleLog.spellTwice', params: { card: card.name } })
+          for (const m of spellMappings) {
+            applyMapping(gameApi, g, s, m, { sourceName: card.name, chosenTarget: opts?.target ? toResolved(opts.target) : undefined, chosenTargets: opts?.targets?.map(toResolved), depth: 0 })
+            if (g.winner) break
+          }
         }
       } else if (card.effect) {
         if (card.effect.targeted && opts?.target) applyTargetedEffect(g, s, card.effect, opts.target, card.name)
         else applyAutoEffect(g, s, card.effect, card.name)
       }
-      p.discard.push(card)
+      if (!recycleSpell(g, s, card)) p.discard.push(card)
       maybeReturnCastSpell(g, s, card)
       // lauko onCast trigger'iai
       fireTrigger(gameApi, g, s, 'onCast', 1)
@@ -4138,7 +4398,13 @@ export function useChampionAbility(g: GameState, s: Side, skillIndex = 0, opts?:
     return { ok: false, reason: 'battleLog.err.notEnoughGold', reasonParams: { cost: skill.goldCost, gold: p.gold } }
   }
   // Rankinio taikinio validacija PRIEŠ pažymint gebėjimą panaudotu
-  if (!chosenTargetsLegal(g, s, skill.mappings, opts)) return { ok: false, reason: 'battleLog.err.invalidTarget' }
+  // 939: gebėjimas gali turėti kelis pasirinkimus (savas ir priešo padaras) – kiekvienas taikinys turi tikti bent vienam
+  {
+    const refs = opts?.targets?.length ? opts.targets : (opts?.target ? [opts.target] : [])
+    const sels = skill.mappings.filter((m) => mappingNeedsSelection(m))
+    if (sels.length > 0 && !refs.every((r) => sels.some((m) => isLegalChosenTarget(g, s, m, r)))) return { ok: false, reason: 'battleLog.err.invalidTarget' }
+    if (refs.length > Math.max(1, sels.reduce((n, m) => n + Math.max(1, m.hitCount ?? 1), 0))) return { ok: false, reason: 'battleLog.err.invalidTarget' }
+  }
   ch.abilityUsed = true
   if (skill.goldCost > 0) {
     p.gold -= skill.goldCost
@@ -4175,8 +4441,9 @@ export function effectiveAtk(g: GameState, u: BoardUnit): number {
 
 // Maks. atakų per ėjimą šiam padarui: 1 + papildomos (statinės/sąlyginės/dinaminės iš gameplay.extraAttacks).
 function unitMaxAttacks(g: GameState, s: Side, u: BoardUnit): number {
+  const bonus = u.bonusAttacks && u.bonusAttacks.turn === g.globalTurn ? u.bonusAttacks.n : 0   // 939: šio ėjimo priedas (Ugninė valia)
   const ea = u.card.gameplay?.extraAttacks
-  if (!ea) return 1
+  if (!ea) return 1 + bonus
   const enemyUnits = enemySeats(g, s).flatMap((f) => P(g, f).units.filter((x): x is BoardUnit => !!x))
   const tauntCount = enemyUnits.filter((x) => !x.statuses.silenced && (x.card.keywords.includes('taunt') || !!x.auraKw?.includes('taunt'))).length
   let extra = ea.base ?? 0
@@ -4194,7 +4461,7 @@ function unitMaxAttacks(g: GameState, s: Side, u: BoardUnit): number {
   if ((ea.onSummonTurn ?? 0) > 0 && u.summonedOnTurn === g.globalTurn) {
     extra += ea.onSummonTurn as number
   }
-  return 1 + Math.max(0, extra)
+  return 1 + bonus + Math.max(0, extra)
 }
 
 export function canUnitAttack(g: GameState, s: Side, u: BoardUnit): { ok: boolean; reason?: string; reasonParams?: Record<string, string | number> } {
@@ -4233,7 +4500,13 @@ export function legalTargets(g: GameState, attackerSide: Side, attacker?: BoardU
   const restriction = attacker?.card.gameplay?.attackRestriction
   // Pasišaipymą galima ignoruoti dėl pačios kortos savybės ARBA dėl auros (auraIgnoreTaunt)
   const ignoreTaunt = !!attacker?.card.gameplay?.ignoreTaunt || !!attacker?.auraIgnoreTaunt
-  const apply = (list: TargetRef[]) => restriction ? list.filter((t) => attackTargetAllowed(g, restriction, t)) : list
+  // 939 (Kontrpuolimas): papildoma ataka galima tik į padarus
+  const bonus = attacker?.bonusAttacks
+  const bonusOnly = !!attacker && !!bonus && bonus.unitsOnly && bonus.turn === g.globalTurn && attacker.attacksUsed >= unitMaxAttacks(g, attackerSide, attacker) - bonus.n
+  const apply = (list0: TargetRef[]) => {
+    const list = bonusOnly ? list0.filter((t) => t.kind === 'unit' && !P(g, t.side).units.find((x) => x?.uid === t.uid)?.isChampion) : list0
+    return restriction ? list.filter((t) => attackTargetAllowed(g, restriction, t)) : list
+  }
   // Pasišaipymas: jei BET KURIS priešų seat'as turi taunt – privaloma pulti taunt
   const taunts: TargetRef[] = []
   for (const foe of foes) for (const u of P(g, foe).units) if (u && !u.statuses.silenced && (u.card.keywords.includes('taunt') || !!u.auraKw?.includes('taunt')) && !u.stealth) taunts.push({ kind: 'unit', side: foe, uid: u.uid })
@@ -4274,6 +4547,9 @@ function maybeTriggerReaction(g: GameState, defender: Side, attacker: BoardUnit,
     return
   }
 }
+
+/** 939: ataka nutrūko prieš smūgį. */
+function expireAttack(g: GameState) { combatAttacker = null; checkWin(g) }
 
 export function attack(g: GameState, s: Side, attackerUid: string, target: TargetRef): PlayResult {
   if (g.summonChain?.length) flushSummonChain(g)
@@ -4327,18 +4603,25 @@ export function attack(g: GameState, s: Side, attackerUid: string, target: Targe
   const foe: Side = ('side' in target) ? target.side : other(s)  // 2v2: gynėjas pagal taikinio seat'ą
   // onAttack mapping'ai (puolančiojo). useAttackTarget → efektas taikomas į atakuotą taikinį.
   // VYKDOMI PRIEŠ apskaičiuojant ATK, kad boost'ai (pvz. buffAttack su 'thisAttack') galiotų šiai atakai.
+  // 939: ką puolam – žaidėją ar padarą (čempionas ir artefaktas – ne padaras)
+  const attackedKind: 'player' | 'unit' | 'other' = target.kind === 'player' ? 'player'
+    : target.kind === 'unit' && !P(g, foe).units.find((x) => x?.uid === target.uid)?.isChampion ? 'unit' : 'other'
   pendingAttackMod = null; combatAttackPending = u.uid
   for (const m of (u.card.mappings ?? [])) {
+    if (m.attackOn && m.attackOn !== attackedKind) continue
     if (m.trigger !== 'onAttack' || u.statuses.silenced) continue   // Nutildytas puolėjas savo onAttack efektų nevykdo (754)
     const ct = m.useAttackTarget ? toResolved(target) : undefined
     applyMapping(gameApi, g, s, m, { sourceName: u.card.name, sourceUid: u.uid, chosenTarget: ct, combatTarget: toResolved(target), depth: 1, allMappings: u.card.mappings ?? [] })
     if (g.winner) break
   }
-  combatAttackPending = null
-  fireGlobalListeners(g, 'onAnyAttack', { side: s, subtype: u.card.subtype, faction: u.card.factionId, srcRef: { kind: 'unit', side: s, uid: u.uid }, srcName: u.card.name })
+  fireGlobalListeners(g, 'onAnyAttack', { side: s, subtype: u.card.subtype, faction: u.card.factionId, srcRef: { kind: 'unit', side: s, uid: u.uid }, srcName: u.card.name, attack: { kind: attackedKind, uid: target.kind === 'unit' ? target.uid : undefined } })
+  combatAttackPending = null   // po reakcijų – jos irgi gali keisti šios atakos žalą (Gynybinė aura)
+  if (g.winner || !p.units.some((x) => x?.uid === u.uid)) { pendingAttackMod = null; expireAttack(g); return { ok: true } }   // reakcija sunaikino / grąžino puolėją
   // 851: šios atakos žalos daugiklis (Rizikūnas Zoics'as: žalia ×2; raudona ×0,5, o likusią dalį gauna pats).
   // Dalijant taikiniui tenka didesnė pusė (apvalinama į viršų), puolėjui – likutis.
-  const atkBase = effectiveAtk(g, u)
+  // 939 (Sprogmenų dėžutė): ataka į žaidėją – dviguba, po jos padaras sunaikinamas
+  const dynamite = attackedKind === 'player' && ownAuras(g, s).some((a) => a.auraPlayerAttackDoubleDoom)
+  const atkBase = effectiveAtk(g, u) * (dynamite ? 2 : 1)
   const atkMod = pendingAttackMod && (pendingAttackMod as { uid: string }).uid === u.uid ? (pendingAttackMod as { uid: string; mult: number; split: boolean }) : null
   pendingAttackMod = null
   const atk = atkMod ? Math.max(0, Math.ceil(atkBase * atkMod.mult)) : atkBase
@@ -4369,9 +4652,9 @@ export function attack(g: GameState, s: Side, attackerUid: string, target: Targe
       if (!p.units.some((x) => x?.uid === u.uid)) { clearThisAttack(); return { ok: true } }
     }
     if (g.rollContext?.kind === 'attack' && g.rollContext.poisonedSides) g.rollContext.poisonedSides[foe] = !!def.statuses.poisoned
-    const defAtk = def.isChampion ? 0 : effectiveAtk(g, def)
+    const defAtk = (def.isChampion ? 0 : effectiveAtk(g, def)) + (def.guardAtk?.atk ?? 0)
     // Sušaldytas nedaro atgalinės žalos; „negauna atgalinės žalos“ pasyvas (762) – taip pat.
-    const defRetaliates = !def.statuses.frozen && defAtk > 0 && !atkGp?.noRetaliationDamage
+    const defRetaliates = !def.statuses.frozen && defAtk > 0 && !atkGp?.noRetaliationDamage && !(u.bonusAttacks?.noRetaliation && u.bonusAttacks.turn === g.globalTurn)
     // Fazė 8: kodėl gynėjas neatsikirto? Anksčiau tai vykdavo TYLIAI ir atrodė
     // kaip klaida („kodėl aš negavau žalos atgal?"). Dabar tai matomas įvykis:
     // eina per tą patį statusEvt srautą, tad PvP svečias atkuria identiškai.
@@ -4459,6 +4742,10 @@ export function attack(g: GameState, s: Side, attackerUid: string, target: Targe
     log(g, { t: 'attack', side: s, cardName: u.card.name, key: `battleLog.attackPlayer.${SK(foe)}`, params: { card: u.card.name }, src: { side: s, uid: u.uid }, tgt: { kind: 'player', side: foe }, sound: 'attack' })
     // Apnuodytas puolėjas: nepalankumą duoda ctxBias (rollContext.poisonedSides) — bendras kelias (754)
     dealToPlayer(g, foe, atk, s)
+    if (dynamite && !g.winner) {
+      const du = p.units.find((x) => x?.uid === u.uid)
+      if (du) { log(g, { t: 'death', side: s, cardName: du.card.name, key: 'battleLog.dynamiteDeath', params: { card: du.card.name }, src: { side: s, uid: du.uid } }); killUnit(g, s, du) }
+    }
   }
   // 851: „pusę žalos gauna pats“ – po smūgio (ir atgalinės žalos), be ŽMK; Magiškas skydas ją sugeria.
   if (atkSelfShare > 0 && !g.winner) {
@@ -4486,6 +4773,7 @@ export function attack(g: GameState, s: Side, attackerUid: string, target: Targe
     if (uEnd && !uEnd.statuses.silenced && !g.winner) {
       for (const m of (uEnd.card.mappings ?? [])) {
         if (m.trigger !== 'onAfterAttack') continue
+        if (m.attackOn && m.attackOn !== attackedKind) continue
         const ct = m.useAttackTarget ? toResolved(target) : undefined
         applyMapping(gameApi, g, s, m, { sourceName: uEnd.card.name, sourceUid: uEnd.uid, chosenTarget: ct, combatTarget: toResolved(target), depth: 1, allMappings: uEnd.card.mappings ?? [] })
         if (g.winner) break

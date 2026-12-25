@@ -7,6 +7,7 @@ import { t } from '@/lib/i18n/core'
 import { getBattleFormat } from '@/lib/game/format'
 import { DECKS_VISIBLE_OR } from '@/lib/game/hiddenFactions'
 import { botAvatar } from './bots'
+import { isMissingFn, PVP_CLIENT } from '@/lib/pvp/link'
 import type { GrantedReward, PendingRewardChoice, RewardDefinition } from '@/lib/progression'
 import type {
   RankedSeason, RankedProfile, RankedMatchRow, LeaderboardRow,
@@ -80,11 +81,41 @@ export type ReportMatchInput = {
   clientMatchId: string
 }
 
-export async function reportMatch(input: ReportMatchInput): Promise<MatchReportResult | { error: string }> {
-  const supabase = createClient()
-  const { data, error } = await supabase.rpc('rvn_report_ranked_match', { p_payload: { ...input, format: getBattleFormat() } })
-  if (error) return { error: error.message }
-  return data as MatchReportResult
+/**
+ * Reitingo rezultatas (939). Prieš žmogų serveris jį užskaito pagal ABIEJŲ žaidėjų pranešimus:
+ *  pending   – laukiam varžovo pranešimo (kviesti dar kartą tais pačiais duomenimis – tai tik patikrinimas);
+ *  disputed  – abu tvirtina laimėję, niekam nieko nekeičiama;
+ *  limited   – su tuo pačiu varžovu šiandien jau pasiekta pergalių riba;
+ *  cancelled – kova atšaukta (varžovas neprisijungė).
+ */
+export type ReportStatus = { status: 'pending' | 'disputed' | 'limited' | 'cancelled' }
+export async function reportMatch(input: ReportMatchInput): Promise<MatchReportResult | ReportStatus | { error: string }> {
+  const payload = { ...input, format: getBattleFormat() }
+  try { localStorage.setItem(UNSENT_KEY, JSON.stringify(payload)) } catch { /* */ }
+  return sendReport(payload)
+}
+/** Neišsiųstas rezultatas (dingo ryšys ties kovos pabaiga) – kad pergalė netaptų „palikta kova". */
+const UNSENT_KEY = 'rvn-ranked-unsent'
+async function sendReport(payload: ReportMatchInput & { format: string }): Promise<MatchReportResult | ReportStatus | { error: string }> {
+  try {
+    const { data, error } = await createClient().rpc('rvn_report_ranked_match', { p_payload: payload })
+    // P0001 = serverio atsakymas (raise exception), ne ryšio klaida – kartoti nebėra ko
+    if (error && !error.code) return { error: error.message }
+    try { localStorage.removeItem(UNSENT_KEY) } catch { /* */ }
+    return error ? { error: error.message } : (data as MatchReportResult | ReportStatus)
+  } catch (e) { return { error: e instanceof Error ? e.message : 'network' } }
+}
+/** Prieš rodant reitingą: išsiunčia likusį rezultatą, tada serveris užbaigia laukiančias / paliktas kovas. */
+export async function settleRanked(): Promise<void> {
+  let raw: string | null = null
+  try { raw = localStorage.getItem(UNSENT_KEY) } catch { /* */ }
+  if (raw) {
+    let sent = false
+    try { const r = await sendReport(JSON.parse(raw)); sent = !('error' in r) || localStorage.getItem(UNSENT_KEY) === null } catch { sent = true }
+    if (!sent) return      // vis dar nėra ryšio – paliktų kovų neskaičiuojam
+  }
+  const { error } = await createClient().rpc('rvn_ranked_settle')
+  if (error && !isMissingFn(error)) console.warn('[ranked] settle:', error.message)
 }
 
 // ── Reitingas v2: visas ekranas vienu kvietimu (supabase/migrations/20261223_ranked_v2.sql) ──
@@ -187,7 +218,8 @@ export async function getRankedDecks(): Promise<{ id: string; name: string; fact
 // ── Matchmaking eilė ──────────────────────────────────────────────────────────
 export async function queueJoin(deckId: string): Promise<boolean> {
   const supabase = createClient()
-  const { error } = await supabase.rpc('rvn_queue_join', { p_deck_id: deckId, p_format: getBattleFormat() })
+  let { error } = await supabase.rpc('rvn_queue_join', { p_deck_id: deckId, p_format: getBattleFormat(), p_client: PVP_CLIENT })
+  if (isMissingFn(error)) ({ error } = await supabase.rpc('rvn_queue_join', { p_deck_id: deckId, p_format: getBattleFormat() }))   // DB dar be 20261225
   if (error) { console.warn('[ranked] queue_join:', error.message); return false }
   return true
 }

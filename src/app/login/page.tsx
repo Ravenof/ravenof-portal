@@ -17,7 +17,7 @@ export default function LoginPage() {
     const raw = new URLSearchParams(window.location.search).get('next')
     if (!raw) return
     const next = decodeURIComponent(raw)
-    if (!next.startsWith('/')) return
+    if (!/^\/(?![\/\\])/.test(next)) return
     // digital srautas → digital registracija; kitur — next išsaugomas
     setRegHref(next.startsWith('/digital') ? `/digital/register?next=${encodeURIComponent(next)}` : `/register?next=${encodeURIComponent(next)}`)
   }, [])
@@ -31,7 +31,8 @@ export default function LoginPage() {
       setError('Neteisingas el. paštas arba slaptažodis.')
     } else {
       const sp = new URLSearchParams(window.location.search)
-      const next = sp.get('next') ?? sp.get('redirectTo') ?? '/cards'
+      const raw = sp.get('next') ?? sp.get('redirectTo') ?? ''
+      const next = /^\/(?![\/\\])/.test(raw) ? raw : '/cards'   // tik mūsų svetainės keliai
       router.push(next)
       router.refresh()
     }

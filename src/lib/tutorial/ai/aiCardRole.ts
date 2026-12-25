@@ -79,7 +79,13 @@ export function analyzeMappings(mappings: EffectMapping[]): CardAnalysis {
     } else if (e === 'drawCards') {
       if (m.drawAppliesTo === 'opponent' || m.drawAppliesTo === 'both') a.enemyDraw += v
       if (m.drawAppliesTo !== 'opponent') a.draw += v
-    } else if (e === 'gainGold') {
+    } else if (e === 'drawAndSummon') {   // 939
+      a.draw += v; a.summon = m.drawUnitTo !== 'discard'
+    } else if (e === 'handToDeck') {
+      a.draw += Math.max(0, (m.drawAfter ?? 0) - v) + 1
+    } else if (e === 'extraAttacks' || e === 'capDamage') {
+      a.buffAtk += 2; a.targetsOwnUnit = true
+    } else if (e === 'gainGold' || e === 'gainGoldNextTurn') {
       a.gainGold += v
     } else if (e.startsWith('summon') || e === 'revive') {
       a.summon = true

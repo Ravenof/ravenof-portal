@@ -84,3 +84,9 @@ tools/.web-deploys.json
 tools/.r2-cache.json
 tools/stripe-prices.sql
 .env.stripe-setup.local
+
+# Raktai ir pasirasymo failai
+.env*.local
+*.jks
+*.keystore
+*.p12

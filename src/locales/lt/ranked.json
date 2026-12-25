@@ -2,6 +2,16 @@
   "aroundMe": "Aplink mane",
   "backHome": "Į pradžią",
   "bestRank": "Geriausias:",
+  "confirm": {
+    "title": "Tikrinamas rezultatas",
+    "body": "Laukiame varžovo patvirtinimo. Gali nelaukti – rezultatas bus įrašytas ir be tavęs.",
+    "leave": "Nelaukti",
+    "pending": "Rezultatas bus įrašytas, kai jį patvirtins varžovas.",
+    "disputed": "Rezultatai nesutapo – rangas nepasikeitė.",
+    "limited": "Su šiuo varžovu šiandien jau laimėta 5 kartus – rangas nepasikeitė.",
+    "cancelled": "Kova atšaukta – rangas nepasikeitė.",
+    "noShow": "Varžovas neprisijungė. Ieškome kito."
+  },
   "createDeck": "Sukurti kaladę",
   "deckInvalidChange": "Aktyvi kaladė netinkama reitingui — pakeisk per „Keisti“.",
   "deckNotEligible": "Ši kaladė netinkama reitingo kovoms — pasirink kitą.",
@@ -21,7 +31,7 @@
   "player": "Žaidėjas",
   "ptsShort": "tšk.",
   "queue": {
-    "any": "Ieškoma bet kokio reitingo priešininko…",
+    "any": "Ieškoma tarp daugiau rangų…",
     "similar": "Ieškoma panašaus rango priešininko…",
     "unknown": "Nežinoma",
     "waitingFor": "Laukiama: {{sec}}s",

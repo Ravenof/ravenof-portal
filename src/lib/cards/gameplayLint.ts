@@ -43,7 +43,7 @@ function walk(m: unknown, path: string, top: boolean, cb: (m: Loose, path: strin
     else if (v && typeof v === 'object') walk(v, `${path}.${k}`, false, cb)
   }
   if (Array.isArray(x.chooseOne)) {
-    x.chooseOne.forEach((br, i) => (Array.isArray(br) ? br : [br]).forEach((c, j) => walk(c, `${path}.variantas${i + 1}[${j}]`, false, cb)))
+    x.chooseOne.forEach((br, i) => (Array.isArray(br) ? br : Array.isArray((br as { mappings?: unknown[] })?.mappings) ? (br as { mappings: unknown[] }).mappings : [br]).forEach((c, j) => walk(c, `${path}.variantas${i + 1}[${j}]`, false, cb)))
   }
 }
 
@@ -116,7 +116,7 @@ export function lintCardGameplay(card: LintCard): LintIssue[] {
   // ── Tekstas vs konfigūracija ──
   const hasAnyConfig = tops.length > 0 || hasPassiveAura || !!g.extraAttacks || !!(g.fieldEffectConfig as Loose | undefined)?.passive
     || !!g.attackRestriction || !!g.ignoreTaunt || !!g.retreatAtHp || !!g.secondAttackVsShield
-    || !!g.attackWithShield || !!g.attackKeepsStealth || !!g.noRetaliationDamage || !!g.summonAlias || !!g.secondAttackOnKill
+    || !!g.attackWithShield || !!g.attackKeepsStealth || !!g.noRetaliationDamage || !!g.summonAlias || !!g.secondAttackOnKill || !!(g.synergy && (['withAny', 'withNames', 'withFaction'] as const).some((k) => !!(g.synergy as Record<string, unknown>)[k]))
   if (text && !hasAnyConfig && !KEYWORD_ONLY.test(text)) add('error', 'textNoConfig', 'Korta turi efekto tekstą, bet jokios konfigūracijos – žaidime ji be efekto')
   if (text && tops.length > 0) {
     if (/kovos šūksnis/i.test(text) && !triggers.has('onSummon') && !triggers.has('onPlay')) add('warn', 'battlecryNoTrigger', 'Tekste „Kovos šūksnis", bet nėra onSummon / onPlay efekto')

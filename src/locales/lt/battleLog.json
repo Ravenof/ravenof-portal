@@ -7,15 +7,19 @@
   "attackSplitSelf": "„{{card}}\" pats gauna {{dmg}} žalos ({{hp}}/{{maxHp}}).",
   "alchemistFort": "🏰 Alchemikų fortas: „{{card}}\" grąžinamas į {{owner}} kaladę.",
   "castSpellBackHand": "✨ „{{card}}\" grįžta į {{owner}} ranką.",
-  "doomMark": "\ud83d\udc80 \u201e{{card}}\" pa\u017eym\u0117tas \u017e\u016b\u010diai \u2014 \u017eus savininko \u0117jimo pabaigoje.",
-  "doomDeath": "\ud83d\udc80 \u201e{{card}}\" sunaikinamas \u0117jimo pabaigoje (pa\u017eym\u0117tas \u017e\u016b\u010diai).",
+  "doomMark": "💀 „{{card}}\" pažymėtas žūčiai — žus savininko ėjimo pabaigoje.",
+  "doomDeath": "💀 „{{card}}\" sunaikinamas ėjimo pabaigoje (pažymėtas žūčiai).",
   "arrangeDeckDone": {
     "foe": "Priešininkas sudėliojo {{count}} tavo kortas nauja eile",
-    "me": "Sudėliojai {{count}} kortas nauja eile"
+    "me": "Sudėliojai {{count}} kortas nauja eile",
+    "you": "Sudėliojai {{count}} kortas nauja eile",
+    "ai": "Priešininkas sudėliojo {{count}} kortas nauja eile"
   },
   "arrangeDeckTop": {
     "foe": "Priešininkas peržiūri {{count}} tavo kaladės viršaus kortų",
-    "me": "Peržiūri {{count}} priešininko kaladės viršaus kortų"
+    "me": "Peržiūri {{count}} priešininko kaladės viršaus kortų",
+    "you": "Peržiūri {{count}} viršutines kaladės kortas",
+    "ai": "Priešininkas peržiūri {{count}} viršutines kaladės kortas"
   },
   "artifactDamage": "Artefaktas „{{card}}\" gauna {{dmg}} žalos.",
   "artifactDestroyed": "Artefaktas „{{card}}\" sunaikintas.",
@@ -135,7 +139,9 @@
   },
   "discardHandRedraw": {
     "foe": "Priešininkas išmetė visą ranką ir traukė {{count}} kortų",
-    "me": "Išmetei visą ranką ir traukei {{count}} kortų"
+    "me": "Išmetei visą ranką ir traukei {{count}} kortų",
+    "you": "Išmetei visą ranką ir traukei {{count}} kortų",
+    "ai": "Priešininkas išmetė visą ranką ir traukė {{count}} kortų"
   },
   "draw": {
     "ai": "Priešininkas traukia kortą.",
@@ -208,11 +214,15 @@
   "glwRepeatSaved": "🕯 „{{card}}\" Paskutinis noras dabar pakartos „{{from}}\" efektą!",
   "goldBonusNext": {
     "foe": "Priešininkas gauna {{gold}} aukso (liko {{left}})",
-    "me": "Gauni {{gold}} aukso (liko {{left}})"
+    "me": "Gauni {{gold}} aukso (liko {{left}})",
+    "you": "Gauni {{gold}} aukso (liko {{left}})",
+    "ai": "Priešininkas gauna {{gold}} aukso (liko {{left}})"
   },
   "goldBonusNextSet": {
     "foe": "{{src}}: kito ėjimo pradžioje priešininkas gaus {{gold}} aukso",
-    "me": "{{src}}: kito ėjimo pradžioje gausi {{gold}} aukso"
+    "me": "{{src}}: kito ėjimo pradžioje gausi {{gold}} aukso",
+    "you": "{{src}}: kito ėjimo pradžioje gausi {{gold}} aukso",
+    "ai": "{{src}}: kito ėjimo pradžioje priešininkas gaus {{gold}} aukso"
   },
   "goldCost": "{{gold}} aukso",
   "goldGain": {
@@ -241,6 +251,7 @@
   "handFullStayGrave": "Ranka pilna – „{{card}}\" lieka kapinyne.",
   "handFullToGrave": "Ranka pilna – „{{card}}\" į kapinyną.",
   "handLimitBurn": "Rankos limitas 10 – „{{card}}\" keliauja į kapinyną.",
+  "guardAtk": "„{{card}}\" ginsis su {{atk}} ataka.",
   "keywordGained": "„{{card}}\" gauna: {{keyword}}.",
   "killEffect": "☠ „{{card}}\" sunaikino „{{victim}}\" — efektas aktyvuojasi!",
   "lastWish": "🕯 „{{card}}\" Paskutinis noras aktyvuojasi!",
@@ -337,7 +348,9 @@
   "resurrectZoneFull": "Padarų zona pilna — „{{card}}\" prisikėlimas neįvyksta (lieka kapinyne).",
   "retreatToHand": {
     "foe": "Priešininko {{card}} pasitraukia į ranką, likęs su {{hp}} HP",
-    "me": "{{card}} pasitraukia į ranką, likęs su {{hp}} HP"
+    "me": "{{card}} pasitraukia į ranką, likęs su {{hp}} HP",
+    "you": "{{card}} pasitraukia į ranką, likęs su {{hp}} HP",
+    "ai": "Priešininko {{card}} pasitraukia į ranką, likęs su {{hp}} HP"
   },
   "returnHand": "„{{card}}\" grąžinamas į ranką.",
   "revealOther": "{{caster}} pažiūri {{n}} {{owner}} kaladės viršutines kortas.",
@@ -474,7 +487,13 @@
     "ownHp": "tavo HP",
     "ownUnits": "tavo padarų sk.",
     "ownWoundedUnits": "tavo sužeistų padarų sk.",
-    "turnNumber": "ėjimo nr."
+    "turnNumber": "ėjimo nr.",
+    "destroyedTargetsAtk": "sunaikintų ataka",
+    "targetAtk": "taikinio ataka",
+    "targetsHit": "paveiktų taikinių sk.",
+    "sourceAtk": "šios kortos ataka",
+    "ownGraveyardUnits": "padarų tavo kapinyne",
+    "enemyDeckCurses": "prakeiksmų priešo kaladėje"
   },
   "op": {
     "gte": "≥",
@@ -484,5 +503,29 @@
     "eq": "=",
     "ne": "≠"
   },
-  "frozenNoRetaliate": "❄ „{{card}}\" sušaldytas – neatsikerta."
+  "frozenNoRetaliate": "❄ „{{card}}\" sušaldytas – neatsikerta.",
+  "extraAttacks": "„{{card}}“ šį ėjimą gali pulti {{n}} kartus",
+  "extraAttacksSafe": "„{{card}}“ šį ėjimą gali pulti {{n}} kartus ir negauna atgalinės žalos",
+  "dmgCap": "„{{card}}“ vienu smūgiu patirs ne daugiau kaip {{n}} žalos",
+  "dmgCapped": "„{{card}}“ apsaugotas: {{before}} žalos sumažinta iki {{dmg}}",
+  "tankAbsorb": "„{{card}}“ perima {{dmg}} žalos, skirtos žaidėjui",
+  "goldEmptyWarn": "{{card}}: išleidus visą auksą šį ėjimą – {{dmg}} žalos",
+  "goldEmptyHit": "{{card}}: išleistas visas auksas – {{dmg}} žalos",
+  "spellTwice": "„{{card}}“ suveikia dar kartą",
+  "recycledToDeck": "„{{card}}“ įmaišyta į {{owner}} kaladę",
+  "dynamiteDeath": "„{{card}}“ sunaikinamas po sprogstamosios atakos",
+  "handToDeck": {
+    "you": "Į tavo kaladę įmaišyta kortų: {{n}}",
+    "ai": "Į priešininko kaladę įmaišyta kortų: {{n}}"
+  },
+  "handToDeckChoose": "Pasirink {{n}} kortas, kurias įmaišyti į kaladę",
+  "deadToDeckBottom": "„{{card}}“ keliauja į kaladės apačią",
+  "revealHandEmpty": "{{owner}} ranka tuščia",
+  "revealTitleHand": "{{owner}} rankos kortos",
+  "revealHand": "{{caster}} žiūri {{owner}} rankos kortas ({{n}})",
+  "curseDestroyed": "„{{src}}“ sunaikina prakeiksmą „{{card}}“ kaladėje",
+  "freeOne": {
+    "you": "„{{src}}“: vieną iš {{n}} ištrauktų kortų gali panaudoti nemokamai šį ėjimą",
+    "ai": "„{{src}}“: priešininkas vieną iš {{n}} ištrauktų kortų gali panaudoti nemokamai"
+  }
 }

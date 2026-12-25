@@ -1,50 +1,74 @@
-// Dūminis e2e: du klientai → join → deck → state → mulligan → endTurn. Paleidimas: node apps/server/test/e2e.mjs [fixture.json]
-import WebSocket from 'ws'
-import { readFileSync } from 'node:fs'
+// Dūminis e2e be DB: netikras PostgREST + tikras serveris + du klientai.
+// Paleidimas: node apps/server/build.mjs && node apps/server/test/e2e.mjs
+import http from 'node:http'
 import { spawn } from 'node:child_process'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import WebSocket from 'ws'
+import { SignJWT } from 'jose'
 
-const PORT = 8091
-const srv = spawn(process.execPath, ['apps/server/dist/index.mjs'], { env: { ...process.env, PORT: String(PORT) }, stdio: ['ignore', 'pipe', 'inherit'] })
-await new Promise((r) => srv.stdout.on('data', (d) => { if (String(d).includes('PvP server')) r() }))
-
-const fx = JSON.parse(readFileSync(process.argv[2] ?? 'fixtures/game01-seed1-easy.json', 'utf8'))
-const jwt = (sub) => 'x.' + Buffer.from(JSON.stringify({ sub, exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url') + '.y'
-
-function client(seat, user) {
-  const ws = new WebSocket(`ws://localhost:${PORT}/ws`)
-  const st = { seat, states: [], events: [], ws }
-  ws.on('message', (raw) => { const m = JSON.parse(String(raw)); st.events.push(m); if (m.t === 'event' && m.event === 'state') st.states.push(m.payload) })
-  ws.on('open', () => ws.send(JSON.stringify({ t: 'join', matchId: 'm1', side: seat, token: jwt(user) })))
-  st.send = (event, payload) => ws.send(JSON.stringify({ t: 'event', event, payload }))
-  st.wait = (pred, ms = 3000) => new Promise((res, rej) => { const t0 = Date.now(); const iv = setInterval(() => { if (pred(st)) { clearInterval(iv); res() } else if (Date.now() - t0 > ms) { clearInterval(iv); rej(new Error('timeout ' + seat)) } }, 20) })
-  return st
+const PORT = 8091, SECRET = 'testas-testas-testas-testas-testas', MID = '11111111-1111-4111-8111-111111111111'
+const DIR = mkdtempSync(path.join(tmpdir(), 'rvn-pvp-'))
+const card = (i) => ({ id: `c${i}`, name: `Korta ${i}`, image_url: null, gold_cost: 100, attack: 2, health: 3, effect_text: null, description: null, is_champion: false, gameplay: null, card_type: { name: 'Padaras' }, rarity: null, faction: null, card_keywords: [] })
+const cards = Array.from({ length: 60 }, (_, i) => card(i))
+const deck = (from) => Array.from({ length: 30 }, (_, i) => ({ card_id: `c${from + i}`, quantity: 1, is_side_deck: false }))
+const reports = []; let failReports = 1
+const rest = http.createServer((req, res) => {
+  let b = ''; req.on('data', (d) => { b += d }).on('end', () => {
+    const out = (c, x) => { res.writeHead(c, { 'content-type': 'application/json' }); res.end(x === undefined ? '' : JSON.stringify(x)) }
+    if (req.url.includes('rvn_server_begin_match')) return out(200, JSON.parse(b).p_match === MID ? { host: 'user-a', guest: 'user-b', format: 'classic', ranked: true, turnSeconds: 1, hostDeck: deck(0), guestDeck: deck(30) } : null)
+    if (req.url.includes('rvn_server_report_match')) { if (failReports-- > 0) return out(500, { message: 'laikina' }); reports.push(JSON.parse(b)); return out(204) }
+    if (req.url.includes('/cards?')) return out(200, cards)
+    out(200, [])
+  })
+}).listen(8092)
+let srv
+const start = () => new Promise((ok) => {
+  srv = spawn(process.execPath, ['apps/server/dist/index.mjs'], { env: { ...process.env, PORT: String(PORT), SUPABASE_URL: 'http://localhost:8092', SUPABASE_SERVICE_ROLE_KEY: 'x', SUPABASE_JWT_SECRET: SECRET, DATA_DIR: DIR, GRACE_MS: '1500' }, stdio: ['ignore', 'pipe', 'inherit'] })
+  srv.stdout.on('data', (d) => { if (String(d).includes('PvP server')) ok() })
+})
+const jwt = (sub, secret = SECRET) => new SignJWT({}).setProtectedHeader({ alg: 'HS256' }).setSubject(sub).setExpirationTime('1h').sign(new TextEncoder().encode(secret))
+async function client(user, { match = MID, secret } = {}) {
+  const token = await jwt(user, secret), ws = new WebSocket(`ws://localhost:${PORT}/ws`)
+  const c = { ws, states: [], ev: [], err: null }
+  ws.on('message', (raw) => { const m = JSON.parse(String(raw)); if (m.t === 'error') c.err = m.code; if (m.t === 'event') { c.ev.push(m); if (m.event === 'state') c.states.push(m.payload) } })
+  c.send = (event, payload) => ws.send(JSON.stringify({ t: 'event', event, payload }))
+  ws.on('open', () => ws.send(JSON.stringify({ t: 'join', matchId: match, side: 'you', token })))     // visi melagingai prašo „you" pusės
+  return c
 }
-const A = client('you', 'user-a'), B = client('ai', 'user-b')
-await A.wait((s) => s.events.some((e) => e.t === 'joined'))
-await B.wait((s) => s.events.some((e) => e.t === 'joined'))
-A.send('deck', { cards: fx.decks.you, curses: [] })
-B.send('deck', { cards: fx.decks.ai, curses: [] })
-await A.wait((s) => s.states.length >= 1); await B.wait((s) => s.states.length >= 1)
-const a0 = A.states.at(-1), b0 = B.states.at(-1)
-// A gauna apverstą (swap) būseną: jo kortos 'ai' pusėje; B – originalą: jo kortos 'ai' pusėje. Abu po kliento swap'o matys save 'you'.
-const ok1 = a0.ai.hand.every((c) => c.name) && a0.you.hand.every((c) => c.name === '') && b0.ai.hand.every((c) => c.name) && b0.you.hand.every((c) => c.name === '')
-console.log(ok1 ? '✓ redakcija + perspektyva' : '✗ redakcija/perspektyva', { aHandVisible: a0.ai.hand.length, aOppHidden: a0.you.hand.length })
-console.log('  pendingMulligan:', JSON.stringify(a0.pendingMulligan))
-// Mulligan: abu klientai siunčia svečio koordinatėmis (actor 'ai' = aš). Serveris seat 'you' swap'ina atgal.
-A.send('action', { t: 'mulligan', actor: 'ai', uids: [] })
-await A.wait((s) => s.states.length >= 2)
-B.send('action', { t: 'mulligan', actor: 'ai', uids: [] })
-await B.wait((s) => s.states.at(-1).globalTurn >= 1, 4000)
-const g = B.states.at(-1)
-console.log('✓ mulligan abiem →', { globalTurn: g.globalTurn, active: g.active, pending: g.pendingMulligan })
-// Aktyvus žaidėjas baigia ėjimą (kliento koordinatėse aktyvus = 'ai' jei tai jis)
-const activeIsA = g.active === 'you'   // originalioje būsenoje 'you' = A
-const actor = activeIsA ? A : B
-actor.send('action', { t: 'endTurn', actor: 'ai' })
-await actor.wait((s) => s.states.at(-1).globalTurn >= 2, 4000)
-console.log('✓ endTurn →', { globalTurn: actor.states.at(-1).globalTurn })
-// Ne savo ėjimu – atmetimas
-const idle = activeIsA ? A : B
-idle.send('action', { t: 'endTurn', actor: 'ai' })
-await idle.wait((s) => s.events.some((e) => e.t === 'event' && e.event === 'reject') || s.events.some((e) => e.t === 'error'), 2000).then(() => console.log('✓ svetimas ėjimas atmestas')).catch(() => console.log('? atmetimo nesulaukta'))
-A.ws.close(); B.ws.close(); srv.kill()
+const until = async (f, what, ms = 9000) => { const t0 = Date.now(); while (!f()) { if (Date.now() - t0 > ms) throw new Error('nesulaukta: ' + what); await new Promise((r) => setTimeout(r, 20)) } }
+let bad = 0
+const ck = (n, ok, x) => { if (!ok) bad++; console.log(ok ? '✓' : '✗', n, ok ? '' : JSON.stringify(x)) }
+const last = (c) => c.states.at(-1)
+try {
+  await start()
+  const x = await client('user-c'); await until(() => x.err, 'svetimas'); ck('pašalinis neįleidžiamas', x.err === 'unauthorized')
+  const y = await client('user-a', { secret: 'kitas-raktas-kitas-raktas-kitas-raktas' }); await until(() => y.err, 'parašas'); ck('netikras parašas atmestas', y.err === 'unauthorized')
+  let [A, B] = await Promise.all([client('user-a'), client('user-b')])
+  await until(() => last(A) && last(B), 'būsena')
+  // Klientas prieš swap'ą save mato kaip 'ai'
+  const mine = (g) => g.ai, opp = (g) => g.you
+  ck('savo ranka matoma, varžovo – ne', mine(last(A)).hand.every((c) => c.name) && opp(last(A)).hand.every((c) => !c.name) && opp(last(B)).hand.every((c) => !c.name))
+  ck('kaladės iš DB', mine(last(A)).hand.every((c) => Number(c.id.slice(1)) < 30) && mine(last(B)).hand.every((c) => Number(c.id.slice(1)) >= 30))
+  ck('formatas iš DB', last(A).format === 'classic')
+  A.send('deck', { cards: [{ ...mine(last(A)).hand[0], attack: 999, health: 999 }] })
+  A.send('action', { t: 'mulligan', actor: 'you', uids: [] })
+  await until(() => A.ev.some((e) => e.event === 'reject'), 'atmetimas'); ck('už varžovą keisti kortų negalima', true)
+  A.send('action', { t: 'mulligan', actor: 'ai', uids: [] }); B.send('action', { t: 'mulligan', actor: 'ai', uids: [] })
+  await until(() => last(A).globalTurn >= 1, 'pradžia')
+  const active = () => (last(A).active === 'ai' ? A : B), turn = last(A).globalTurn
+  const idle = active() === A ? B : A, n = idle.ev.filter((e) => e.event === 'reject').length
+  idle.send('action', { t: 'endTurn', actor: 'ai' }); idle.send('action', { t: 'endTurn', actor: 'you' })
+  await until(() => idle.ev.filter((e) => e.event === 'reject').length >= n + 2, 'svetimas ėjimas'); ck('svetimo ėjimo baigti negalima', last(A).globalTurn === turn)
+  for (const a of [{ t: 'nesamone' }, null, 5, { t: 'play', actor: 'ai' }]) active().send('action', a)
+  await until(() => last(A).globalTurn > turn, 'laikmatis', 12000); ck('delsiančio ėjimas baigiamas serveryje', true)
+  const gt = last(A).globalTurn
+  srv.kill('SIGTERM'); await new Promise((r) => srv.on('exit', r)); await start()
+  ;[A, B] = await Promise.all([client('user-a'), client('user-b')]); await until(() => last(A) && last(B), 'po perkrovimo')
+  ck('po perkrovimo kova tęsiasi', last(A).globalTurn >= gt, [last(A).globalTurn, gt])
+  B.ws.close(); await until(() => last(A).winner, 'pergalė')
+  ck('dingęs varžovas pralaimi', last(A).winner === 'ai')
+  await until(() => reports.length, 'įrašas'); ck('rezultatas įrašytas (po pakartojimo)', reports.length === 1 && reports[0].p_host_won === true, reports)
+} catch (e) { bad++; console.log('✗', e.message) }
+srv.kill(); rest.close(); console.log(bad ? `BLOGAI: ${bad}` : 'VISKAS GERAI'); process.exit(bad ? 1 : 0)

@@ -18,6 +18,8 @@ import { RollingNumber } from './RollingNumber'
 import { BugIcon, RotateIcon, EyeIcon } from './BattleIcons'
 import { createServerChannel, isServerChannel, pvpServerUrl } from '@/lib/pvp/serverChannel'
 import { netActionNotAllowed } from '@/lib/pvp/guard'
+import { CARD_SELECT, mapDbCard, rowsToDeck, type DbRow } from '@/lib/tutorial/dbCard'
+import { pvpCancel, pvpChannelFallback, pvpOpponentDeck, pvpPing } from '@/lib/pvp/link'
 import DesktopBattleLayout from './DesktopBattleLayout'
 import { useDesktopLayout } from './useDesktopLayout'
 import './desktop-battle.css'
@@ -38,13 +40,13 @@ import {
   createGame, beginTurn, endTurn,
   championSkills, canUnitAttack, legalTargets, cloneState, P,
   swapPerspective, applyNetAction, swapAction, type NetAction,
-  parseEffect, detectKeywords, mapCardType, effectiveAtk, projectileForCard, type TutCardType,
+  mapCardType, effectiveAtk, projectileForCard, type TutCardType,
   effectiveCost, auraSpellDamageBonus,
   STATUS_META, TutStatus, boardCreatureCap, type ZmkValue,
   consumeReactionSnapshot, type ReactionGate,
   setSceneGatesEnabled,
 } from '@/lib/tutorial/engine'
-import { eventText } from '@/lib/tutorial/logText'
+import { eventText, ltext } from '@/lib/tutorial/logText'
 import { setBugGameContext } from '@/lib/digital/bugReport'
 import type { AvatarEmotion, AvatarEmotions } from '@/lib/cosmetics'
 import { BugReportModal } from '@/components/digital/BugReportModal'
@@ -63,7 +65,7 @@ import { LevelUpCelebration } from '@/components/digital/progression/LevelUpCele
 import { useUnlocks, type UnlockFeature } from '@/lib/digital/unlocks'
 import { reportQuestEvent } from '@/lib/gamification/quests'
 import { friendRequestById } from '@/lib/social'
-import { parseGameplayConfig, EFFECT_TYPES, type ZmkCardDef, type EffectMapping, type SummonEffectType, type BattleSoundType } from '@/lib/game/types'
+import { EFFECT_TYPES, type ZmkCardDef, type EffectMapping, type SummonEffectType, type BattleSoundType } from '@/lib/game/types'
 import { mappingNeedsSelection } from '@/lib/game/effectEngine'
 import { resolveMappingTargets, applyTargetFilters } from '@/lib/game/targetResolver'
 import { playBattleSound } from '@/lib/game/soundManager'
@@ -179,28 +181,11 @@ export type SandboxHooks = {
 
 type Props = { deckId: string; deckName: string; onClose: () => void; ranked?: boolean; onRankedResult?: (r: RankedResultPayload) => void; practice?: boolean; opponentDeckId?: string | null; opponentStarterId?: string | null; opponentFaction?: number | null; opponentName?: string; difficulty?: AiDifficulty; /** Praktika (PvE): kovos rezultatas – pvz. naujoko pergalių skaitikliui. */ onPracticeResult?: (won: boolean) => void; /** PvE: varžovo kaladė (Naujokas = starter, Patyręs = pilnas pool'as) – atlygiui. */ opponentDeck?: 'rookie' | 'veteran'; net?: PvPNet; aiStrategy?: AiWeightDelta; /** Botas, kuris kovoje elgiasi kaip žaidėjas: rodom pokalbio burbulą ir jis atrašo (labas/gl/gg). */ botChat?: { name: string }; /** Boto avataro paveikslėlis (tas pats, kurį žaidėjas matė „varžovas rastas" ekrane). */ opponentAvatar?: string | null; /** Atlygio režimo perrašymas (draugiška kova prieš botą = 'unranked'). */ rewardMode?: MatchMode; onCampaignResult?: (r: CampaignBattleResult) => void; onCampaignEvent?: CampaignEventHandler; campaignPaused?: boolean; /** Mokymai: kol true, kovos pradžios vaizdai (monetos metimas, avatarų įėjimas) laukia. */ startHold?: boolean; onCampaignApi?: (api: TutorialGameApi) => void; tutorial?: TutorialHooks; sandbox?: SandboxHooks; /** Kovos formatas: 'classic' = be ŽMK (žala = kortų vertės). Numatyta 'zmk'. */ format?: BattleFormat
   /** Ėjimo laikmatis sekundėmis (turnyre 60). Nurodžius – įjungiamas ir prieš botą. Numatyta PvP/ranked 120. */ turnSeconds?: number
+  /** PvP: varžovas taip ir neprisijungė – kova atšaukta be rezultato (939). Nenurodžius – paprastas uždarymas. */ onNoShow?: () => void
   /** Kovai pasibaigus – vienkartinis rezultatas (turnyras). Stebėtojui nekviečiamas. */ onMatchEnd?: (won: boolean) => void
   /** SENAS vedamas mokymas (GUIDED_STEPS + „Nauja mechanika" patarimai). Tik portalo TutorialButton; visur kitur išjungta. */ guided?: boolean }
 
 // ── Duomenų užkrovimas ────────────────────────────────────────────────────────
-
-type DbRow = {
-  quantity: number
-  is_side_deck?: boolean | null
-  card: {
-    id: string; name: string; image_url: string | null
-    gold_cost: number | null; attack: number | null; health: number | null
-    effect_text: string | null; description: string | null; is_champion: boolean | null
-    subtype?: string | null
-    champion_group?: string | null
-    champion_phase?: number | null
-    gameplay?: unknown
-    card_type: { name: string } | null
-    rarity: { name?: string | null; color_hex: string | null } | null
-    faction: { id?: number | null; name?: string | null; color_hex: string | null } | null
-    card_keywords: { keyword: { name: string } | null }[] | null
-  } | null
-}
 
 const ZMK_IMG: Record<string, string> = {
   '+0': '/rules/zmk/card-plus0-sm.webp', '+1': '/rules/zmk/card-plus1-sm.webp', '-1': '/rules/zmk/card-minus1-sm.webp',
@@ -212,51 +197,11 @@ export function zmkImg(g: GameState | null, v: string): string | null {
   return g?.zmkDefs?.[v]?.image_url || ZMK_IMG[v] || null
 }
 
-function mapDbCard(c: NonNullable<DbRow['card']>): Omit<TutCard, 'uid'> {
-  const kwNames = (c.card_keywords ?? []).map((k) => k.keyword?.name ?? '').filter(Boolean)
-  const text = [c.effect_text, c.description].filter(Boolean).join(' ')   // LT – variklio parseriui
-  const gameplay = parseGameplayConfig(c.gameplay)
-  return localizeTutCard({
-    id: c.id,
-    name: c.name,
-    image: c.image_url,
-    gold: c.gold_cost ?? 100,
-    attack: c.attack,
-    health: c.health,
-    type: mapCardType(c.card_type?.name, !!c.is_champion),
-    subtype: c.subtype ?? null,
-    championGroup: c.champion_group ?? null,
-    championPhase: c.champion_phase ?? null,
-    keywords: Array.from(new Set([...detectKeywords(kwNames, text), ...((gameplay?.keywords ?? []) as ReturnType<typeof detectKeywords>)])),
-    effectText: text,
-    rarityColor: c.rarity?.color_hex ?? '#d4af37',
-    rarityName: c.rarity?.name ?? null,
-    factionColor: c.faction?.color_hex ?? '#d4af37',
-    factionId: c.faction?.id ?? null,
-    factionName: c.faction?.name ?? null,
-    effect: parseEffect(text),
-    gameplay,
-    // Admin mapping > legacy teksto parseris (mappings tušti = legacy kelias)
-    mappings: gameplay?.virtualEnabled === false ? [] : gameplay?.effectMappings ?? [],
-    needsMapping: !gameplay?.effectMappings?.length && !!text,
-  })
-}
-
 /** Kortų vertimai (EN tekstai + EN PNG) turi būti užkrauti PRIEŠ mapDbCard,
  *  kitaip localizeTutCard grąžina LT (race: greita priešo kaladės užklausa
  *  aplenkdavo card_translations krovimą – EN versijoje DI kortos likdavo LT). */
 function withCardI18n<T>(q: PromiseLike<T>): Promise<T> {
   return Promise.all([q, ensureCardTranslations()]).then(([r]) => r)
-}
-
-function rowsToDeck(rows: DbRow[], suffix: string): TutCard[] {
-  const out: TutCard[] = []
-  for (const r of rows) {
-    if (!r.card) continue
-    const base = mapDbCard(r.card)
-    for (let i = 0; i < r.quantity; i++) out.push({ ...base, uid: `${base.id}-${suffix}-${i}` })
-  }
-  return out
 }
 
 /** Demo kaladė taisyklių puslapiui: subalansuota iš aktyvių DB kortų. */
@@ -1005,7 +950,7 @@ export function Token({ children, title, color, icon }: { children: React.ReactN
 type SelectMode =
   | { kind: 'attacker'; uid: string }
   | { kind: 'battlecry'; uid: string }
-  | { kind: 'champ'; uid: string; skillIndex: number; need?: number; picked?: TargetRef[] }
+  | { kind: 'champ'; uid: string; skillIndex: number; need?: number; picked?: TargetRef[]; step?: number; done?: TargetRef[] }
   | { kind: 'spell'; uid: string; picked?: TargetRef | null; slot?: number }
   | { kind: 'sacrifice'; cardUid: string; origin: { x: number; y: number } | null; unit: string | null; handAllowed: boolean }
   | { kind: 'discard' }
@@ -1044,6 +989,16 @@ function isFixedTarget(m: EffectMapping, avail: number): boolean {
   return avail === 1 && types.every((x) => FIXED_TARGETS.includes(x))
 }
 
+/** 939: čempiono gebėjimo pasirinkimai iš eilės (pvz. Galdrianas: savas padaras, tada priešo). Dalys, kurioms nėra taikinių, praleidžiamos. */
+function champSteps(game: GameState, mappings: EffectMapping[]): { m: EffectMapping; need: number }[] {
+  return mappings.filter((m) => mappingNeedsSelection(m)).flatMap((m) => {
+    const avail = spellTargetRefs(game, 'you', m).length
+    if (avail === 0 || isFixedTarget(m, avail)) return []
+    const n = Math.max(1, m.hitCount ?? 1)
+    return [{ m, need: m.repeatHits ? n : Math.min(n, avail) }]
+  })
+}
+
 /** Unikalus TargetRef raktas (palyginimui/pažymėjimui). */
 function targetRefKey(t: TargetRef): string {
   return t.kind + ':' + ('uid' in t ? t.uid : t.side)
@@ -1068,7 +1023,7 @@ function cardNeedsTarget(game: GameState, c: TutCard): boolean {
   return (c.type === 'spell' || (c.type === 'unit' && c.keywords.includes('battlecry'))) && !!c.effect?.targeted
 }
 
-export function TutorialGame({ deckId, deckName, onClose, practice = false, botChat, rewardMode, opponentAvatar = null, opponentDeckId = null, opponentStarterId = null, opponentFaction = null, opponentName, difficulty = 'normal', onPracticeResult, opponentDeck, net , ranked = false, onRankedResult, aiStrategy, onCampaignResult, onCampaignEvent, campaignPaused, startHold = false, onCampaignApi, tutorial, sandbox, format = 'zmk', turnSeconds, onMatchEnd, guided = false }: Props) {
+export function TutorialGame({ deckId, deckName, onClose, practice = false, botChat, rewardMode, opponentAvatar = null, opponentDeckId = null, opponentStarterId = null, opponentFaction = null, opponentName, difficulty = 'normal', onPracticeResult, opponentDeck, net , ranked = false, onRankedResult, aiStrategy, onCampaignResult, onCampaignEvent, campaignPaused, startHold = false, onCampaignApi, tutorial, sandbox, format = 'zmk', turnSeconds, onMatchEnd, guided = false, onNoShow }: Props) {
   const t = useT()
   const tc = useContent()
   const [game, setGame] = useState<GameState | null>(null)
@@ -1105,6 +1060,9 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [deckCards, setDeckCards] = useState<TutCard[] | null>(null)
   const [oppCards, setOppCards] = useState<TutCard[] | null>(null)
+  /** PvP host: iš kur varžovo kaladė – 'db' (patikima), 'client' (atsiuntė varžovas, sena DB) ar dar neaišku. */
+  const oppDeckSrcRef = useRef<'pending' | 'db' | 'client'>('pending')
+  const oppDeckSentRef = useRef<TutCard[] | null>(null)
   const [zmkDefs, setZmkDefs] = useState<ZmkCardDef[] | null>(null)
   const [curseCards, setCurseCards] = useState<TutCard[]>([])
   // Priešo NUOSAVA prakeiksmų šoninė kaladė (null = nežinoma → senas elgesys:
@@ -2020,8 +1978,32 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
     if (!loadOpp) return
     let alive = true
     const supabase = createClient()
-    const sel = `id, name, image_url, gold_cost, attack, health, effect_text, description, is_champion, subtype, champion_group, champion_phase, gameplay, card_type:card_types ( name ), rarity:rarities ( name, color_hex ), faction:factions ( id, name, color_hex ), card_keywords ( keyword:keywords ( name ) )`
-    if (opponentDeckId) {
+    const sel = CARD_SELECT
+    if (net && isHost) {
+      // 939: varžovo kaladę host'as ima TIESIAI iš DB (kortų id iš serverio, pačios kortos – iš katalogo).
+      // Varžovo atsiųstos kortos („deck" įvykis) naudojamos tik jei DB šios funkcijos dar neturi.
+      void (async () => {
+        const list = await pvpOpponentDeck(net.matchId)
+        const ids = list ? [...new Set(list.map((r) => r.card_id))] : []
+        const { data } = ids.length ? await withCardI18n(supabase.from('cards').select(sel).in('id', ids)) : { data: null }
+        if (!alive) return
+        const byId = new Map(((data as unknown as NonNullable<DbRow['card']>[] | null) ?? []).map((c) => [c.id, c]))
+        if (!list || byId.size === 0) {
+          oppDeckSrcRef.current = 'client'
+          if (oppDeckSentRef.current) setOppCards(oppDeckSentRef.current)
+          return
+        }
+        oppDeckSrcRef.current = 'db'
+        const rows: DbRow[] = list.map((r) => ({ quantity: r.quantity, is_side_deck: r.is_side_deck, card: byId.get(r.card_id) ?? null }))
+        setOppCurseCards(rowsToDeck(rows.filter((r) => r.is_side_deck), 'ocu'))
+        const built = rowsToDeck(rows.filter((r) => !r.is_side_deck), 'o')
+        setOppCards(built)
+        if (net.opponentId) void fetchEquippedFinishesOf(net.opponentId).then((fin) => {
+          if (!alive || !Object.keys(fin).length) return
+          setOppCards((cur) => (cur === built ? stampFinishes(built, fin) : cur))
+        })
+      })().catch(() => { if (alive) { oppDeckSrcRef.current = 'client'; if (oppDeckSentRef.current) setOppCards(oppDeckSentRef.current) } })
+    } else if (opponentDeckId) {
       withCardI18n(supabase.from('deck_cards').select(`quantity, is_side_deck, card:cards ( ${sel} )`).eq('deck_id', opponentDeckId)).then(({ data }) => {
         if (!alive) return
         try {
@@ -3820,12 +3802,57 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
   const [emoteBubble, setEmoteBubble] = useState<{ side: Side; text: string; id: number } | null>(null)
   const emoteCdRef = useRef(0)
   const [friendAdded, setFriendAdded] = useState<'idle' | 'sent' | 'exists'>('idle')
+  // ── 939: ryšys su serveriu – gyvybės ženklas, kanalo rūšis, nepasirodęs varžovas ──
+  /** null = dar nežinom; 'private' = kanalą tikrina serveris (tik dalyviai); 'public' = senas atviras kanalas. */
+  const [chanMode, setChanMode] = useState<'private' | 'public' | null>(serverMode ? 'public' : null)
+  const chanErrRef = useRef(0)
+  const gameRef2 = useRef<GameState | null>(null)
+  gameRef2.current = game
+  const noShowRef = useRef(false)
+  const leaveNoShow = useCallback(() => {
+    if (noShowRef.current) return
+    noShowRef.current = true
+    try { localStorage.removeItem(PVP_ACTIVE_KEY); if (net) localStorage.removeItem(pvpStateKey(net.matchId)) } catch { /* */ }
+    if (onNoShow) onNoShow(); else onClose()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [net?.matchId, onNoShow, onClose])
   useEffect(() => {
     if (!net) return
+    let alive = true, first = true
+    const startedAt = Date.now()
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const beat = async () => {
+      const r = await pvpPing(net.matchId)
+      if (!alive) return
+      if (!serverMode) {
+        if (r) setChanMode(r.private ? 'private' : 'public')
+        else if (first) setChanMode((m) => m ?? 'public')      // DB dar be migracijos arba nėra ryšio
+      }
+      first = false
+      const g = gameRef2.current
+      if (!spectator && !g?.winner) {
+        if (r?.status === 'cancelled') { leaveNoShow(); return }
+        // Varžovas nepasirodė: host'as jo nematė kanale, svečias negavo būsenos.
+        const missing = !net.resume && (isHost ? !sawOppRef.current : !g)
+        const waited = Date.now() - startedAt
+        if (missing && waited >= 30_000 && ((await pvpCancel(net.matchId)) || waited >= 75_000)) { if (alive) leaveNoShow(); return }
+      }
+      if (!alive || g?.winner) return
+      timer = setTimeout(() => { void beat() }, g && sawOppRef.current ? 15_000 : 4_000)
+    }
+    void beat()
+    return () => { alive = false; if (timer) clearTimeout(timer) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [net?.matchId])
+
+  useEffect(() => {
+    if (!net || !chanMode) return
     const supabase = createClient()
+    const isPrivate = !serverMode && chanMode === 'private'
     const ch = serverMode
       ? (createServerChannel({ url: pvpServerUrl()!, matchId: net.matchId, side: net.mySide === 'you' ? 'you' : 'ai' }) as unknown as RealtimeChannel)
-      : supabase.channel('pvp-' + net.matchId, { config: { broadcast: { self: false } } })
+      : supabase.channel('pvp-' + net.matchId, { config: { private: isPrivate, broadcast: { self: false } } })
+    let live = true
     if (isHost) {
       ch.on('broadcast', { event: 'action' }, ({ payload }) => {
         const a = payload as NetAction
@@ -3854,7 +3881,9 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
       ch.on('broadcast', { event: 'deck' }, ({ payload }) => {
         const cards = (payload as { cards?: TutCard[] }).cards
         // Svečio kortos ateina JO kalba – perverčiam į savo (EN/LT)
-        if (cards && cards.length > 0) setOppCards(localizeCardsDeep(cards))
+        if (!cards || cards.length === 0 || oppDeckSrcRef.current === 'db') return
+        oppDeckSentRef.current = localizeCardsDeep(cards)
+        if (oppDeckSrcRef.current === 'client') setOppCards(oppDeckSentRef.current)
       })
     } else if (spectator) {
       // Stebėtojas: host'o būsena BE perspektyvos keitimo (A pusė = „tu")
@@ -3898,7 +3927,16 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
       }
       setOppPresent(opp)
     })
-    ch.subscribe(async (status) => {
+    const onStatus = async (status: string) => {
+      if (!live) return
+      if (isPrivate && (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') && ++chanErrRef.current >= 3) {
+        // Privatus kanalas neveikia (pvz. nesukurtos politikos) – abu pereina į seną, kad kova vis tiek vyktų
+        chanErrRef.current = -1_000
+        await pvpChannelFallback(net.matchId)
+        if (live) setChanMode('public')
+        return
+      }
+      if (status === 'SUBSCRIBED') chanErrRef.current = 0
       if (status === 'SUBSCRIBED' && spectator) {
         // stebėtojas nesiregistruoja presence (host'as jo nelaiko varžovu) ir nieko nesiunčia, tik paprašo būsenos
         setChReady(true)
@@ -3911,18 +3949,22 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
         ch.send({ type: 'broadcast', event: 'skin', payload: { back: EQUIPPED_BACK } })
         if (isHost) {
           ch.send({ type: 'broadcast', event: 'reqdeck', payload: {} })
+          // kanalas galėjo būti perjungtas kovos metu (939) – svečias iškart gauna dabartinę būseną
+          if (gameRef2.current) ch.send({ type: 'broadcast', event: 'state', payload: gameRef2.current })
         } else {
           ch.send({ type: 'broadcast', event: 'hello', payload: {} })
           const cards = deckCardsRef.current
           if (cards && cards.length > 0) ch.send({ type: 'broadcast', event: 'deck', payload: { cards, curses: curseCards } })
         }
       }
-    })
+    }
+    if (isPrivate) void supabase.realtime.setAuth().catch(() => { /* subscribe parodys klaidą */ }).then(() => { if (live) ch.subscribe((st) => { void onStatus(st) }) })
+    else ch.subscribe((st) => { void onStatus(st) })
     channelRef.current = ch
     setOppBack(null)
-    return () => { if (isServerChannel(ch)) void ch.unsubscribe(); else supabase.removeChannel(ch); channelRef.current = null; setOppBack(null) }
+    return () => { live = false; setChReady(false); if (isServerChannel(ch)) void ch.unsubscribe(); else supabase.removeChannel(ch); channelRef.current = null; setOppBack(null) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [net?.matchId])
+  }, [net?.matchId, chanMode])
 
   // ── Boto pokalbis ────────────────────────────────────────────────────────
   //  Botas PATS nerašo niekada – tik atsako į žaidėjo žinutę pagal jos temą
@@ -4083,12 +4125,14 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
     channelRef.current?.send({ type: 'broadcast', event: 'deck', payload: { cards: deckCards, curses: curseCards } })
   }, [net, chReady, deckCards, curseCards, isHost])
 
-  // PvP host saugiklis: jei per 8s negavom svečio kaladės (senas klientas) – tęsiam (fallback).
+  // PvP host saugiklis: varžovas prisijungęs, bet per 8 s jo kaladės negavom (senas klientas) – tęsiam (fallback).
+  // Neprisijungusio varžovo nelaukiam su netikra kalade – žr. „nepasirodęs varžovas" (939).
   useEffect(() => {
     if (!net || !isHost || game || oppCards !== null) return
+    if (!oppPresent) return
     const t = setTimeout(() => setOppCards((c) => (c === null ? [] : c)), 8000)
     return () => clearTimeout(t)
-  }, [net, isHost, game, oppCards])
+  }, [net, isHost, game, oppCards, oppPresent])
 
   // PvP reconnect: išsaugom aktyvią partiją (kad galima grįžti); host saugo ir būseną
   useEffect(() => {
@@ -4111,7 +4155,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
   // PvP grace: varžovui atsijungus – 30s laukiam; neprisijungus – pergalė
   useEffect(() => {
     const stop = () => { if (graceRef.current) { clearInterval(graceRef.current); graceRef.current = null } }
-    if (!net || spectator || !game || game.winner || oppPresent || !sawOppRef.current) { stop(); setOppMissingLeft(null); return }
+    if (!net || serverMode || spectator || !game || game.winner || oppPresent || !sawOppRef.current) { stop(); setOppMissingLeft(null); return }   // serverio režime pergalę dėl dingusio varžovo skelbia serveris
     if (graceRef.current) return
     let left = 30
     setOppMissingLeft(left)
@@ -4207,7 +4251,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
     if (isFixedTarget(m, avail.length)) { doAction({ t: 'resolveLastwish', targets: [avail[0]] }); return }
     const need = Math.min(Math.max(1, m.hitCount ?? 1), avail.length)
     setSelect({ kind: 'lastwish', need, picked: [] })
-    pushToast(t('battle.game.toastLastwishTarget', { card: pl.cardName, need }))
+    pushToast(t(pl.names?.[0]?.turn ? 'battle.game.toastEffectTarget' : 'battle.game.toastLastwishTarget', { card: pl.names?.[0]?.card ?? pl.cardName, need }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game?.pendingLastwish, game?.winner])
 
@@ -4255,10 +4299,22 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
       if (!warned && deadline - Date.now() <= 20000) { warned = true; taunt(game.active === 'you' ? 'ai' : 'you') }
       if (Date.now() >= deadline) {
         clearInterval(iv)
-        if (game.active === 'you') doAction({ t: 'endTurn', actor: 'you' })
+        // Kortų keitimo fazėje laikmatis patvirtina keitimą (iki 939 baigdavo ėjimą, kuris dar neprasidėjęs)
+        const pm = gameRef2.current?.pendingMulligan
+        if (pm) { if (pm.you) doAction({ t: 'mulligan', actor: 'you', uids: [] }) }
+        else if (game.active === 'you') doAction({ t: 'endTurn', actor: 'you' })
       }
     }, 500)
-    return () => clearInterval(iv)
+    // 939: varžovo laikmatį taiko ir host'as (iki šiol kiekvienas klientas – tik sau, tad pakeistas
+    // ar užmigęs klientas galėjo laikyti ėjimą be galo). 8 s atsarga tinklo vėlavimui.
+    const force = net && isHost && !spectator
+      ? setTimeout(() => setGame((prev) => {
+        if (!prev || prev.winner || (prev.pendingMulligan ? !prev.pendingMulligan.ai : prev.active !== 'ai')) return prev
+        const g = cloneState(prev)
+        const r = applyNetAction(g, prev.pendingMulligan ? { t: 'mulligan', actor: 'ai', uids: [] } : { t: 'endTurn', actor: 'ai' }) as { ok: boolean } | undefined
+        return r && !r.ok ? prev : gateCommit(g, prev)
+      }), (turnSeconds ?? 120) * 1000 + 8000) : null
+    return () => { clearInterval(iv); if (force) clearTimeout(force) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vsRemote, ranked, turnSeconds, spectator, game?.globalTurn, game?.active, game?.winner])
 
@@ -4579,26 +4635,28 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
       setSelect(null)
     } else if (select?.kind === 'champ') {
       const need = select.need ?? 1
-      if (need <= 1) {
+      const chU = game?.you.units.find((x) => x?.uid === select.uid)
+      const steps = game && chU ? champSteps(game, championSkills(chU)[select.skillIndex]?.mappings ?? []) : []
+      const step = select.step ?? 0
+      // Surinkus šios dalies taikinius – arba kita dalis, arba vykdom
+      const finish = (refs: TargetRef[]) => {
+        const all = [...(select.done ?? []), ...refs]
+        const nx = steps[step + 1]
+        if (nx) { playUiClick(); setSelect({ ...select, step: step + 1, need: nx.need, picked: [], done: all }); return }
         playSuccess()
-        doAction({ t: 'champ', actor: 'you', skillIndex: select.skillIndex, target: tr })
+        doAction(all.length === 1 ? { t: 'champ', actor: 'you', skillIndex: select.skillIndex, target: all[0] } : { t: 'champ', actor: 'you', skillIndex: select.skillIndex, targets: all })
         setSelect(null)
-        return
       }
+      if (need <= 1) { finish([tr]); return }
       // Kelių taikinių gebėjimas (pvz. Prazaras): bakst = pažymėti/nuimti;
       // surinkus visus N — vykdoma automatiškai.
       const picked = select.picked ?? []
       const key = targetRefKey(tr)
-      if (picked.some((p) => targetRefKey(p) === key)) {
+      if (!steps[step]?.m.repeatHits && picked.some((p) => targetRefKey(p) === key)) {
         playUiClick(); setSelect({ ...select, picked: picked.filter((p) => targetRefKey(p) !== key) }); return
       }
       const np = [...picked, tr]
-      if (np.length >= need) {
-        playSuccess()
-        doAction({ t: 'champ', actor: 'you', skillIndex: select.skillIndex, targets: np })
-        setSelect(null)
-        return
-      }
+      if (np.length >= need) { finish(np); return }
       playUiClick(); setSelect({ ...select, picked: np })
     } else if (select?.kind === 'battlecry') {
       playSuccess()
@@ -4651,7 +4709,7 @@ doAction({ t: 'endTurn', actor: 'you' })
     if (select.kind === 'champ') {
       const ch = game.you.units.find((x) => x?.uid === select.uid)
       const sk = ch ? championSkills(ch)[select.skillIndex] : undefined
-      const m = sk?.mappings.find((x) => mappingNeedsSelection(x)) ?? null
+      const m = sk ? champSteps(game, sk.mappings)[select.step ?? 0]?.m ?? null : null
       const st = new Set<string>()
       if (m) for (const t of spellTargetRefs(game, 'you', m)) st.add(targetRefKey(t))
       return st
@@ -4701,11 +4759,23 @@ doAction({ t: 'endTurn', actor: 'you' })
       const skip = !tgtMode || targetSet.size === 0 || (!!d.unitUid && (d.unitUid === tgtSource || (tgtMode === 'attack' && !!game?.you.units.some((u) => u?.uid === d.unitUid))))
       const v = skip ? '' : targetSet.has(key) ? 'ok' : 'no'
       if ((d.tgt ?? '') !== v) { if (v) d.tgt = v; else delete d.tgt }
+      // 939: kiek salvės smūgių jau skirta šiam taikiniui
+      const hits = select?.kind === 'champ' ? (select.picked ?? []).filter((p) => targetRefKey(p) === key).length : 0
+      const hv = hits > 1 ? '×' + hits : ''
+      if ((d.hits ?? '') !== hv) { if (hv) d.hits = hv; else delete d.hits }
     })
   })
   useEffect(() => { if (tgtMode) hideInvalidTarget() }, [tgtMode, tgtSource])   // naujas taikymasis – senas ženklas nebeaktualus
   useEffect(() => hideInvalidTarget, [])
 
+  // 939: kelių dalių gebėjime pasakom, kurio padaro dabar laukiam
+  const champPickSide = (() => {
+    if (select?.kind !== 'champ' || !game) return null
+    const ch = game.you.units.find((x) => x?.uid === select.uid)
+    const st = ch ? champSteps(game, championSkills(ch)[select.skillIndex]?.mappings ?? []) : []
+    if (st.length < 2) return null
+    return st[select.step ?? 0]?.m.target === 'ownUnit' ? 'own' : 'enemy'
+  })()
   // Pažymėtų (✓) taikinių raktai burto select metu
   const pickedKeys = useMemo(() => {
     if (select?.kind === 'spell') return new Set<string>(select.picked ? [targetRefKey(select.picked)] : [])
@@ -6186,7 +6256,7 @@ doAction({ t: 'endTurn', actor: 'you' })
       <AnimatePresence>
         {toast && (
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-            className="combat-plate combat-toast fixed left-0 right-0 mx-auto w-fit z-[130] px-4 py-2 text-xs font-semibold max-w-[90vw] text-center"
+            className="combat-plate combat-toast pointer-events-none fixed left-0 right-0 mx-auto w-fit z-[130] px-4 py-2 text-xs font-semibold max-w-[90vw] text-center"
             // Virš rankos (ten, kur žaidėjas ką tik veikė), o ne ant priešininko portreto ir rankos (759).
             style={{ color: '#fca5a5', bottom: '27vh' }}>
             {toast}
@@ -6467,17 +6537,18 @@ doAction({ t: 'endTurn', actor: 'you' })
                           // visose fazėse); „nėra taikinių" atveju paliekam auto (kaip anksčiau).
                           const sm = sk.mappings.find((m) => mappingNeedsSelection(m))
                           const avail = sm ? spellTargetRefs(game!, 'you', sm).length : 0
-                          if (sm && isFixedTarget(sm, avail)) {
+                          const steps = champSteps(game!, sk.mappings)
+                          if (sm && steps.length === 0 && isFixedTarget(sm, avail)) {
                             // taikinį nulemia pats gebėjimas → auto (rinktis nėra ko)
                             playUiClick()
                             doAction({ t: 'champ', actor: 'you', skillIndex: i, target: spellTargetRefs(game!, 'you', sm)[0] })
                             return
                           }
-                          if (sm && avail > 0) {
-                            const need = Math.min(Math.max(1, sm.hitCount ?? 1), avail)
+                          if (steps.length > 0) {
+                            const need = steps[0].need
                             playUiClick()
                             setSelect({ kind: 'champ', uid: ch.uid, skillIndex: i, need, picked: [] })
-                            pushToast(need > 1 ? t('battle.game.toastPickNTargets', { need }) : t('battle.game.toastPickEffectTarget'))
+                            if (desktopLayout || steps[0].m.repeatHits) pushToast(steps[0].m.repeatHits ? t('battle.game.toastSplitHits', { need }) : need > 1 ? t('battle.game.toastPickNTargets', { need }) : steps.length > 1 ? t(steps[0].m.target === 'ownUnit' ? 'battle.game.pickOwnUnit' : 'battle.game.pickEnemyUnit') : t('battle.game.toastPickEffectTarget'))
                             return
                           }
                           doAction({ t: 'champ', actor: 'you', skillIndex: i })
@@ -7179,16 +7250,18 @@ doAction({ t: 'endTurn', actor: 'you' })
 
       {/* ── Kovos šūksnio / čempiono gebėjimo taikinio užuomina + atšaukimas (928) ── */}
       {(select?.kind === 'battlecry' || select?.kind === 'champ') && (
-        <div className="fixed left-1/2 -translate-x-1/2 bottom-24 z-[121] flex items-center gap-2">
+        // 939: pats blokas paspaudimų negaudo, o telefone stovi juostoje tarp eilių – anksčiau uždengdavo savus padarus
+        <div className={'fixed left-1/2 z-[121] flex items-center gap-2 pointer-events-none ' + (desktopLayout ? '-translate-x-1/2 bottom-24' : '-translate-x-1/2 -translate-y-1/2')}
+          style={desktopLayout ? undefined : { top: '56%' }}>
           <div className="combat-target-panel flex items-center gap-2 text-sm font-bold pointer-events-none"
             style={{ color: '#e8c84a', fontFamily: 'var(--rvn-font-display)', textShadow: '0 1px 4px rgba(0,0,0,0.9)' }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className="combat-target-icon" src="/ravenof-ui/combat/targeting/icon-targeting.png" alt="" aria-hidden />
             <span>{select.kind === 'champ' && (select.need ?? 1) > 1
               ? t('battle.game.targets', { picked: select.picked?.length ?? 0, need: select.need ?? 1 })
-              : t('battle.game.pickTarget')}</span>
+              : champPickSide ? t(champPickSide === 'own' ? 'battle.game.pickOwnUnit' : 'battle.game.pickEnemyUnit') : t('battle.game.pickTarget')}</span>
           </div>
-          <button onClick={() => { playUiClick(); setSelect(null) }} className="combat-target-cancel" aria-label={t('common.cancel')}>
+          <button onClick={() => { playUiClick(); setSelect(null) }} className="combat-target-cancel pointer-events-auto" aria-label={t('common.cancel')}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/ravenof-ui/combat/targeting/icon-cancel.png" alt="" aria-hidden style={{ width: 24, height: 24, objectFit: 'contain' }} />
           </button>
@@ -7197,25 +7270,26 @@ doAction({ t: 'endTurn', actor: 'you' })
 
       {/* ── kelių taikinių parinkimo indikatorius (1/N) ── */}
       {(select?.kind === 'spell' || select?.kind === 'spellMulti' || select?.kind === 'lastwish') && (
-        <div className="fixed left-1/2 -translate-x-1/2 bottom-24 z-[121] flex items-center gap-2">
+        // 939: telefone – ta pati juosta tarp eilių, blokas paspaudimų negaudo (tik mygtukai)
+        <div className={'fixed left-1/2 -translate-x-1/2 z-[121] flex items-center gap-2 pointer-events-none ' + (desktopLayout ? 'bottom-24' : '-translate-y-1/2')} style={desktopLayout ? undefined : { top: '56%' }}>
           <div className="combat-target-panel flex items-center gap-2 text-sm font-bold pointer-events-none"
             style={{ color: '#e8c84a', fontFamily: 'var(--rvn-font-display)', textShadow: '0 1px 4px rgba(0,0,0,0.9)' }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className="combat-target-icon" src="/ravenof-ui/combat/targeting/icon-targeting.png" alt="" aria-hidden />
             <span>{select.kind === 'lastwish'
-              ? t('battle.game.lastwishTargets', { card: game?.pendingLastwish?.cardName ?? '', picked: select.picked.length, need: select.need })
+              ? t(game?.pendingLastwish?.names?.[0]?.turn ? 'battle.game.effectTargets' : 'battle.game.lastwishTargets', { card: game?.pendingLastwish?.names?.[0]?.card ?? game?.pendingLastwish?.cardName ?? '', picked: select.picked.length, need: select.need })
               : select.kind === 'spellMulti' ? t('battle.game.targets', { picked: select.picked.length, need: select.need })
               : (select.picked ? t('battle.game.targetPicked') : t('battle.game.pickTarget'))}</span>
           </div>
           <button onClick={confirmSpellTargets} disabled={!canConfirmTargets}
-            className="combat-target-ok text-sm font-extrabold"
+            className="combat-target-ok text-sm font-extrabold pointer-events-auto"
             style={{ color: canConfirmTargets ? '#e8c84a' : '#8d8878', fontFamily: 'var(--rvn-font-display)', textShadow: '0 1px 4px rgba(0,0,0,0.9)', cursor: canConfirmTargets ? 'pointer' : 'not-allowed' }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/ravenof-ui/combat/targeting/icon-checkmark.png" alt="" aria-hidden style={{ width: 24, height: 24, objectFit: 'contain' }} />
             {t('battle.game.confirmOk')}
           </button>
           <button onClick={() => { playUiClick(); if (select?.kind === 'lastwish') doAction({ t: 'resolveLastwish', targets: [] }); setSelect(null) }}
-            className="combat-target-cancel" aria-label={t('common.cancel')}>
+            className="combat-target-cancel pointer-events-auto" aria-label={t('common.cancel')}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/ravenof-ui/combat/targeting/icon-cancel.png" alt="" aria-hidden style={{ width: 24, height: 24, objectFit: 'contain' }} />
           </button>
@@ -7254,11 +7328,11 @@ doAction({ t: 'endTurn', actor: 'you' })
       <AnimatePresence>
         {game?.pendingReveal && (game.pendingReveal.caster ?? 'you') === 'you' && renderPickScene({
           key: 'reveal',
-          title: game.pendingReveal.title,
-          text: t('battle.game.deckTopText'),
+          title: ltext(game.pendingReveal.title, game.pendingReveal.titleParams, t),
+          text: t(game.pendingReveal.title === 'battleLog.revealTitleHand' ? 'battle.game.handRevealText' : 'battle.game.deckTopText'),
           items: game.pendingReveal.cards.map((c, i2) => ({
             key: c.uid + '-rv-' + i2, card: c,
-            badge: <span className="absolute -top-1.5 -left-1.5 z-10 text-[10px] px-1.5 rounded-full font-bold" style={{ background: 'var(--gold)', color: '#0a0a0f' }}>{i2 + 1}</span>,
+            badge: game.pendingReveal!.title === 'battleLog.revealTitleHand' ? undefined : <span className="absolute -top-1.5 -left-1.5 z-10 text-[10px] px-1.5 rounded-full font-bold" style={{ background: 'var(--gold)', color: '#0a0a0f' }}>{i2 + 1}</span>,
           })),
           mode: 'view',
           confirm: { label: t('battle.game.great'), onClick: () => doAction({ t: 'clearReveal' }) },
@@ -7286,10 +7360,10 @@ doAction({ t: 'endTurn', actor: 'you' })
               <motion.div initial={{ scale: 0.92, y: 10 }} animate={{ scale: 1, y: 0 }}
                 className="combat-plate p-4 w-[min(620px,94vw)] max-h-[86vh] overflow-y-auto text-center">
                 <p className="text-sm font-bold mb-1" style={{ fontFamily: 'var(--rvn-font-display)', color: 'var(--gold)' }}>
-                  {t('battle.game.arrangeTitle')}
+                  {t(game.pendingArrange!.victim === 'you' ? 'battle.game.arrangeTitleOwn' : 'battle.game.arrangeTitle')}
                 </p>
                 <p className="text-xs mb-3" style={{ color: 'var(--text-secondary)' }}>
-                  {t('battle.game.arrangeHint', { count: cards.length })}
+                  {t(game.pendingArrange!.victim === 'you' ? 'battle.game.arrangeHintOwn' : 'battle.game.arrangeHint', { count: cards.length })}
                 </p>
                 <div className="flex flex-wrap gap-3 justify-center mb-4">
                   {order.map((uid, idx) => {
@@ -7329,15 +7403,15 @@ doAction({ t: 'endTurn', actor: 'you' })
 
         {game?.pendingPeek && game.pendingPeek.caster === 'you' && renderPickScene({
           key: 'peek',
-          title: t('battle.game.peekTitle'),
-          text: t('battle.game.peekMark', { choose: game.pendingPeek.choose, picked: peekSel.length }),
+          title: t(game.pendingPeek.toDeck ? 'battle.game.toDeckTitle' : 'battle.game.peekTitle'),
+          text: t(game.pendingPeek.toDeck ? 'battle.game.toDeckMark' : 'battle.game.peekMark', { choose: game.pendingPeek.choose, picked: peekSel.length }),
           items: game.pendingPeek.cards.map((c) => ({ key: c.uid, card: c })),
           mode: 'discard',
           picked: peekSel,
           maxPick: game.pendingPeek.choose,
           onToggle: (k) => setPeekSel((q) => q.includes(k) ? q.filter((x) => x !== k) : (q.length >= game!.pendingPeek!.choose ? q : [...q, k])),
           confirm: {
-            label: t('battle.game.peekBtn'),
+            label: t(game.pendingPeek.toDeck ? 'battle.game.toDeckBtn' : 'battle.game.peekBtn'),
             disabled: peekSel.length !== game.pendingPeek.choose,
             onClick: () => { playSuccess(); const sel = peekSel; setPeekSel([]); doAction({ t: 'resolvePeek', uids: sel }) },
           },
