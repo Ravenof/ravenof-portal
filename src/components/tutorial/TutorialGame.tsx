@@ -132,7 +132,7 @@ export type CampaignBattleResult = { result: 'win' | 'lose'; turns: number; stat
 export type TutorialHooks = {
   active: boolean
   applySetup?: (g: GameState) => void                     // perrašo ką tik sukurtą žaidimą (rankos/kaladės/lenta)
-  gate?: (a: NetAction, g: GameState) => { ok: boolean; hint?: string }  // gate'ina žaidėjo veiksmus
+  gate?: (a: NetAction, g: GameState) => { ok: boolean; hint?: string; commit?: () => void }  // gate'ina žaidėjo veiksmus
   enemyTurn?: (g: GameState) => void                      // vykdo scripted priešo veiksmus (po 1 per tiką)
   onEvents?: (fresh: GameEvent[], g: GameState) => void   // praneša director'iui apie naujus įvykius
   // ── V3 ──
@@ -1573,19 +1573,34 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
     return m
   }, [deckCards, oppCards, curseCards])
 
+  // 931: visos šioje kovoje matytos kortos. Mokymų scenarijaus kortos (ir efektų sukurtos) nepriklauso
+  // jokiai kaladei – be šio sąrašo reakcija būdavo atverčiama be paveikslo, o žūstantis padaras dingdavo
+  // iškart, nes nebuvo kortos, kuri turi stovėti lauke, kol atskris burto efektas.
+  const seenCardsRef = useRef<Record<string, TutCard>>({})
+  useMemo(() => {
+    if (!game) return
+    const m = seenCardsRef.current
+    const add = (c?: TutCard | null) => { if (!c?.name) return; m[c.name] = c; if (c.championGroup && c.championPhase != null) m[`${c.championGroup}|${c.championPhase}`] = c }
+    for (const p of [game.you, game.ai]) {
+      for (const arr of [p.deck, p.discard, p.hand, p.curses]) arr?.forEach(add)
+      for (const arr of [p.artifacts, p.reactions, p.units]) arr?.forEach((x) => add(x?.card))
+    }
+    add(game.field?.card)
+  }, [game])
+
   // Kortos paieška pagal vardą: kaladės + visos žaidimo zonos (kad logas/pop-up'ai
   // rodytų ir varžovo bei sužaistų kortų paveikslus – įskaitant burtus).
   const findCard = useCallback((name?: string | null): TutCard | null => {
     if (!name) return null
     if (cardByName[name]) return cardByName[name]
-    if (!game) return null
+    if (!game) return seenCardsRef.current[name] ?? null
     for (const p of [game.you, game.ai]) {
       for (const arr of [p.hand, p.deck, p.discard]) { const f = arr.find((c) => c.name === name); if (f) return f }
       for (const u of p.units) if (u?.card.name === name) return u.card
       for (const a of p.artifacts) if (a?.card.name === name) return a.card
     }
     if (game.field?.card.name === name) return game.field.card
-    return null
+    return seenCardsRef.current[name] ?? null
   }, [cardByName, game])
   // Čempiono fazių kortos vadinasi vienodai – pagal vardą rastume bet kurią fazę. Kai korta jau lentoje,
   // imam būtent ją (tikroji fazė: jos intarpas, balsai, gebėjimai); kitaip – įprasta paieška pagal vardą.
@@ -2401,7 +2416,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
           { const dRh = SETTLE + fxSeq; window.setTimeout(() => playBattleSound('returnHand', 0.4), dRh) }
           // Korta grąžinama nuo lauko į ranką: lėtai pakyla, tada greit nuskrenda į ranką.
           const uid = e.src?.uid
-          const rc = e.cardName ? cardByName[e.cardName] : null
+          const rc = findCard(e.cardName)
           const from = uid ? unitRectsRef.current.get(uid) : null
           const sd = e.side
           const handEl: Element | null = sd === 'you' ? handRef.current : document.querySelector('[data-pile="hand-ai"]')
@@ -2588,7 +2603,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
         }
         case 'death': {
           const uid = e.src?.uid
-          const card = e.cardName ? cardByName[e.cardName] : null
+          const card = findCard(e.cardName)
           { const ds = e.side; setMood(ds, 'loss', SETTLE + fxSeq + 300); setMood(ds === 'you' ? 'ai' : 'you', 'kill', SETTLE + fxSeq)
             if (Math.random() < 0.4) { const kid = ds === 'you' ? enemyAvIdRef.current : youAvIdRef.current; window.setTimeout(() => playAvatarAudio(kid, 'kill'), SETTLE + fxSeq + 250) } }
           const from = uid ? unitRectsRef.current.get(uid) : null
@@ -2757,7 +2772,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
           const cel = unitEl(cu?.uid)
           if (cel && cu && fxStage.available()) {
             const ph = cu.phase ?? nc?.championPhase ?? 2
-            const old = nc?.championGroup ? Object.values(cardByName).find((c) => c.championGroup === nc.championGroup && c.championPhase === ph - 1) : null
+            const old = nc?.championGroup ? [...Object.values(cardByName), ...Object.values(seenCardsRef.current)].find((c) => c.championGroup === nc.championGroup && c.championPhase === ph - 1) : null
             const sw = fxStage.evolve(ck ?? 'gald', ph, cel, { hooks: fxHooksRef.current, oldImage: old?.image ?? null })
             if (sw > 0) { fxSeq += sw + 200; summonBusyUntilRef.current = Math.max(summonBusyUntilRef.current, performance.now() + sw + 200); srcRef = { side: e.side, uid: cu.uid }; srcCard = nc ?? srcCard; srcKind = 'ability'; srcSkill = null; keepSrc() }
           }
@@ -2767,7 +2782,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
           queueTip('hand-burn')
           // Ranka pilna (10): ištraukta korta ~1 s rodoma, tada sprogsta į kapinyną.
           if (e.side !== 'you') { playBattleSound('death', 0.3); break }
-          const bc = e.cardName ? cardByName[e.cardName] : null
+          const bc = findCard(e.cardName)
           if (!bc) break
           const bcenter = fxCenter()
           const bx = bcenter.x
@@ -3496,7 +3511,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
           const zone = selBox(`[data-tut="units-${gate.side === 'you' ? 'ai' : 'you'}"]`) ?? fxCenter()
           chainTargets.push({ x: zone.x, y: zone.y })
         }
-        const card = cardByName[gate.reactionCardName] ?? null
+        const card = cardByName[gate.reactionCardName] ?? seenCardsRef.current[gate.reactionCardName] ?? null
         const variant: ReactionChainVariant = /demon|orda|infern|prakeik|ugni/i.test(card?.factionName ?? '') ? 'infernal' : 'shadow'
         if (process.env.NODE_ENV !== 'production') {
           console.debug(`[ReactionAnimation] Started: reaction=${gate.reactionUid} targets=${chainTargets.length} variant=${variant} reduced=${reduced}`)
@@ -4106,8 +4121,10 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
     setGame((prev) => {
       if (!prev) return prev
       const g = cloneState(prev)
+      let tutCommit: (() => void) | undefined
       if (tutorial?.active && tutorial.gate) {
         const v = tutorial.gate(a, g)
+        tutCommit = v.commit
         if (!v.ok) { if (v.hint) pushToast(v.hint); return prev }
       }
       const r = applyNetAction(g, a)
@@ -4136,6 +4153,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
         }
         return prev
       }
+      tutCommit?.()   // mokymai: veiksmas įvyko – mokytojo replika praleidžiama
       return gateCommit(g, prev)   // reakcijos → būsena atskleidžiama po grandinės animacijos
     })
   }, [isGuest, pushToast, flashGold, tutorial, gateCommit, t])
@@ -6431,7 +6449,8 @@ doAction({ t: 'endTurn', actor: 'you' })
           return (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
               className="fixed inset-0 z-[200] flex flex-col items-center justify-center p-6 gap-3"
-              style={{ background: 'rgba(0,0,0,0.88)' }} onClick={() => setAvatarInspect(null)}>
+              style={{ background: 'rgba(0,0,0,0.88)' }} onClick={() => setAvatarInspect(null)}
+              onContextMenu={(e) => { e.preventDefault(); if ((e.nativeEvent as PointerEvent).pointerType === 'mouse') setAvatarInspect(null) }}>
               <motion.div initial={{ scale: 0.82 }} animate={{ scale: 1 }} className="relative" style={{ width: 'min(380px, 84vw)', aspectRatio: '1' }} onClick={(e) => e.stopPropagation()}>
                 <div className="absolute overflow-hidden" style={{ top: '24.5%', left: '24.5%', right: '24%', bottom: '29%', background: '#0a0810', borderRadius: 6 }}>
                   {avatarInspect.vid
@@ -6453,6 +6472,8 @@ doAction({ t: 'endTurn', actor: 'you' })
           <motion.div data-inspect-overlay="full" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             className="fixed inset-0 z-[180] flex items-center justify-center p-4"
             style={{ background: 'rgba(0,0,0,0.75)' }}
+            // Antras dešinys paspaudimas peržiūrą uždaro. Tik pelei: telefone ilgas palaikymas irgi siunčia contextmenu.
+            onContextMenu={(e) => { e.preventDefault(); if ((e.nativeEvent as PointerEvent).pointerType === 'mouse' && !inspectHeldRef.current) { playCardPlace(); setInspect(null) } }}
             onClick={() => { playCardPlace(); setInspect(null) }}>
             <motion.div initial={{ scale: 0.8 }} animate={{ scale: 1 }} onClick={(e) => e.stopPropagation()} className="flex items-center" style={{ gap: 14, maxWidth: '96vw' }}>
               <GameCard glowColor={cardTypeColor(inspect)} intensity={12}>

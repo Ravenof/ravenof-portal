@@ -20,6 +20,7 @@ import { GlobalChatLayer } from '@/components/digital/GlobalChatLayer'
 import { GamepadLayer } from '@/components/digital/gamepad/GamepadLayer'
 import { BugReportLayer, requestOpenBugReport } from '@/components/digital/BugReportModal'
 import { NoNativeTooltips } from '@/components/digital/ui/NoNativeTooltips'
+import { useNoBrowserMenu } from '@/components/digital/ui/NoBrowserMenu'
 import { installBugConsoleCapture } from '@/lib/digital/bugReport'
 import { ShopModal } from '@/components/digital/ShopModal'
 import { startMenuMusic, stopMusic } from '@/lib/game/musicManager'
@@ -84,6 +85,7 @@ function NavGlyph({ navKey, active, fallback, size = 24 }: { navKey: string; act
 
 export default function DigitalLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
+  useNoBrowserMenu()
   const { desktop: deskUi, compact: deskCompact } = useDesktopUi()
   const t = useT()
   const locale = useLocale()
