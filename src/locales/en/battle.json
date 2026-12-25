@@ -1,4 +1,18 @@
 {
+  "target": {
+    "onlyThese": "Not allowed. Choose: {{list}}",
+    "notThis": "Not a valid target – choose a bright one",
+    "stealth": "This creature is stealthed and can't be targeted",
+    "unitsAny": "a creature",
+    "unitsEnemy": "an enemy creature",
+    "unitsOwn": "your creature",
+    "artifactsAny": "an artifact",
+    "artifactsEnemy": "an enemy artifact",
+    "artifactsOwn": "your artifact",
+    "playerAny": "a player",
+    "playerEnemy": "the opponent",
+    "playerOwn": "yourself"
+  },
   "campaign": {
     "boss": "Boss",
     "chapter": "Chapter",

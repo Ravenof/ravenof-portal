@@ -68,3 +68,7 @@ html.rvn-cursors body[data-rvn-cursor="wait"][data-rvn-cursor][data-rvn-cursor][
 html.rvn-cursors body[data-rvn-cursor="inspect"][data-rvn-cursor][data-rvn-cursor][data-rvn-cursor], html.rvn-cursors body[data-rvn-cursor="inspect"][data-rvn-cursor][data-rvn-cursor][data-rvn-cursor] * {
   cursor: image-set(url('/ravenof-ui/cursors/inspect.png') 1x, url('/ravenof-ui/cursors/inspect@2x.png') 2x) 13 13, zoom-in !important;
 }
+/* 935: renkantis taikinį – virš negalimo taikinio „draudžiama" žymeklis */
+html.rvn-cursors body [data-tgt="no"][data-tgt="no"][data-tgt="no"], html.rvn-cursors body [data-tgt="no"][data-tgt="no"][data-tgt="no"] * {
+  cursor: image-set(url('/ravenof-ui/cursors/invalid.png') 1x, url('/ravenof-ui/cursors/invalid@2x.png') 2x) 16 16, not-allowed !important;
+}

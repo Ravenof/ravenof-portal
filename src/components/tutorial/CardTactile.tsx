@@ -44,6 +44,21 @@ const CSS = `
 .rvn-tac-invalid{ animation: rvnTacInvalid ${T.invalidPulseMs * 2}ms ease-out; }
 .rvn-tac-snap   { animation: rvnTacSnap ${T.snapMs}ms cubic-bezier(.2,.9,.3,1.25); }
 .rvn-tac-return { animation: rvnTacReturn ${T.returnMs}ms cubic-bezier(.25,1.4,.4,1); }
+/* ── Taikinio režimas (935): negalimi taikiniai pritemsta, galimi lieka ryškūs ── */
+[data-tgt] { transition: filter 160ms ease-out; }
+[data-tgt="no"] { filter: grayscale(0.9) brightness(0.42); }
+@keyframes rvnTgtPing { 0%, 60% { filter: none; } 20%, 80% { filter: brightness(1.45) drop-shadow(0 0 12px rgba(255,214,102,0.95)); } }
+.rvn-tgt-ping { animation: rvnTgtPing 1000ms ease-out; }
+.rvn-notgt { position: fixed; inset: 0; z-index: 300; pointer-events: none; animation: rvnNoTgtOut 260ms ease-in 1640ms forwards; }
+.rvn-notgt-sign { position: absolute; transform: translate(-50%, -50%); filter: drop-shadow(0 0 14px rgba(255,60,60,0.75)); animation: rvnNoTgtIn 380ms cubic-bezier(.2,1.7,.4,1); }
+.rvn-notgt-sign svg { width: 100%; height: 100%; display: block; }
+.rvn-notgt-label { position: absolute; max-width: min(300px, 82vw); padding: 6px 14px; border-radius: 10px; text-align: center; font-size: 14px; font-weight: 700; line-height: 1.3; color: #ffe3de; background: rgba(48,10,16,0.96); border: 1px solid #ff5d5d; box-shadow: 0 6px 22px rgba(0,0,0,0.6); }
+@keyframes rvnNoTgtIn { 0% { scale: 1.9; opacity: 0; } 45% { scale: 1; opacity: 1; translate: 0 0; } 60% { translate: -7px 0; } 75% { translate: 6px 0; } 90% { translate: -3px 0; } 100% { translate: 0 0; } }
+@keyframes rvnNoTgtOut { to { opacity: 0; } }
+.rvn-drag-ban { display: none; }
+.rvn-drag-arrow[data-bad] .rvn-drag-ban { display: block; }
+.rvn-drag-arrow[data-bad] line { stroke: #8f8a86; opacity: 0.7; }
+.rvn-drag-arrow[data-bad] image { display: none; }
 /* Aktyvi (galima) numetimo zona, kol tempiama korta. */
 .rvn-tac-slot-live { animation: rvnTacSlotPulse 900ms ease-in-out infinite; border-radius: 10px; }
 /* Žymeklis virš snap zonos — slotas „traukia". */
@@ -105,6 +120,7 @@ const CSS = `
   .rvn-tac-press, .rvn-tac-invalid, .rvn-tac-snap, .rvn-tac-return { animation: none !important; }
   .rvn-tac-slot-live { animation: none !important; box-shadow: 0 0 0 1px rgba(240,180,41,0.55) !important; }
   .rvn-tac-slot-hot { scale: 1 !important; }
+  .rvn-tgt-ping, .rvn-notgt-sign { animation: none !important; }
 }
 `
 

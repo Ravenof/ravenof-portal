@@ -10,6 +10,7 @@ import { registerPadBattle, type PadBattleApi } from '@/lib/gamepad/battleBridge
 import { getPadState, subscribePad } from '@/lib/gamepad/core'
 import { snapTurn, uploadBotMatchLog, type TurnSnap } from '@/lib/game/botMatchLog'
 import { StatGem, gemSize } from './StatGem'
+import { showInvalidTarget, hideInvalidTarget } from './invalidTarget'
 import { ChampionTribute, type TributePick, type TributeState } from './ChampionTribute'
 import { CardFinishLayer } from '@/components/ui/CardFinishLayer'
 import { myEquippedFinishes, fetchEquippedFinishesOf, stampFinishes } from '@/lib/cardFinish'
@@ -1511,6 +1512,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
   const dragGhostRef = useRef<HTMLDivElement | null>(null)
   const dragLineRef = useRef<SVGLineElement | null>(null)
   const dragCrossRef = useRef<SVGImageElement | null>(null)
+  const dragBanRef = useRef<SVGGElement | null>(null)
   const applyDragDom = (d: DragState) => {
     const g = dragGhostRef.current
     if (g) g.style.transform = `translate3d(${d.x}px, ${d.y}px, 0) translate(-50%, -50%) rotate(-4deg)`
@@ -1518,6 +1520,14 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
     if (l) { l.setAttribute('x2', String(d.x)); l.setAttribute('y2', String(d.y)) }
     const c = dragCrossRef.current
     if (c) { c.setAttribute('x', String(d.x - 22)); c.setAttribute('y', String(d.y - 22)) }
+    // 935: rodyklė virš negalimo taikinio – pilka, su „draudžiama" ženklu vietoj taikiklio.
+    if (d.mode === 'arrow' && l) {
+      const el = document.elementFromPoint(d.x, d.y)?.closest?.('[data-tgt]') as HTMLElement | null
+      const bad = el?.dataset.tgt === 'no'
+      const svg = l.ownerSVGElement
+      if (svg && (svg.dataset.bad === '1') !== bad) { if (bad) svg.dataset.bad = '1'; else delete svg.dataset.bad; setBodyCursor(bad ? 'invalid' : dragCursorFor(d)) }
+      if (bad) dragBanRef.current?.setAttribute('transform', `translate(${d.x - 24} ${d.y - 24})`)
+    }
   }
   const setBodyCursor = (v: string | null) => {
     if (typeof document === 'undefined') return
@@ -4426,7 +4436,7 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
       } else if (u.uid === select.uid) {
         playUiClick(); setSelect(null); setChampPopup(u.uid)  // paspaudus patį čempioną – atšaukti ir vėl rodyti skill sąrašą
       } else {
-        pushToast(t('battleLog.err.invalidTarget'))
+        rejectTarget(tr)
       }
       return
     }
@@ -4501,17 +4511,70 @@ export function TutorialGame({ deckId, deckName, onClose, practice = false, botC
     }
   }
 
+  // ── Negalimas taikinys (935): ženklas ant jo + KODĖL ──
+  const targetSetRef = useRef<Set<string>>(new Set())
+  /** Ar dabar renkamasi taikinį (ataka, burtas, šūksnis, čempiono gebėjimas, paskutinis noras). */
+  const targetingNow = select?.kind === 'attacker' || select?.kind === 'battlecry' || select?.kind === 'champ' || select?.kind === 'spell' || select?.kind === 'spellMulti' || select?.kind === 'lastwish'
+  /** Galimų taikinių rūšys žodžiais: „priešo padarai, priešo artefaktai". */
+  const allowedTargetsText = (): string => {
+    const g = game
+    if (!g) return ''
+    const has = { eu: false, ou: false, ea: false, oa: false, ep: false, op: false }
+    for (const k of targetSetRef.current) {
+      const [kind, id] = [k.slice(0, k.indexOf(':')), k.slice(k.indexOf(':') + 1)]
+      if (kind === 'player') { if (id === 'you') has.op = true; else has.ep = true }
+      else if (kind === 'unit') { if (g.you.units.some((u) => u?.uid === id)) has.ou = true; else has.eu = true }
+      else if (kind === 'artifact') { if (g.you.artifacts.some((a) => a?.uid === id)) has.oa = true; else has.ea = true }
+    }
+    const out: string[] = []
+    const pair = (e: boolean, o: boolean, key: string) => { if (e && o) out.push(t(`battle.target.${key}Any`)); else if (e) out.push(t(`battle.target.${key}Enemy`)); else if (o) out.push(t(`battle.target.${key}Own`)) }
+    pair(has.eu, has.ou, 'units'); pair(has.ea, has.oa, 'artifacts'); pair(has.ep, has.op, 'player')
+    return out.join(', ')
+  }
+  const elOfTarget = (tr: TargetRef): Element | null => {
+    const sel = tr.kind === 'player' ? `[data-player="${tr.side}"]` : tr.kind === 'unit' ? `[data-unit-uid="${tr.uid}"]` : tr.kind === 'artifact' ? `[data-artifact-uid="${tr.uid}"]` : ''
+    return sel ? Array.from(document.querySelectorAll(sel)).find((e) => e.getBoundingClientRect().width > 0) ?? null : null
+  }
+  /** Parodo, kad šio taikinio rinktis negalima ir ką galima. Pasirinkimo režimas LIEKA įjungtas. */
+  const rejectTarget = (tr: TargetRef, attackerUid?: string) => {
+    if (!game) return
+    playError()
+    const unit = tr.kind === 'unit' ? P(game, tr.side).units.find((u) => u?.uid === tr.uid) ?? null : null
+    let why = ''
+    if (unit?.stealth && tr.side === 'ai') why = t('battle.target.stealth')
+    else if (attackerUid) {
+      // Atakos priežastį pasako pats variklis (pvz. Pasišaipymas) – ir kas kaltas, tas paryškinamas.
+      try {
+        const r = applyNetAction(cloneState(game), { t: 'attack', actor: 'you', uid: attackerUid, target: tr }) as { ok: boolean; reason?: string; reasonParams?: Record<string, string | number>; reasonRefs?: { side: Side; uid: string }[] } | null | undefined
+        if (r && !r.ok && r.reasonRefs?.length) {
+          why = t(r.reason ?? 'battleLog.err.tauntMustAttack', r.reasonParams)
+          for (const ref of r.reasonRefs) { publishStatusVfx({ seq: -(Date.now() * 4 + Math.floor(Math.random() * 4)), type: 'trigger', cardId: ref.uid, statusId: 'taunt' }); fxRef.current?.shakeUnit(ref.uid, 'soft') }
+        }
+      } catch { /* liks bendras paaiškinimas */ }
+    }
+    if (!why) {
+      const ok = allowedTargetsText()
+      const sameKind = Array.from(targetSetRef.current).some((k) => k.startsWith(tr.kind + ':') && (tr.kind !== 'player') && (tr.side === 'you') === ((tr.kind === 'unit' ? game.you.units : game.you.artifacts) as ({ uid: string } | null)[]).some((x) => x?.uid === k.slice(k.indexOf(':') + 1)))
+      why = !ok ? t('battleLog.err.invalidTarget') : sameKind ? t('battle.target.notThis') : t('battle.target.onlyThese', { list: ok })
+    }
+    showInvalidTarget(elOfTarget(tr), why)
+    // Tuo pačiu – kur GALIMA: teisėti taikiniai trumpai pulsuoja.
+    document.querySelectorAll('[data-tgt="ok"]').forEach((e) => { e.classList.remove('rvn-tgt-ping'); void (e as HTMLElement).offsetWidth; e.classList.add('rvn-tgt-ping'); window.setTimeout(() => e.classList.remove('rvn-tgt-ping'), 1100) })
+  }
+
   const onTargetClick = (tr: TargetRef) => {
     if (actionsLocked) return
+    hideInvalidTarget()
     // Taikinio režimuose leidžiam TIK pažymėtus (teisėtus) taikinius — kitaip
     // efektas su filtru (pvz. „sunaikink padarą su Provoke") eitų į bet ką.
     const kindsGated = select?.kind === 'battlecry' || select?.kind === 'spell' || select?.kind === 'spellMulti' || select?.kind === 'lastwish' || select?.kind === 'champ'
-    if (kindsGated && !targetSet.has(targetRefKey(tr))) { pushToast(t('battleLog.err.invalidTarget')); return }
+    if (kindsGated && !targetSet.has(targetRefKey(tr))) { rejectTarget(tr); return }
     if (select?.kind === 'lastwish') { toggleSpellTarget(tr); return }
     if (!myTurn) return
     if (Date.now() - dragEndRef.current < 350) return
     if (select?.kind === 'attacker') {
       const uid = select.uid
+      if (!targetSet.has(targetRefKey(tr))) { rejectTarget(tr, uid); return }
       doAction({ t: 'attack', actor: 'you', uid, target: tr })
       setSelect(null)
     } else if (select?.kind === 'champ') {
@@ -4625,6 +4688,23 @@ doAction({ t: 'endTurn', actor: 'you' })
     }
     return new Set<string>()
   }, [game, select, drag])
+  targetSetRef.current = targetSet   // tempimo handler'iai gyvena sename closure – skaito iš čia
+  // 935: kol renkamasi taikinį, viskas, ko taikyti NEGALIMA, pritemsta (žaidėjų portretai taip pat).
+  const tgtSource = drag?.attackUid ?? (select?.kind === 'attacker' || select?.kind === 'champ' || select?.kind === 'battlecry' ? select.uid : null)
+  const tgtMode: 'attack' | 'effect' | null = drag?.attackUid || (!drag && select?.kind === 'attacker') ? 'attack' : drag?.targeted || targetingNow ? 'effect' : null
+  useEffect(() => {
+    const els = document.querySelectorAll<HTMLElement>('[data-unit-uid],[data-artifact-uid],[data-player]')
+    els.forEach((el) => {
+      const d = el.dataset
+      const key = d.unitUid ? 'unit:' + d.unitUid : d.artifactUid ? 'artifact:' + d.artifactUid : 'player:' + d.player
+      // Šaltinis neblanksta; atakuojant savi padarai irgi ne – paspaudus galima pakeisti puolėją.
+      const skip = !tgtMode || targetSet.size === 0 || (!!d.unitUid && (d.unitUid === tgtSource || (tgtMode === 'attack' && !!game?.you.units.some((u) => u?.uid === d.unitUid))))
+      const v = skip ? '' : targetSet.has(key) ? 'ok' : 'no'
+      if ((d.tgt ?? '') !== v) { if (v) d.tgt = v; else delete d.tgt }
+    })
+  })
+  useEffect(() => { if (tgtMode) hideInvalidTarget() }, [tgtMode, tgtSource])   // naujas taikymasis – senas ženklas nebeaktualus
+  useEffect(() => hideInvalidTarget, [])
 
   // Pažymėtų (✓) taikinių raktai burto select metu
   const pickedKeys = useMemo(() => {
@@ -4741,6 +4821,7 @@ doAction({ t: 'endTurn', actor: 'you' })
       const key = tgt.kind + ':' + ('uid' in tgt ? tgt.uid : tgt.side)
       const atkU = game.you.units.find((u) => u?.uid === d.uid) ?? undefined
       const ok = legalTargets(game, 'you', atkU).some((t) => (t.kind + ':' + ('uid' in t ? t.uid : t.side)) === key)
+      if (!ok && tgt.side === 'ai') rejectTarget(tgt, d.uid)
       if (ok) { doAction({ t: 'attack', actor: 'you', uid: d.uid, target: tgt }); setSelect(null) }
     }
     window.addEventListener('pointermove', move)
@@ -4904,9 +4985,8 @@ doAction({ t: 'endTurn', actor: 'you' })
         doAction({ t: 'play', actor: 'you', uid: d.uid, target: tgt }); setSelect(null)
       } else if (d.targeted && tgt && !valid.has(tgt.kind + ':' + ('uid' in tgt ? tgt.uid : tgt.side))) {
         // Negalimas taikinys: raudonas pulsas ant jo + klaidos spragtelėjimas.
-        invalidPulse(document.elementFromPoint(ev.clientX, ev.clientY)?.closest?.('[data-unit-uid],[data-artifact-uid],[data-player]'))
-        playError()
         onHandCardClick(d.card)
+        rejectTarget(tgt)
       } else {
         lastPlayPointRef.current = { x: ev.clientX, y: ev.clientY, uid: d.uid, at: Date.now() }
         dropSlotRef.current = d.card.type === 'unit' ? nearestOwnEmptySlot(ev.clientX, ev.clientY) : null
@@ -5154,7 +5234,7 @@ doAction({ t: 'endTurn', actor: 'you' })
             <button key={a.uid} data-artifact-uid={a.uid}
               onClick={() => {
                 if (artLpRef.current) { artLpRef.current = false; return }   // ką tik žiūrėta palaikius – bakstelėjimo nebeskaičiuojam
-                if (targetSet.has('artifact:' + a.uid) || (select && side === 'ai')) onTargetClick({ kind: 'artifact', side, uid: a.uid })
+                if (targetSet.has('artifact:' + a.uid) || targetingNow) onTargetClick({ kind: 'artifact', side, uid: a.uid })
                 else if (!select) { playCardFlip(); setInspectDocked(false); setInspect(a.card) }   // 928: bakstelėjus artefaktą – jo apžiūra
               }}
               onContextMenu={(e) => { e.preventDefault(); setInspect(a.card) }}
@@ -5273,9 +5353,10 @@ doAction({ t: 'endTurn', actor: 'you' })
         data-player={side}
         onClick={() => {
           if (avLpFired.current) { avLpFired.current = false; return }  // buvo long-press – click praleidžiam
+          // 935: renkantis taikinį spustelėtas portretas visada atsako – arba taikinys, arba aiškus „negalima".
+          if (targetingNow) { onTargetClick({ kind: 'player', side }); return }
           // Tapinus avatarą – lokaliai groja jo „selected" balsas (savo ar priešo; priešui kitam kliente negroja).
           playAvatarAudio(side === 'you' ? youAvIdRef.current : enemyAvIdRef.current, 'selected')
-          if (targetable) onTargetClick({ kind: 'player', side })
         }}
         onPointerDown={() => { avLpFired.current = false; avLpRef.current = window.setTimeout(() => { avLpFired.current = true; openAvatarInspect(side) }, 420) }}
         onPointerUp={() => { if (avLpRef.current) window.clearTimeout(avLpRef.current) }}
@@ -7047,7 +7128,7 @@ doAction({ t: 'endTurn', actor: 'you' })
       {/* ── drag & drop vaizdas: korta seka pirštą / taikymo rodyklė ── */}
       {drag && dragMovedRef.current && typeof document !== 'undefined' && createPortal(
         drag.mode === 'arrow' ? (
-          <svg className="fixed inset-0 z-[210] pointer-events-none" width="100%" height="100%">
+          <svg className="rvn-drag-arrow fixed inset-0 z-[210] pointer-events-none" width="100%" height="100%">
             <defs>
               <marker id="rvn-arrow" markerWidth="10" markerHeight="10" refX="5" refY="3" orient="auto">
                 <path d="M0,0 L6,3 L0,6 Z" fill="#f0b429" />
@@ -7056,6 +7137,7 @@ doAction({ t: 'endTurn', actor: 'you' })
             <line ref={dragLineRef} x1={drag.origin.x} y1={drag.origin.y} x2={(dragRef.current ?? drag).x} y2={(dragRef.current ?? drag).y}
               stroke="#f0b429" strokeWidth="4" strokeDasharray="3 9" strokeLinecap="round" markerEnd="url(#rvn-arrow)" opacity="0.95" />
             <image ref={dragCrossRef} href="/ravenof-ui/combat/targeting/icon-targeting.png" x={(dragRef.current ?? drag).x - 22} y={(dragRef.current ?? drag).y - 22} width="44" height="44" />
+            <g ref={dragBanRef} className="rvn-drag-ban" fill="none"><circle cx="24" cy="24" r="17" stroke="#1a0508" strokeWidth="9" /><path d="M12 12 36 36" stroke="#1a0508" strokeWidth="10" /><circle cx="24" cy="24" r="17" stroke="#ff4d4d" strokeWidth="5" /><path d="M12 12 36 36" stroke="#ff4d4d" strokeWidth="5.5" /></g>
           </svg>
         ) : (
           <div ref={dragGhostRef} className="fixed z-[210] pointer-events-none rvn-drag-pickup" style={{ left: 0, top: 0, willChange: 'transform', transform: `translate3d(${(dragRef.current ?? drag).x}px, ${(dragRef.current ?? drag).y}px, 0) translate(-50%, -50%) rotate(-4deg)` }}>

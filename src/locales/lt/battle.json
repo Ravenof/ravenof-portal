@@ -1,4 +1,18 @@
 {
+  "target": {
+    "onlyThese": "Negalima. Rinkis: {{list}}",
+    "notThis": "Šis taikinys netinka – rinkis ryškius",
+    "stealth": "Šis padaras sėlina – jo taikyti negalima",
+    "unitsAny": "padarą",
+    "unitsEnemy": "priešo padarą",
+    "unitsOwn": "savo padarą",
+    "artifactsAny": "artefaktą",
+    "artifactsEnemy": "priešo artefaktą",
+    "artifactsOwn": "savo artefaktą",
+    "playerAny": "žaidėją",
+    "playerEnemy": "priešininką",
+    "playerOwn": "save"
+  },
   "campaign": {
     "boss": "Bosas",
     "chapter": "Skyrius",
