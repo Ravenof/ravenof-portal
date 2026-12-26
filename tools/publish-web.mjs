@@ -46,8 +46,8 @@ const TOKEN = process.env.VERCEL_TOKEN
 const ORG = process.env.VERCEL_ORG_ID ?? 'team_fOqdK9sgN4RY2UlHc3exJK4R'
 const PROJECT = process.env.VERCEL_WEB_PROJECT_ID ?? 'prj_T12CYfSPIc5aFB3JN900xRh6BRgQ'
 const SCOPE = process.env.VERCEL_SCOPE
-// Kol ravenof.lt DNS ne Cloudflare – R2 viešas r2.dev adresas; vėliau https://media.ravenof.lt/
-const MEDIA_BASE = process.env.RAVENOF_WEB_MEDIA_BASE ?? 'https://pub-4ebf0e4525d549b188591534ac1f248e.r2.dev/'
+// 948: savas R2 domenas (ravenof.lt DNS – Cloudflare). Atsarginis: https://pub-4ebf0e4525d549b188591534ac1f248e.r2.dev/
+const MEDIA_BASE = process.env.RAVENOF_WEB_MEDIA_BASE ?? 'https://media.ravenof.lt/'
 const BETA = process.env.RAVENOF_WEB_BETA_DOMAIN ?? 'beta.play.ravenof.lt'
 const PROD = process.env.RAVENOF_WEB_PROD_DOMAIN ?? 'play.ravenof.lt'
 
@@ -56,13 +56,15 @@ const VERSION = (readFileSync(path.resolve(ROOT, 'src/lib/version.ts'), 'utf8').
 const state = existsSync(STATE) ? JSON.parse(readFileSync(STATE, 'utf8')) : { beta: [], prod: [] }
 const save = () => { if (!DRY) writeFileSync(STATE, JSON.stringify(state, null, 2) + '\n') }
 
-function run(bin, args, env = {}, capture = false) {
-  const r = spawnSync(isWin ? `${bin}.cmd` : bin, args, { stdio: capture ? ['ignore', 'pipe', 'inherit'] : 'inherit', shell: isWin, env: { ...process.env, ...env } })
+function run(bin, args, env = {}, capture = false, cwd = undefined) {
+  const r = spawnSync(isWin ? `${bin}.cmd` : bin, args, { stdio: capture ? ['ignore', 'pipe', 'inherit'] : 'inherit', shell: isWin, cwd, env: { ...process.env, ...env } })
   return { status: r.status, out: capture ? String(r.stdout ?? '') : '' }
 }
-function vercel(args, capture = false) {
+// Kelyje yra tarpas ("Ravenof kortų portalas") – su shell:true jis skyla į kelis argumentus,
+// todėl deploy'us leidžiamas IŠ dist-web aplanko (cwd), be kelio argumento.
+function vercel(args, capture = false, cwd = undefined) {
   const extra = [...(TOKEN ? ['--token', TOKEN] : []), '--scope', SCOPE ?? 'ravenof']
-  return run('npx', ['--yes', 'vercel@latest', ...args, ...extra], { VERCEL_ORG_ID: ORG, VERCEL_PROJECT_ID: PROJECT }, capture)
+  return run('npx', ['--yes', 'vercel@latest', ...args, ...extra], { VERCEL_ORG_ID: ORG, VERCEL_PROJECT_ID: PROJECT }, capture, cwd)
 }
 function alias(url, domain) {
   console.log(`→ alias ${url}  →  https://${domain}`)
@@ -90,7 +92,7 @@ if (cmd === 'beta') {
 
   console.log('[2/3] Vercel deploy (preview)…')
   if (DRY) { console.log('   (dry) vercel deploy apps/digital/dist-web'); process.exit(0) }
-  const d = vercel(['deploy', DIST, '--yes'], true)
+  const d = vercel(['deploy', '--yes'], true, DIST)
   const url = (d.out.match(/https:\/\/[^\s]+\.vercel\.app/g) ?? []).at(-1)
   if (d.status !== 0 || !url) die('Vercel deploy nepavyko.')
   console.log(`   ${url}`)

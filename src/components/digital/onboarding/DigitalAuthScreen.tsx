@@ -59,6 +59,10 @@ export function DigitalAuthScreen({ mode }: { mode: 'register' | 'login' }) {
   // ?deleted=1 – po paskyros ištrynimo parodom padėką (žalias pranešimas)
   const [deletedNote, setDeletedNote] = useState(false)
   useEffect(() => { try { setDeletedNote(new URLSearchParams(window.location.search).get('deleted') === '1') } catch { /* */ } }, [])
+  // ?confirmed=1 – grįžo paspaudęs patvirtinimo nuorodą laiške (948); naršyklėje, kur registravosi, prisijungiama iškart
+  const [confirmedNote, setConfirmedNote] = useState(false)
+  useEffect(() => { try { const q = window.location.search + window.location.hash; if (/[?&]confirmed=1/.test(q)) { if (/error(_code)?=/.test(q)) setError(t('auth.err.confirmExpired')); else setConfirmedNote(true) } } catch { /* */ } // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const withNext = (href: string) => (nextPath ? `${href}?next=${encodeURIComponent(nextPath)}` : href)
 
   const isReg = mode === 'register'
@@ -101,7 +105,7 @@ export function DigitalAuthScreen({ mode }: { mode: 'register' | 'login' }) {
       const { data: existing } = await supabase.from('profiles').select('id').eq('username', username.toLowerCase()).maybeSingle()
       if (existing) { setError(t('auth.err.usernameTaken')); setLoading(false); playError(); return }
       const { data, error: err } = await supabase.auth.signUp({
-        email, password, options: { data: { username: username.toLowerCase(), display_name: username } },
+        email, password, options: { data: { username: username.toLowerCase(), display_name: username }, emailRedirectTo: 'https://play.ravenof.lt/digital/login?confirmed=1' },
       })
       setLoading(false)
       if (err) {
@@ -184,6 +188,7 @@ export function DigitalAuthScreen({ mode }: { mode: 'register' | 'login' }) {
                   </button>
                 </div>
                 <div className="flex items-center" style={{ minHeight: 15 }}>
+                  {confirmedNote && !error && <span role="status" style={{ font: '500 11px var(--ravenof-font-body)', color: 'var(--ravenof-success, #7fbf7f)' }}>{t('auth.emailConfirmed')}</span>}
                   {deletedNote && !error && <span role="status" style={{ font: '500 11px var(--ravenof-font-body)', color: 'var(--ravenof-success, #7fbf7f)' }}>{t('auth.accountDeleted')}</span>}
                   {error && <span role="alert" style={{ font: '500 11px var(--ravenof-font-body)', color: '#c65563' }}>{error}</span>}
                   <div className="flex-1" />
