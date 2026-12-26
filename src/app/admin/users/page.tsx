@@ -33,14 +33,18 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
 
   let q = supabase
     .from('profiles')
-    .select('id, username, display_name, avatar_url, role, created_at, xp_total, level, gold, rubies, essence, last_seen_at, last_platform, last_app_version')
+    .select('id, username, display_name, avatar_url, role, created_at, xp_total, level')
     .order('created_at', { ascending: false })
 
   if (params.role) q = q.eq('role', params.role)
   if (params.q) q = q.ilike('username', `%${params.q}%`)
 
   const { data: users, error } = await q.limit(200)
-  const rows = (users ?? []) as {
+  // Balansas ir paskutinis prisijungimas – per admin funkciją (lentelėje šie stulpeliai klientui slepiami)
+  const ids = ((users ?? []) as { id: string }[]).map((r) => r.id)
+  const { data: privData } = ids.length ? await supabase.rpc('rvn_admin_users_private', { p_ids: ids }) : { data: null }
+  const priv = (privData ?? {}) as Record<string, object>
+  const rows = ((users ?? []) as { id: string }[]).map((r) => ({ last_seen_at: null, ...r, ...(priv[r.id] ?? {}) })) as unknown as {
     id: string; username: string; display_name: string | null
     role: string; created_at: string; xp_total: number; level: number; gold: number | null; rubies: number | null; essence: number | null
     last_seen_at: string | null; last_platform: string | null; last_app_version: string | null

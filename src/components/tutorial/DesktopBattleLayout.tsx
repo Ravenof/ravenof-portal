@@ -173,14 +173,16 @@ export default function DesktopBattleLayout(props: DesktopBattleLayoutProps) {
           </>
         )}
 
+        {/* 945: išskleidus ranką lenta po ja pritemsta – kortos aiškiai atsiskiria nuo padarų */}
+        <div aria-hidden className="absolute z-[29] pointer-events-none" style={{ left: s.railL + pad * 2, right: s.railR + pad * 2 + (s.compact ? 116 : 138), bottom: pad, height: Math.round(s.handWBig * 4 / 3) + 130, borderRadius: 16, background: 'linear-gradient(to top, rgba(6,4,8,0.92) 45%, rgba(6,4,8,0.6) 78%, transparent)', WebkitMaskImage: 'linear-gradient(to right, #000 88%, transparent)', maskImage: 'linear-gradient(to right, #000 88%, transparent)', opacity: handExpanded ? 1 : 0, transition: 'opacity 0.18s ease' }} />
         {/* ── RANKA: apatinė centro zona (rezervuotas aukštis); išskleista – auga aukštyn virš lentos ── */}
         <div className="absolute z-30 flex items-end justify-center pointer-events-none"
           style={{ left: s.railL + pad * 2 + 8, right: s.railR + pad * 2 + (s.compact ? 128 : 150), bottom: pad, height: handExpanded ? Math.round(s.handWBig * 4 / 3) + 64 : s.handZoneH }}>
           {/* Išskleidimo valdiklis – kairėje nuo vėduoklės (pakelta korta jo neuždengia); pats jokios kortos nesužaidžia */}
           {/* Lietimo ekrane (planšetė) mygtuko nėra – ranka išsiskleidžia bakstelėjus į ją; lieka tik kortos išmetimo užuomina. */}
           {(!props.isTouch || discardMode) && (
-          <button data-tut="hand-toggle" onClick={onToggleHand} className="rvn-desk-hand-toggle pointer-events-auto absolute" style={{ left: 0, bottom: 10, zIndex: 95 }}
-            data-active={handExpanded ? 'true' : undefined} data-discard={discardMode ? 'true' : undefined}>
+          <button data-tut="hand-toggle" onClick={onToggleHand} className="combat-discard-gold rvn-desk-hand-toggle pointer-events-auto absolute" style={{ left: 0, bottom: 10, zIndex: 95, maxWidth: s.compact ? 146 : 184 }}
+            data-active={handExpanded || discardMode ? 'true' : undefined} data-discard={discardMode ? 'true' : undefined}>
             {discardMode ? t('battle.game.discardPick', { n: handCount }) : handExpanded ? t('battle.game.handCollapse', { n: handCount }) : t('battle.game.handExpand', { n: handCount })}
           </button>
           )}

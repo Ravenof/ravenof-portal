@@ -23,7 +23,7 @@ export default async function AdminAchievementsPage() {
     await Promise.all([
       supabase.from('badges').select('*', { count: 'exact', head: true }).eq('is_active', true),
       supabase.from('user_badges').select('*', { count: 'exact', head: true }),
-      supabase.from('profiles').select('*', { count: 'exact', head: true }),
+      supabase.from('profiles').select('id', { count: 'exact', head: true }),
     ])
 
   return (

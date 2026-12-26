@@ -96,6 +96,9 @@ export type DeckEntry = {
 }
 
 // -- PROFILES
+/** Vieši profilio stulpeliai. Ne „*“: balansas ir paskutinis prisijungimas kitiems nematomi (20270115_profile_privacy.sql). */
+export const PROFILE_PUBLIC_COLS = 'id, username, display_name, avatar_url, bio, is_public, xp_total, level, rank_key, show_level, show_badges, show_attended_events, show_public_decks, show_profile_details, show_owned_cards, show_on_leaderboards, role, created_at, updated_at, username_changed_at, previous_username, previous_username_visible_until'
+
 export type Profile = {
   id: string
   username: string

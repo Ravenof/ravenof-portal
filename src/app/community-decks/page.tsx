@@ -3,6 +3,7 @@ import { HeaderNav } from '@/components/layout/HeaderNav'
 import { createClient, getCachedUser } from '@/lib/supabase/server'
 import { CommunityDeckCard } from '@/components/community/CommunityDeckCard'
 import type { PublicDeck, VoteValue, Profile } from '@/types'
+import { PROFILE_PUBLIC_COLS } from '@/types'
 import { DECKS_VISIBLE_OR, withoutHiddenFactions } from '@/lib/game/hiddenFactions'
 
 export const metadata = { title: 'Viešos kaladės' }
@@ -50,7 +51,7 @@ export default async function CommunityDecksPage({ searchParams }: { searchParam
 
   const [profilesRes, votesRes, factionsRes] = await Promise.all([
     userIds.length > 0
-      ? supabase.from('profiles').select('*').in('id', userIds)
+      ? supabase.from('profiles').select(PROFILE_PUBLIC_COLS).in('id', userIds)
       : Promise.resolve({ data: null }),
     user && deckIds.length > 0
       ? supabase.from('deck_votes').select('deck_id, vote').eq('user_id', user.id).in('deck_id', deckIds)

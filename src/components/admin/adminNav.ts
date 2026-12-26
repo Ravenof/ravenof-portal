@@ -31,6 +31,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     { href: '/admin/users', label: 'Naudotojai', keywords: 'users zaidejai profiliai roles' },
     { href: '/admin/beta', label: 'Beta registracijos', keywords: 'beta registracija waitlist el pastai closed beta', tag: 'Naujas' },
     { href: '/admin/bugs', label: 'Klaidų pranešimai', keywords: 'bugs klaidos reports' },
+    { href: '/admin/errors', label: 'Automatinės klaidos', keywords: 'errors crash luzimai stebejimas', tag: 'Naujas' },
   ] },
   { name: 'Sistema', items: [
     { href: '/admin/releases', label: 'Release', keywords: 'versijos tester stable rollback' },

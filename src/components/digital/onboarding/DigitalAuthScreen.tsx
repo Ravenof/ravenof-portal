@@ -126,6 +126,7 @@ export function DigitalAuthScreen({ mode }: { mode: 'register' | 'login' }) {
         playError()
         const m = err.message.toLowerCase()
         if (m.includes('fetch') || m.includes('network')) setError(t('auth.err.network'))
+        else if (m.includes('banned')) setError(t('auth.err.banned'))
         else if (m.includes('not confirmed')) setError(t('auth.err.emailNotConfirmed'))
         else setError(t('auth.err.badCredentials'))
         return

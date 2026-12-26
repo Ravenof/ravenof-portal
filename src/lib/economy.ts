@@ -2,6 +2,7 @@
 // Auksas/pirkimas tvarkomi per Supabase RPC (rvn_award_gold / rvn_buy_pack).
 
 import { createClient } from '@/lib/supabase/client'
+import { readMyProfile } from '@/lib/digital/myProfile'
 import { tContent, loadContentTranslations } from '@/lib/i18n/content'
 import type { AiDifficulty } from '@/lib/tutorial/ai'
 import { isCardFinish, useCardFinishStore, type CardFinish } from '@/lib/cardFinish'
@@ -23,10 +24,10 @@ export async function getWallet(): Promise<Wallet | null> {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return null
   const [g, inv] = await Promise.all([
-    supabase.from('profiles').select('gold').eq('id', user.id).maybeSingle(),
+    readMyProfile<{ gold?: number }>(user.id, 'gold'),
     supabase.from('user_pack_inventory').select('quantity').eq('user_id', user.id),
   ])
-  const gold = (g.data as { gold?: number } | null)?.gold ?? 0
+  const gold = g?.gold ?? 0
   const packs = ((inv.data as { quantity: number }[]) ?? []).reduce((s, r) => s + (r.quantity ?? 0), 0)
   return { gold, packs }
 }
@@ -49,8 +50,7 @@ export async function getBalances(): Promise<Balances | null> {
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return null
-  const { data } = await supabase.from('profiles').select('gold, rubies, essence').eq('id', user.id).maybeSingle()
-  const pr = data as { gold?: number; rubies?: number; essence?: number } | null
+  const pr = await readMyProfile<{ gold?: number; rubies?: number; essence?: number }>(user.id, 'gold, rubies, essence')
   if (!pr) return null
   return { silver: pr.gold ?? 0, rubies: pr.rubies ?? 0, essence: pr.essence ?? 0 }
 }

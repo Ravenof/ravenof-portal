@@ -61,13 +61,49 @@ async function verifySteam(_productId: string, _orderId: string) {
   return { ok: false, externalId: '', raw: { todo: 'steam' } }
 }
 
+// ── Grąžinti pirkiniai (946) ─────────────────────────────────────────────────
+// Google „Voided Purchases“ sąrašas (grąžinimai, atšaukimai, chargeback, 30 d.) → rvn_revoke_purchase atima rubinus.
+// Idempotentiška; ne dažniau kaip kas valandą (rvn_play_refunds_due), todėl gali pabudinti bet kuris prisijungęs klientas.
+async function checkVoided(): Promise<{ checked: boolean; voided?: number; revoked?: number }> {
+  const { data: due, error } = await admin.rpc('rvn_play_refunds_due', {})
+  if (error) { console.error('refunds due', error.message); return { checked: false } }
+  if (!due) return { checked: false }
+  const at = await googleAccessToken()
+  const pkg = Deno.env.get('GOOGLE_PACKAGE_NAME')!
+  const since = Date.now() - 29 * 86400_000
+  let page = '', voided = 0, revoked = 0
+  for (let i = 0; i < 20; i++) {
+    const u = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${pkg}/purchases/voidedpurchases?type=0&maxResults=1000&startTime=${since}${page ? `&token=${encodeURIComponent(page)}` : ''}`
+    const r = await fetch(u, { headers: { authorization: `Bearer ${at}` } })
+    const j = await r.json()
+    if (!r.ok) { console.error('voided failed', r.status, JSON.stringify(j).slice(0, 500)); return { checked: false } }
+    for (const v of (j.voidedPurchases ?? []) as { orderId?: string; purchaseToken?: string; voidedReason?: number }[]) {
+      voided++
+      // external_id = orderId, o jei Google jo nedavė – purchaseToken (žr. verifyGoogle)
+      for (const id of [v.orderId, v.purchaseToken]) {
+        if (!id) continue
+        const { data: x, error: e } = await admin.rpc('rvn_revoke_purchase', { p_platform: 'google', p_external: id, p_reason: `google_voided_${v.voidedReason ?? 0}` })
+        if (e) console.error('revoke failed', id, e.message)
+        else if (x && !(x as { noop?: boolean }).noop) revoked++
+      }
+    }
+    page = j.tokenPagination?.nextPageToken ?? ''
+    if (!page) break
+  }
+  return { checked: true, voided, revoked }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return new Response('POST', { status: 405, headers: CORS })
   const auth = req.headers.get('authorization') ?? ''
   const { data: { user } } = await admin.auth.getUser(auth.replace(/^Bearer\s+/i, ''))
   if (!user) return json({ error: 'unauthorized' }, { status: 401 })
-  const body = await req.json().catch(() => null) as { platform?: string; productId?: string; token?: string } | null
+  const body = await req.json().catch(() => null) as { platform?: string; productId?: string; token?: string; action?: string } | null
+  if (body?.action === 'refunds') {
+    try { const r = await checkVoided(); return json({ ok: true, checked: r.checked }) }
+    catch (e) { console.error('refunds', String(e)); return json({ ok: false }) }
+  }
   if (!body?.platform || !body.productId || !body.token) return json({ error: 'bad request' }, { status: 400 })
 
   const v: { ok: boolean; externalId: string; raw: unknown; consume?: () => Promise<void> } = body.platform === 'google' ? await verifyGoogle(body.productId, body.token, user.id)

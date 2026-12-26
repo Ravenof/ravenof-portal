@@ -1,5 +1,6 @@
 // ── Nustatymų sinchronizavimas su DB (per vartotoją, kad išliktų kitur) ───────
 import { createClient } from '@/lib/supabase/client'
+import { readMyProfile } from '@/lib/digital/myProfile'
 import { getSettings, hydrateSettings, getVoiceLocale, setVoiceLocale, type DigitalSettings } from '@/lib/settings'
 import { subscribeExplicitLocale } from '@/lib/i18n/core'
 
@@ -9,8 +10,7 @@ export async function loadDigitalSettings(): Promise<void> {
     const supabase = createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return
-    const { data } = await supabase.from('profiles').select('digital_settings').eq('id', user.id).maybeSingle()
-    const s = (data as { digital_settings?: Partial<DigitalSettings> } | null)?.digital_settings
+    const s = (await readMyProfile<{ digital_settings?: Partial<DigitalSettings> }>(user.id, 'digital_settings'))?.digital_settings
     if (s && typeof s === 'object') hydrateSettings(s)
   } catch { /* tyliai – localStorage lieka šaltiniu */ }
 }

@@ -38,7 +38,7 @@ export async function warmOfflineCache(): Promise<void> {
       sb.from('user_collections').select('card_id, quantity').eq('user_id', u),
       sb.from('decks').select('id, name, faction_id, visibility, card_count, avg_gold_cost, faction:factions ( name, color_hex )').eq('user_id', u).not('name', 'ilike', '[Kampanija]%').or(DECKS_VISIBLE_OR).order('updated_at', { ascending: false }),
       sb.from('decks').select('id, name, faction:factions ( name, icon_url, color_hex )').eq('user_id', u).not('name', 'ilike', '[Kampanija]%').or(DECKS_VISIBLE_OR).order('updated_at', { ascending: false }),
-      sb.from('profiles').select('digital_settings').eq('id', u).maybeSingle(),
+      sb.rpc('rvn_get_my_profile'),
       sb.from('profiles').select('role').eq('id', u).maybeSingle(),
       sb.auth.getUser(),
     )

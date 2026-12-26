@@ -6,6 +6,7 @@ import { UserRankCard } from '@/components/profile/UserRankCard'
 import { XPProgressBar } from '@/components/profile/XPProgressBar'
 import { AchievementSection } from '@/components/profile/AchievementSection'
 import type { PublicDeck, VoteValue, UserBadge, Badge, Profile } from '@/types'
+import { PROFILE_PUBLIC_COLS } from '@/types'
 import { pluralLt } from '@/lib/lt-plural'
 
 type Props = { params: Promise<{ username: string }> }
@@ -36,7 +37,7 @@ export default async function UserProfilePage({ params }: Props) {
 
   const { data: rawProfile } = await supabase
     .from('profiles')
-    .select('*')
+    .select(PROFILE_PUBLIC_COLS)
     .eq('username', username)
     .maybeSingle()
 

@@ -39,7 +39,8 @@ export function computeDesktopSizes(vw: number, vh: number): DesktopSizes {
   const unitByW = Math.floor((centerW - 4 * 10 - 2 * (compact ? 64 : 84)) / 5)   // 5 vietos + tarpai + lauko korta dešinėje
   const unitW = clamp(Math.min(unitByH, unitByW), 92, compact ? 132 : 156)
   const handW = Math.round(unitW * 0.92)
-  const handWBig = Math.round(unitW * 1.22)
+  // 945: išskleista korta ~36 % ekrano aukščio (buvo unitW × 1,22 – vos didesnė už suskleistą), kad tekstas būtų įskaitomas.
+  const handWBig = clamp(Math.round(vh * 0.36 * 0.75), Math.round(unitW * 1.35), 330)
   // Rankos zona: korta pilnai + išskleidimo mygtukas (36) + oras.
   const handZoneH = Math.round(handW * 4 / 3) + 16
   const pileW = compact ? 50 : 62

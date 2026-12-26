@@ -11,15 +11,18 @@
 .rvn-desk-log > div { font-size: var(--rvn-desk-log-font, 13px) !important; line-height: 1.3; }
 .rvn-desk-log > div > div[style*="width: 26px"] { width: 34px !important; }
 .rvn-desk-hand-toggle {
-  pointer-events: auto; padding: 6px 12px; max-width: 176px; text-align: center; line-height: 1.25; border-radius: 999px; cursor: pointer;
-  font-family: var(--rvn-font-display); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 700;
-  color: #e8c84a; background: rgba(13,10,20,0.82); border: 1px solid rgba(240,180,41,0.45);
-  box-shadow: 0 4px 14px rgba(0,0,0,0.55); transition: filter 0.15s, transform 0.15s;
+  /* 945: tas pats rėmas kaip „+100" mygtuko (.combat-discard-gold) – anksčiau buvo apvali piliulė, kokios niekur kitur nėra. */
+  pointer-events: auto; padding: 3px 6px; min-width: 140px; text-align: center; line-height: 1.2; cursor: pointer;
+  font-size: 11px !important; letter-spacing: 0.02em; font-weight: 700; color: #f6e8c6; text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+  transition: filter 0.15s, transform 0.15s;
 }
 .rvn-desk-hand-toggle:hover { filter: brightness(1.2); transform: translateY(-1px); }
-.rvn-desk-hand-toggle[data-active="true"] { background: rgba(240,180,41,0.18); }
-.rvn-desk-hand-toggle[data-discard="true"] { color: #ffd166; border-color: rgba(255,209,102,0.7); background: rgba(120,80,10,0.5); }
+.rvn-desk-hand-toggle[data-discard="true"] { color: #ffd166; }
 .rvn-desk-hand-card { transition: transform 0.16s ease, margin 0.18s ease, filter 0.16s ease; transform-origin: bottom center; will-change: transform; }
+/* 945: ranka „išauga" iš apačios */
+.rvn-desk-hand-big { transform-origin: bottom center; animation: rvnHandGrow .2s cubic-bezier(.2,.9,.3,1.1); }
+@keyframes rvnHandGrow { from { transform: scale(.6); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .rvn-desk-hand-big { animation: none; } }
 .rvn-desk-hand-card:hover { z-index: 80 !important; }
 
 /* Tempimo ghost'o „pakėlimo" animacija (vidinis wrapper'is, kad neliestų transform'o) */

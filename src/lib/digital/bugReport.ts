@@ -20,14 +20,32 @@ export function getBugGameContext(): BugGameContext | null { return gameCtx }
 
 const consoleErrors: string[] = []
 let captureInstalled = false
+
+// ── Automatinis klaidų siuntimas (946) → /admin/errors ───────────────────────
+// Siunčiamos tik negaudytos klaidos ir ekrano lūžimai: iki 8 skirtingų per paleidimą, be asmens duomenų.
+const NOISE = /ResizeObserver loop|^Script error\.?$|AbortError|aborted|Failed to fetch|Load failed|NetworkError|network error|dynamically imported module|Importing a module script|ChunkLoad|play\(\) (request|failed)|NotAllowedError|user gesture|fullscreen|Lock broken|steal/i
+const sentErrors = new Set<string>()
+export function reportClientError(err: unknown, stack?: string | null): void {
+  try {
+    if (typeof window === 'undefined' || !navigator.onLine || /^(localhost|127\.)/.test(location.hostname) && currentPlatform() === 'web') return
+    const e = err as { name?: string; message?: string; stack?: string } | null
+    const msg = (e?.message ? `${e.name && e.name !== 'Error' ? e.name + ': ' : ''}${e.message}` : String(err)).slice(0, 500)
+    if (!msg || msg === '[object Object]' || NOISE.test(msg) || sentErrors.has(msg) || sentErrors.size >= 8) return
+    sentErrors.add(msg)
+    void createClient().rpc('rvn_log_client_error', {
+      p_message: msg, p_stack: (stack ?? e?.stack ?? '').slice(0, 3000) || null, p_route: window.location.pathname,
+      p_platform: currentPlatform(), p_version: APP_VERSION,
+    }).then(() => {}, () => {})
+  } catch { /* klaidų rinkimas pats nieko nelaužo */ }
+}
 export function installBugConsoleCapture(): void {
   if (captureInstalled || typeof window === 'undefined') return
   captureInstalled = true
   const push = (s: string) => { consoleErrors.push(`${new Date().toISOString().slice(11, 19)} ${s}`.slice(0, 400)); if (consoleErrors.length > 20) consoleErrors.shift() }
   const orig = console.error
   console.error = (...args: unknown[]) => { try { push(args.map((a) => a instanceof Error ? `${a.name}: ${a.message}` : typeof a === 'string' ? a : JSON.stringify(a)).join(' ')) } catch { /* */ } orig.apply(console, args) }
-  window.addEventListener('error', (e) => push(`window.error: ${e.message} @${e.filename}:${e.lineno}`))
-  window.addEventListener('unhandledrejection', (e) => push(`unhandledrejection: ${String((e as PromiseRejectionEvent).reason).slice(0, 300)}`))
+  window.addEventListener('error', (e) => { push(`window.error: ${e.message} @${e.filename}:${e.lineno}`); if (e.message) reportClientError(e.error ?? e.message, e.error?.stack ?? `${e.filename}:${e.lineno}:${e.colno}`) })
+  window.addEventListener('unhandledrejection', (e) => { push(`unhandledrejection: ${String((e as PromiseRejectionEvent).reason).slice(0, 300)}`); reportClientError((e as PromiseRejectionEvent).reason) })
 }
 
 export function deviceInfo(): Record<string, unknown> {

@@ -8,6 +8,7 @@ import { AvatarUpload } from '@/components/profile/AvatarUpload'
 import { NotificationBell } from '@/components/ui/NotificationBell'
 import { fetchNotifications } from '@/lib/notifications'
 import type { Profile, UserBadge } from '@/types'
+import { PROFILE_PUBLIC_COLS } from '@/types'
 
 export const revalidate = 0
 
@@ -18,7 +19,7 @@ export default async function MePage() {
 
   const { data: rawProfile } = await supabase
     .from('profiles')
-    .select('*')
+    .select(PROFILE_PUBLIC_COLS)
     .eq('id', user.id)
     .maybeSingle()
   if (!rawProfile) redirect('/login')

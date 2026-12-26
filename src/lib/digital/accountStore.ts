@@ -10,6 +10,7 @@
 // ══════════════════════════════════════════════════════════════════════════════
 import { create } from 'zustand'
 import { createClient } from '@/lib/supabase/client'
+import { readMyProfile } from '@/lib/digital/myProfile'
 import { getLevelProgress } from '@/lib/gamification/levels'
 import { ensureProfile } from '@/lib/ranked/client'
 import type { Balances } from '@/lib/economy'
@@ -59,12 +60,11 @@ export const useAccount = create<AccountState>((set) => ({
         const supabase = createClient()
         const { data: { user } } = await supabase.auth.getUser()
         if (!user) { set({ loaded: true, loading: false, profile: null, balances: null, rankStep: null }); return }
-        const [{ data: p }, rp] = await Promise.all([
+        const [pr, rp] = await Promise.all([
           // VIENA užklausa profiliui + balansams (gold=Sidabras, žr. economy.ts)
-          supabase.from('profiles').select('username, display_name, avatar_url, xp_total, gold, rubies, essence, role').eq('id', user.id).maybeSingle(),
+          readMyProfile<{ username?: string; display_name?: string; avatar_url?: string | null; xp_total?: number; gold?: number; rubies?: number; essence?: number; role?: string }>(user.id, 'username, display_name, avatar_url, xp_total, gold, rubies, essence, role'),
           ensureProfile().catch(() => null),
         ])
-        const pr = p as { username?: string; display_name?: string; avatar_url?: string | null; xp_total?: number; gold?: number; rubies?: number; essence?: number; role?: string } | null
         if (pr) {
           const prog = getLevelProgress(pr.xp_total ?? 0)
           set({

@@ -5600,14 +5600,16 @@ doAction({ t: 'endTurn', actor: 'you' })
     if (!game || !deskSizes) return null
     const n = game.you.hand.length
     const big = handExpanded
-    const w = big ? deskSizes.handWBig : deskSizes.handW
     // Zona: lenta be išskleidimo mygtuko (kairėje) ir be avataro apsaugoto ploto (dešinėje).
     const zoneW = Math.max(200, deskSizes.centerW - (deskSizes.compact ? 150 : 190) - (deskSizes.compact ? 128 : 150) - 20)
+    // 945: išskleista – kuo didesnė, bet kiekvienos kortos matytųsi bent 30 % (daug kortų → kortos mažėja,
+    // ne lenda už krašto), tačiau visada aiškiai didesnė už suskleistą – užvedus korta iškyla į priekį.
+    const w = big ? Math.min(deskSizes.handWBig, Math.max(Math.round(deskSizes.handW * 1.5), Math.floor(zoneW / (1 + 0.3 * Math.max(0, n - 1))))) : deskSizes.handW
     // Žingsnis tarp kortų: kuo daugiau kortų, tuo didesnis persidengimas; bet ne mažiau 34 % kortos (pasiekiamumas).
-    const step = n <= 1 ? w : Math.max(Math.round(w * 0.34), Math.min(Math.round(w * (big ? 0.92 : 0.72)), Math.floor((zoneW - w) / (n - 1))))
+    const step = n <= 1 ? w : Math.max(big ? 24 : Math.round(w * 0.34), Math.min(Math.round(w * (big ? 0.92 : 0.72)), Math.floor((zoneW - w) / (n - 1))))
     const h = Math.round(w * 4 / 3)
     return (
-      <div data-tut="hand" ref={handRef} className="flex justify-center items-end h-full">
+      <div data-tut="hand" ref={handRef} className={'flex justify-center items-end h-full' + (big ? ' rvn-desk-hand-big' : '')} style={big ? { paddingBottom: Math.round(Math.pow((n - 1) / 2, 1.5) * 2.2) + 6 } : undefined}>
         {n === 0 && <span className="text-sm self-center" style={{ color: 'var(--text-muted)' }}>{t('battle.game.handEmpty')}</span>}
         {game.you.hand.map((c, i) => {
           const afford = game.you.gold >= effectiveCost(game, 'you', c) && !champPhaseBlocked(c)
@@ -5617,13 +5619,17 @@ doAction({ t: 'endTurn', actor: 'you' })
           const ty = Math.round(Math.pow(Math.abs(off), 1.5) * (big ? 2.2 : 3.2))
           const hovered = hoverCard?.card.uid === c.uid && !drag
           const selectedForSale = select?.kind === 'discard'
+          const dimmed = !afford && !selectedForSale
+          const costNow = effectiveCost(game, 'you', c)
+          const dmgBonus = spellDmgBonusFor(game, c)
           return (
             <div key={c.uid} data-hand-card={c.name} data-hand-uid={c.uid} className="rvn-desk-hand-card shrink-0"
               style={{
                 width: w, height: h, marginLeft: i === 0 ? 0 : step - w, zIndex: isDragging ? 60 : hovered ? 80 : i,
-                transform: hovered ? `translateY(${-Math.round(h * 0.28)}px) scale(1.08)` : `translateY(${ty}px) rotate(${rot}deg)`,
+                transform: hovered ? (big ? 'scale(1.1)' : `translateY(${-Math.round(h * 0.28)}px) scale(1.08)`) : `translateY(${ty}px) rotate(${rot}deg)`,
                 opacity: isDragging ? 0.25 : 1,
-                filter: selectedForSale ? 'hue-rotate(40deg) drop-shadow(0 10px 22px rgba(0,0,0,0.6))' : 'drop-shadow(0 10px 22px rgba(0,0,0,0.6))',
+                // Per brangi korta tamsinama, o ne darom permatoma (persidengus pro ją matėsi kaimyninės).
+                filter: (selectedForSale ? 'hue-rotate(40deg) ' : dimmed && !(big && hovered) ? 'brightness(0.55) saturate(0.6) ' : '') + 'drop-shadow(0 10px 22px rgba(0,0,0,0.6))',
                 cursor: myTurn && !actionsLocked ? 'grab' : 'default',
                 // (871) Lietimas: be šito naršyklė tempimą palaiko puslapio slinkimu → pointercancel → korta nenutempiama.
                 touchAction: 'none',
@@ -5632,7 +5638,8 @@ doAction({ t: 'endTurn', actor: 'you' })
               onMouseEnter={isTouch ? undefined : (ev) => setHoverCard({ card: c, x: ev.clientX, y: ev.clientY })}
               onMouseLeave={() => setHoverCard((hh) => (hh?.card.uid === c.uid ? null : hh))}
               onContextMenu={(e) => { e.preventDefault(); setInspect(c) }}>
-              <MiniCard c={c} w={w} dim={!afford && !selectedForSale} costNow={effectiveCost(game, 'you', c)} dmgBonus={spellDmgBonusFor(game, c)} />
+              {/* Išskleista korta įskaitoma pati – ženkliukai tik kai kaina ar žala pakitusi */}
+              <MiniCard c={c} w={w} readable={big && costNow === c.gold && !dmgBonus} costNow={costNow} dmgBonus={dmgBonus} />
             </div>
           )
         })}
@@ -6470,7 +6477,7 @@ doAction({ t: 'endTurn', actor: 'you' })
       </AnimatePresence>
 
       {/* ── sužaistos kortos hover peržiūra (PC) ── */}
-      {(!useHLayout || desktopLayout) && hoverCard && !drag && typeof document !== 'undefined' && createPortal((() => {
+      {(!useHLayout || desktopLayout) && hoverCard && !drag && !(desktopLayout && handExpanded && !padActive && (deskSizes?.handWBig ?? 0) >= 240 && game?.you.hand.some((c) => c.uid === hoverCard.card.uid)) && typeof document !== 'undefined' && createPortal((() => {
         // Valdiklis: kuri nors korta fokusuota VISADA, todėl peržiūra nuolat matoma – perkeliam ją ant
         // žurnalo (kairysis stulpelis) ir sutalpinam į jo plotį, kad neuždengtų lentos.
         const padDock = padActive && !!deskSizes

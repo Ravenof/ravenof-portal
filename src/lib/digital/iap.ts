@@ -23,6 +23,19 @@ export async function submitReceipt(platform: IapPlatform, productId: string, to
   return { ok: !!r?.ok, duplicate: r?.duplicate, error: r?.error }
 }
 
+/** Google Play grąžinti pirkiniai: serveris (ne dažniau kaip kas valandą) paklausia Google ir atima rubinus. Klientas tik pabudina. */
+export async function checkPlayRefunds(): Promise<void> {
+  try {
+    const k = 'rvn.refunds.ping', last = Number(localStorage.getItem(k) ?? 0)
+    if (Date.now() - last < 6 * 3600_000) return
+    const sb = createClient()
+    const { data: { session } } = await sb.auth.getSession()
+    if (!session) return
+    localStorage.setItem(k, String(Date.now()))
+    await sb.functions.invoke('verify-receipt', { body: { action: 'refunds' } })
+  } catch { /* kitą kartą */ }
+}
+
 /** Kur esam: Electron (Steam) / Capacitor (google|apple) / web (null – IAP nėra). */
 export function iapPlatform(): IapPlatform | null {
   if (typeof window === 'undefined') return null

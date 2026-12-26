@@ -14,6 +14,7 @@ import { SettingsModal } from '@/components/digital/SettingsModal'
 import { NotificationsModal } from '@/components/digital/NotificationsModal'
 import { ContentDownloadGate } from '@/components/digital/ContentDownloadGate'
 import { BetaGate } from '@/components/digital/BetaGate'
+import { BanGate } from '@/components/digital/BanGate'
 import { RewardCelebrationHost } from '@/components/digital/progression/RewardCelebration'
 import { LiveEventsLayer } from '@/components/digital/LiveEventsLayer'
 import { GlobalChatLayer } from '@/components/digital/GlobalChatLayer'
@@ -22,6 +23,7 @@ import { BugReportLayer, requestOpenBugReport } from '@/components/digital/BugRe
 import { NoNativeTooltips } from '@/components/digital/ui/NoNativeTooltips'
 import { useNoBrowserMenu } from '@/components/digital/ui/NoBrowserMenu'
 import { installBugConsoleCapture } from '@/lib/digital/bugReport'
+import { checkPlayRefunds } from '@/lib/digital/iap'
 import { ShopModal } from '@/components/digital/ShopModal'
 import { startMenuMusic, stopMusic } from '@/lib/game/musicManager'
 import { playUiClick } from '@/lib/ui-sound'
@@ -153,10 +155,11 @@ export default function DigitalLayout({ children }: { children: React.ReactNode 
     void scheduleReturnReminders()
     void lockLandscape()
     void heartbeat()
+    const refunds = setTimeout(() => { void checkPlayRefunds() }, 20_000)
     const hb = setInterval(() => { if (document.visibilityState === 'visible') void heartbeat() }, 60_000)
     const onFocusHb = () => void heartbeat()
     window.addEventListener('focus', onFocusHb)
-    return () => { stopMusic(); setNativeImmersive(false); void unlockOrientation(); clearInterval(hb); window.removeEventListener('focus', onFocusHb) }
+    return () => { stopMusic(); setNativeImmersive(false); void unlockOrientation(); clearInterval(hb); clearTimeout(refunds); window.removeEventListener('focus', onFocusHb) }
   }, [])
 
   useEffect(() => {
@@ -243,6 +246,7 @@ export default function DigitalLayout({ children }: { children: React.ReactNode 
         <I18nBoot />
         <main className="relative z-10 flex-1 min-h-0">{children}</main>
         <BetaGate pathname={pathname} />
+        <BanGate />
         {showRotate && (
           <div className="fixed inset-0 z-[300] flex flex-col items-center justify-center gap-4 px-6 text-center" style={{ background: 'rgba(6,4,11,0.98)' }}>
             <div className="text-6xl" style={{ animation: 'rvnRotateHintApp 1.6s ease-in-out infinite' }}>🔄</div>
@@ -377,6 +381,7 @@ export default function DigitalLayout({ children }: { children: React.ReactNode 
 
       <ContentDownloadGate />
       <BetaGate pathname={pathname} />
+      <BanGate />
       <RewardCelebrationHost />
       <LiveEventsLayer enabled={account.loaded && !!profile} />
       <GlobalChatLayer />
