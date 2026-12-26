@@ -39,7 +39,7 @@ const DEFS: Record<string, Def> = {
   rubies:        { asset: I + 'cur-rubies.png?v=2',  name: 'rewards.item.rubies.name',         desc: 'rewards.item.rubies.desc' },
   essence:       { asset: I + 'cur-essence.png?v=2', name: 'rewards.item.essence.name',        desc: 'rewards.item.essence.desc', opticalScale: 1.08 },
   account_xp:    { asset: I + 'fi-academy.png?v=3',  name: 'rewards.item.account_xp.name',   desc: 'rewards.item.account_xp.desc' },
-  season_xp:     { asset: I + 'seg-season.png',  name: 'rewards.item.season_xp.name',       desc: 'rewards.item.season_xp.desc' },
+  season_xp:     { asset: I + 'seg-season.png?v=2',  name: 'rewards.item.season_xp.name',       desc: 'rewards.item.season_xp.desc' },
   pack:          { asset: I + 'pack.png',        name: 'rewards.item.pack.name',     desc: 'rewards.item.pack.desc', opticalScale: 0.92 },
   // Tikra nugarėlės miniatiūra (nebe deck nav ikona) — audit Part 4 reward preview
   card_back:     { asset: '/card-backs/v2/cb-default.webp', name: 'rewards.item.card_back.name', desc: 'rewards.item.card_back.desc', opticalScale: 0.95 },
