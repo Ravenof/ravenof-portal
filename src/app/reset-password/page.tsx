@@ -14,6 +14,9 @@ export default function ResetPasswordPage() {
   const [error, setError]       = useState<string | null>(null)
   const [loading, setLoading]   = useState(false)
   const [done, setDone]         = useState(false)
+  const [fromMail, setFromMail] = useState(false)      // per /auth/confirm – pabaigoje siūlom grįžti į žaidimą
+
+  useEffect(() => { setFromMail(new URLSearchParams(window.location.search).get('from') === 'mail') }, [])
 
   useEffect(() => {
     // Supabase fires PASSWORD_RECOVERY when user lands via reset email link
@@ -46,6 +49,7 @@ export default function ResetPasswordPage() {
     if (updateError) { setError(updateError.message); return }
 
     setDone(true)
+    if (fromMail) return
     const raw = new URLSearchParams(window.location.search).get('next')
     const next = raw && /^\/(?![\/\\])/.test(decodeURIComponent(raw)) ? decodeURIComponent(raw) : '/login'
     setTimeout(() => router.push(next), 2500)
@@ -101,7 +105,19 @@ export default function ResetPasswordPage() {
         <div className="text-center space-y-3">
           <div className="text-4xl">✅</div>
           <p style={{ color: 'var(--gold)', fontFamily: 'Cinzel, Georgia, serif' }}>Slaptažodis pakeistas!</p>
-          <p className="text-sm" style={{ color: 'var(--text-muted)' }}>Nukreipiama į prisijungimą...</p>
+          {fromMail ? (
+            <>
+              <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
+                Grįžk į žaidimą ir prisijunk su nauju slaptažodžiu.<br />Go back to the game and sign in with your new password.
+              </p>
+              <a href="https://play.ravenof.lt/digital/login" className="inline-block text-sm px-4 py-2 rounded-lg transition-opacity hover:opacity-80"
+                style={{ background: 'var(--gold)', color: '#0a0a0f', fontWeight: 600 }}>
+                Žaisti naršyklėje / Play in the browser
+              </a>
+            </>
+          ) : (
+            <p className="text-sm" style={{ color: 'var(--text-muted)' }}>Nukreipiama į prisijungimą...</p>
+          )}
         </div>
       </div>
     )

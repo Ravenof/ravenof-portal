@@ -22,6 +22,8 @@ const HIDE_PREFIXES = [
   '/admin',
   '/login',
   '/register',
+  '/auth/',
+  '/reset-password',
   '/suspended',
   '/offline',
   '/deck-builder',
